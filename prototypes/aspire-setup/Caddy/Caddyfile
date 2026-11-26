@@ -1,0 +1,8 @@
+# PROTOTYPE - throwaway. "tls internal" because a real certificate needs a domain and a DNS token.
+{
+	admin off
+}
+https://videomatic.test {
+	tls internal
+	reverse_proxy api:8080
+}
