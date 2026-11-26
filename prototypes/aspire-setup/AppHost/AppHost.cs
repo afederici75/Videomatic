@@ -27,6 +27,8 @@ var run = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", "run"));
 var vault = Directory.CreateDirectory(Path.Combine(run, "vault")).FullName;
 var config = Directory.CreateDirectory(Path.Combine(run, "config")).FullName;
 var greeting = builder.Configuration["Probe:Greeting"];
+// Off unless asked for, because a GPU run can take the desktop down with it.
+var gpu = builder.Configuration["Probe:Gpu"] == "true";
 
 // "--Probe:Api=project" runs the API on the host, as one would while debugging.
 if (builder.Configuration["Probe:Api"] == "project")
@@ -57,9 +59,11 @@ else
         .PublishAsDockerComposeService((_, service) =>
         {
             service.SecurityOpt = ["label=disable"];
+            if (gpu) service.Devices = ["nvidia.com/gpu=all"];
             service.Restart = "unless-stopped";
         });
     if (greeting is not null) api.WithEnvironment("Videomatic__Greeting", greeting);
+    if (gpu) api.WithContainerRuntimeArgs("--device", "nvidia.com/gpu=all");
 
     // HTTPS in front of the API, in the generated Compose files only. The API itself is not published there.
     if (builder.ExecutionContext.IsPublishMode)

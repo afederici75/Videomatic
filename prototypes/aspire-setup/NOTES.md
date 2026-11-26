@@ -9,7 +9,9 @@ Set `Parameters__db-password`, then from this folder:
 - Development: `aspire run --apphost AppHost` (add `-- --Probe:Api=project` to run the API on the host)
 - Compose: `ASPIRE_CONTAINER_RUNTIME=podman aspire deploy --apphost AppHost -o aspire-output`
 
-Only the scratch folders in `run/` are mounted. Nothing here gives a container the GPU.
+Only the scratch folders in `run/` are mounted. A container gets the GPU only when `Probe__Gpu=true` is set.
+
+`./bench.sh <file in run/bench> <cuda|vulkan> <beam>` runs one guarded benchmark with the `proto-probe` image.
 
 ## Passed
 
@@ -26,6 +28,22 @@ Only the scratch folders in `run/` are mounted. Nothing here gives a container t
 | Caddy with a DNS plugin, HTTPS to the API, API not published | not in this mode | yes, with `tls internal` |
 
 The API also ran on the host in development (health and database checked).
+
+## GPU and Whisper
+
+Whisper.net 1.9.1, `large-v3-turbo`, RTX 5080 laptop GPU. The GPU reached the container through Aspire in development and in Compose (`devices: nvidia.com/gpu=all`).
+
+35.7 minutes of speech, one run each:
+
+| Runtime, decoding | Time | Speed | Peak video memory | Text |
+|---|---|---|---|---|
+| CUDA, greedy | 34.3 s | 62x | 2.4 GB | short repeat near the end |
+| Vulkan, greedy | 48.0 s | 45x | 2.7 GB | no 3-line repeats; misses some passages the CUDA run has |
+| CUDA, beam 5 | 48.6 s | 44x | 2.5 GB | long loops (one line 29 times), passages lost |
+
+Suggestion: CUDA with greedy decoding.
+
+An earlier attempt froze the machine with about 9 GB of video memory already in use. These runs started from under 0.1 GB, and the cause of the freeze is not established.
 
 ## Needed to make it work
 
@@ -47,7 +65,8 @@ The API also ran on the host in development (health and database checked).
 
 ## Not checked
 
-- GPU: passthrough in Compose, and the choice of Whisper library.
+- A voice filter or other settings against repeated text.
+- Vulkan with beam size 5 on the long recording (skipped: slowest, and running when the machine froze).
 - A real certificate by DNS challenge (needs a domain and the DNS provider's token).
 - The real vault open in desktop Obsidian.
 - Access from a second device.
