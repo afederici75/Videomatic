@@ -10,15 +10,6 @@ public sealed record FetchDetails(VideoId VideoId) : IVideoCommand;
 public sealed record DownloadAudio(VideoId VideoId) : IVideoCommand;
 public sealed record TranscribeVideo(VideoId VideoId) : IVideoCommand;
 
-/// Domain events know nothing of Mediator, so each travels inside its own wrapper.
-/// (A single generic wrapper does not build: Mediator has no generic notifications.)
-public sealed record VideoSubmittedNotification(VideoSubmitted Event) : INotification;
-public sealed record VideoDetailsFetchedNotification(VideoDetailsFetched Event) : INotification;
-public sealed record AudioDownloadedNotification(AudioDownloaded Event) : INotification;
-public sealed record VideoTranscribedNotification(VideoTranscribed Event) : INotification;
-public sealed record VideoRetriedNotification(VideoRetried Event) : INotification;
-public sealed record JobGaveUpNotification(JobGaveUp Event) : INotification;
-
 public interface IStore
 {
     ValueTask<Video> Video(VideoId id, CancellationToken ct);
@@ -34,34 +25,34 @@ public interface IFakeWork
     Task AddTranscript(Video video);
 }
 
-public sealed class QueueFetchDetails(IStore store) : INotificationHandler<VideoSubmittedNotification>
+public sealed class QueueFetchDetails(IStore store) : INotificationHandler<VideoSubmitted>
 {
-    public ValueTask Handle(VideoSubmittedNotification n, CancellationToken ct) =>
-        store.Queue(new FetchDetails(n.Event.VideoId), Lane.Details, ct);
+    public ValueTask Handle(VideoSubmitted n, CancellationToken ct) =>
+        store.Queue(new FetchDetails(n.VideoId), Lane.Details, ct);
 }
 
-public sealed class QueueDownload(IStore store) : INotificationHandler<VideoDetailsFetchedNotification>
+public sealed class QueueDownload(IStore store) : INotificationHandler<VideoDetailsFetched>
 {
-    public ValueTask Handle(VideoDetailsFetchedNotification n, CancellationToken ct) =>
-        store.Queue(new DownloadAudio(n.Event.VideoId), Lane.Download, ct);
+    public ValueTask Handle(VideoDetailsFetched n, CancellationToken ct) =>
+        store.Queue(new DownloadAudio(n.VideoId), Lane.Download, ct);
 }
 
-public sealed class QueueTranscription(IStore store) : INotificationHandler<AudioDownloadedNotification>
+public sealed class QueueTranscription(IStore store) : INotificationHandler<AudioDownloaded>
 {
-    public ValueTask Handle(AudioDownloadedNotification n, CancellationToken ct) =>
-        store.Queue(new TranscribeVideo(n.Event.VideoId), Lane.Transcription, ct);
+    public ValueTask Handle(AudioDownloaded n, CancellationToken ct) =>
+        store.Queue(new TranscribeVideo(n.VideoId), Lane.Transcription, ct);
 }
 
-public sealed class MarkVideoFailed(IStore store) : INotificationHandler<JobGaveUpNotification>
+public sealed class MarkVideoFailed(IStore store) : INotificationHandler<JobGaveUp>
 {
-    public async ValueTask Handle(JobGaveUpNotification n, CancellationToken ct) =>
-        (await store.Video(n.Event.VideoId, ct)).MarkFailed();
+    public async ValueTask Handle(JobGaveUp n, CancellationToken ct) =>
+        (await store.Video(n.VideoId, ct)).MarkFailed();
 }
 
-public sealed class RestartFailedJob(IStore store) : INotificationHandler<VideoRetriedNotification>
+public sealed class RestartFailedJob(IStore store) : INotificationHandler<VideoRetried>
 {
-    public ValueTask Handle(VideoRetriedNotification n, CancellationToken ct) =>
-        store.RetryFailedJob(n.Event.VideoId, ct);
+    public ValueTask Handle(VideoRetried n, CancellationToken ct) =>
+        store.RetryFailedJob(n.VideoId, ct);
 }
 
 public sealed class FetchDetailsHandler(IStore store, IFakeWork work) : ICommandHandler<FetchDetails>

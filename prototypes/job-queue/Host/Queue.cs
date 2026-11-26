@@ -69,8 +69,7 @@ public sealed class OutboxDelivery(IServiceScopeFactory scopes, OutboxSignal sig
         using (Quiet.On()) row = await db.Outbox.SingleAsync(o => o.Id == id, ct);
         using var span = Trace.Start("deliver " + row.Type, row.TraceParent);
         var type = typeof(IDomainEvent).Assembly.GetType("Proto.Domain." + row.Type, throwOnError: true)!;
-        var wrapper = typeof(IVideoCommand).Assembly.GetType($"Proto.Application.{row.Type}Notification", throwOnError: true)!;
-        var notification = Activator.CreateInstance(wrapper, JsonSerializer.Deserialize(row.Data, type))!;
+        var notification = JsonSerializer.Deserialize(row.Data, type)!;
         await s.ServiceProvider.GetRequiredService<IPublisher>().Publish(notification, ct);
         row.DeliveredAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct); // the handler's changes and "delivered" together

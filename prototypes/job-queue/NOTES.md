@@ -7,7 +7,7 @@ Versions: .NET 11.0, `Mediator` 3.0.2, EF Core / Npgsql 11.0.0, PostgreSQL 18.6.
 
 ## Answer
 
-Yes. One change to the sketched design is needed (event wrappers) and a few rules.
+Yes. One change to the sketched design (no event wrappers) and a few rules.
 
 ## Results
 
@@ -30,8 +30,11 @@ Yes. One change to the sketched design is needed (event wrappers) and a few rule
 
 ## What the build needs
 
-- **Event wrappers:** `Mediator` has no generic notifications, so `DomainEventNotification<T>` does not
-  compile. One record per event works. Cross-project discovery works (events, messages, host apart).
+- **Events are notifications:** `Domain` references `Mediator.Abstractions` and `IDomainEvent` extends
+  `INotification`. The first design kept `Domain` free of packages and wrapped each event; `Mediator`
+  has no generic notifications, so that needed one wrapper record per event (it ran, in commit
+  4b4a58c). The rule was dropped. `order` and `fail` were rerun without wrappers. Discovery across
+  the three projects works.
 - `ServiceLifetime.Scoped` (the default is singleton), so handlers share the job's database context.
 - The custom notification publisher, pipeline behaviors and `Send(object)` for a rebuilt command all work.
 - An event handler's changes and "delivered" are saved in one transaction.

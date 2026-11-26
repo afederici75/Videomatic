@@ -1,10 +1,10 @@
-// PROTOTYPE: throwaway. One file on purpose. No package references, like the real Domain.
+// PROTOTYPE: throwaway. One file on purpose. Only package: Mediator.Abstractions.
 namespace Proto.Domain;
 
 public readonly record struct VideoId(Guid Value) { public override string ToString() => Value.ToString("N")[..8]; }
 public readonly record struct JobId(Guid Value) { public override string ToString() => Value.ToString("N")[..8]; }
 
-public interface IDomainEvent;
+public interface IDomainEvent : Mediator.INotification;
 public sealed record VideoSubmitted(VideoId VideoId) : IDomainEvent;
 public sealed record VideoDetailsFetched(VideoId VideoId) : IDomainEvent;
 public sealed record AudioDownloaded(VideoId VideoId) : IDomainEvent;
