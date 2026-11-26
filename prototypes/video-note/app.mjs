@@ -375,7 +375,7 @@ Three designs. Open each **Import** page, then the example notes in its \`Videos
 | Progress | asked from the app, live | written into the file | asked from the app, live |
 | Status in properties | none | status, progress, error, updated | status only |
 | Note appears | when details are known | at once, renamed later | when details are known |
-| Writes per import | 2 | about 24 | about 4 |
+| Writes per import | 2 | about 20 | about 5 |
 | Transcript | in the note | in the note | its own file, embedded |
 | URL is entered | field on a page | field on a page | pop-up |
 | App is off | no progress shown | last written value | status only |
