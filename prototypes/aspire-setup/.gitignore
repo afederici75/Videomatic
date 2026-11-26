@@ -1,0 +1,6 @@
+bin/
+obj/
+aspire-output/
+run/
+.env*
+*.env
