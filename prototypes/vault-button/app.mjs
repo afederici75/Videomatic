@@ -1,8 +1,10 @@
 // PROTOTYPE, wipe me. A fake Videomatic app for testing the vault button, polling and the token.
-//   node app.mjs
+//   node app.mjs           HTTPS, needs the files from make-cert.sh
+//   HTTP=1 node app.mjs    plain HTTP
 // Delete the `token` file and restart to make every device's token wrong.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,12 +15,13 @@ const tokenFile = path.join(here, 'token');
 const pluginsFrom = process.env.PLUGINS_FROM ?? path.join(os.homedir(), 'Documents/PRAXIS/.obsidian/plugins');
 const port = Number(process.env.PORT ?? 5099);
 
-// HTTPS on the local network address, with the private certificate from make-cert.sh.
+// The local network address. HTTPS uses the private certificate from make-cert.sh.
+const plain = process.env.HTTP === '1';
 const lanAddress = () => Object.entries(os.networkInterfaces())
   .filter(([name]) => /^(wl|en|eth)/.test(name))
   .flatMap(([, addresses]) => addresses)
   .find(a => a.family === 'IPv4' && !a.internal)?.address ?? 'localhost';
-const address = process.env.ADDRESS ?? `https://${lanAddress()}:${port}`;
+const address = process.env.ADDRESS ?? `${plain ? 'http' : 'https'}://${lanAddress()}:${port}`;
 
 if (!fs.existsSync(tokenFile)) {
   fs.writeFileSync(tokenFile, `test-${crypto.randomBytes(4).toString('hex')}\n`, { mode: 0o600 });
@@ -113,12 +116,17 @@ async function handle(request) {
 
 setUpVault();
 const certificate = name => fs.readFileSync(path.join(here, 'cert', name));
-const tls = { key: certificate('server.key'), cert: certificate('server.crt') };
-https.createServer(tls, async (request, response) => {
+const server = plain
+  ? http.createServer()
+  : https.createServer({ key: certificate('server.key'), cert: certificate('server.crt') });
+server.on('request', async (request, response) => {
   const [status, body] = await handle(request);
   log(request, status);
   response.writeHead(status, { 'content-type': 'application/json' });
   response.end(JSON.stringify(body));
+}).on('tlsClientError', (error, socket) => {
+  const client = String(socket.remoteAddress).replace('::ffff:', '');
+  console.log(`${new Date().toLocaleTimeString()} ${client} HTTPS failed: ${error.code ?? error.message}`);
 }).listen(port, '0.0.0.0', () => {
   console.log(`Fake app: ${address}\nVault:    ${vault}\nToken:    in ${tokenFile}`);
 });

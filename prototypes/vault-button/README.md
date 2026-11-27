@@ -10,6 +10,7 @@ Then in Obsidian: **Open folder as vault**, pick `prototypes/vault-button/vault`
 **Videomatic/Import**. The token is in the `token` file next to the app.
 
 - The app is fake. Nothing is downloaded.
+- `HTTP=1 node app.mjs` serves plain HTTP, which is what the tablet test used.
 - HTTPS on the local network address with a private certificate: run `./make-cert.sh <IP>` first,
   then `./trust-cert.sh cert/ca.crt <nssdb folder>` on the computer (`./check-trust.sh` tests it). A real domain certificate and DNS are tested later.
 - `VAULT` points at another vault. If it already has `.obsidian`, nothing there is written.
