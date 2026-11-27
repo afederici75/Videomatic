@@ -5,7 +5,9 @@ public sealed class VideoActions(TextWriter output, TextWriter error, SignInStor
 {
     private const string IdHeading = "ID";
     private const string StateHeading = "State";
+    private const string TitleHeading = "Title";
     private const int IdWidth = 13;
+    private const int StateWidth = 11;
 
     private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
     private readonly TextWriter _error = error ?? throw new ArgumentNullException(nameof(error));
@@ -23,8 +25,8 @@ public sealed class VideoActions(TextWriter output, TextWriter error, SignInStor
             return ExitCode.Error;
         }
 
-        await _output.Say(Messages.Added(result.Value.ProviderVideoId), cancellationToken);
-        return ExitCode.Success;
+        return await new WatchedImport(_output, _error, services.GetRequiredService<ISender>())
+            .Watch(result.Value, cancellationToken);
     }
 
     /// <summary><c>videomatic list</c></summary>
@@ -38,11 +40,15 @@ public sealed class VideoActions(TextWriter output, TextWriter error, SignInStor
         {
             if (!any)
             {
-                await Write(IdHeading, StateHeading, cancellationToken);
+                await Write(IdHeading, StateHeading, TitleHeading, cancellationToken);
                 any = true;
             }
 
-            await Write(video.ProviderVideoId, video.State, cancellationToken);
+            await Write(video.ProviderVideoId, video.State, video.Title, cancellationToken);
+            if (video.Reason is not null)
+            {
+                await Write(string.Empty, video.Reason, null, cancellationToken);
+            }
         }
 
         if (!any)
@@ -56,6 +62,7 @@ public sealed class VideoActions(TextWriter output, TextWriter error, SignInStor
     private async Task<ServiceProvider> Connect(CancellationToken cancellationToken) =>
         new ServiceCollection().AddCli(await _signIns.Read(cancellationToken)).BuildServiceProvider();
 
-    private Task Write(string id, string state, CancellationToken cancellationToken) =>
-        _output.Say($"{id,-IdWidth}{state}", cancellationToken);
+    private Task Write(string id, string state, string? title, CancellationToken cancellationToken) => _output.Say(
+        $"{id,-IdWidth}{(title is null ? Shown.Line(state) : $"{state,-StateWidth}{Shown.Line(title)}")}",
+        cancellationToken);
 }

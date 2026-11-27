@@ -22,8 +22,12 @@ public sealed class AppClient(SignIn signIn, string refusedMessage, TimeSpan pat
     /// to explain with <see cref="ReadRefusal"/>.
     /// </summary>
     /// <param name="completion">Whether to wait for the whole answer, or only for it to start.</param>
+    /// <param name="mayBeMissing">Whether "not found" is also an answer for the caller.</param>
     public async Task<HttpResponseMessage> Send(
-        HttpRequestMessage request, HttpCompletionOption completion, CancellationToken cancellationToken)
+        HttpRequestMessage request,
+        HttpCompletionOption completion,
+        CancellationToken cancellationToken,
+        bool mayBeMissing = false)
     {
         HttpResponseMessage response;
         try
@@ -44,7 +48,8 @@ public sealed class AppClient(SignIn signIn, string refusedMessage, TimeSpan pat
         }
 
         if (response.IsSuccessStatusCode
-            || response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict)
+            || response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict
+            || (mayBeMissing && response.StatusCode == HttpStatusCode.NotFound))
         {
             return response;
         }
@@ -137,7 +142,7 @@ public sealed class AppClient(SignIn signIn, string refusedMessage, TimeSpan pat
         }
     }
 
-    private CommandFailedException CannotReach() => new(Messages.CannotReach(_address));
+    private CommandFailedException CannotReach() => new(Messages.CannotReach(_address), isUnreachable: true);
 
     private CommandFailedException NotTheApp() => new(Messages.NotTheApp(_address));
 }

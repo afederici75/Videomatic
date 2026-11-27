@@ -21,8 +21,10 @@ public sealed record RunningAppSettings
 
     public TimeProvider Time { get; init; } = new SkippingTimeProvider();
 
-    /// <summary>What stands in for YouTube; without one the app asks the real program.</summary>
+    /// <summary>What stands in for YouTube; without one the app asks the program at <see cref="YtDlpPath"/>.</summary>
     public FakeProvider? Provider { get; init; } = new();
+
+    public string? YtDlpPath { get; init; }
 
     public WorkerOptions Workers { get; init; } = QuickWorkers();
 

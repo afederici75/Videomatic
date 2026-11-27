@@ -30,6 +30,7 @@ public sealed class RunningApp : IAsyncDisposable
             .UseSetting($"ConnectionStrings:{InfrastructureRegistration.DatabaseName}", settings.ConnectionString)
             .UseSetting("Vault:Path", settings.VaultPath)
             .UseSetting("Vault:Folder", settings.VaultFolder)
+            .UseSetting("YtDlp:Path", settings.YtDlpPath)
             // On this machine only, whatever the settings file says; port zero is any free one.
             .UseSetting(WebHostDefaults.ServerUrlsKey, $"http://127.0.0.1:{settings.Port}")
             // As the development tools set it, so tests see the traces they would.

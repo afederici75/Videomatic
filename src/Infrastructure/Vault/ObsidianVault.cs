@@ -13,9 +13,8 @@ internal sealed class ObsidianVault(VaultSettings settings) : IVault
     private const string TemporarySuffix = ".tmp";
     private const string AnyNote = "*" + NoteFileName.Extension;
 
-    private static readonly EnumerationOptions EveryNote = new()
+    private static readonly EnumerationOptions InOneFolder = new()
     {
-        RecurseSubdirectories = true,
         IgnoreInaccessible = false,
         MatchCasing = MatchCasing.CaseInsensitive,
         // Which on this system means names that start with a dot, the trash among them.
@@ -75,7 +74,7 @@ internal sealed class ObsidianVault(VaultSettings settings) : IVault
                 return lastSeen;
             }
 
-            foreach (var file in Directory.EnumerateFiles(Root, AnyNote, EveryNote))
+            foreach (var file in Notes())
             {
                 if (await Carries(file, providerVideoId, cancellationToken))
                 {
@@ -102,7 +101,7 @@ internal sealed class ObsidianVault(VaultSettings settings) : IVault
         try
         {
             var found = new HashSet<ProviderVideoId>();
-            foreach (var file in Directory.EnumerateFiles(Root, AnyNote, EveryNote))
+            foreach (var file in Notes())
             {
                 var properties = await NoteProperties.Read(file, cancellationToken);
                 if (ProviderVideoId.TryParse(properties?.Id, out var providerVideoId))
@@ -223,6 +222,35 @@ internal sealed class ObsidianVault(VaultSettings settings) : IVault
         }
     }
 
+    // The folder itself, wherever a link to it may lead.
+    private static string Real(string folder) =>
+        new DirectoryInfo(folder).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? folder;
+
+    // Every note outside the trash and other hidden folders. Links are followed, but each folder is
+    // read once, because a link back up the Vault would otherwise be followed for ever.
+    private IEnumerable<string> Notes()
+    {
+        var read = new HashSet<string>(StringComparer.Ordinal);
+        var folders = new Stack<string>([Root]);
+        while (folders.TryPop(out var folder))
+        {
+            if (!read.Add(Real(folder)))
+            {
+                continue;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(folder, AnyNote, InOneFolder))
+            {
+                yield return file;
+            }
+
+            foreach (var inner in Directory.EnumerateDirectories(folder, "*", InOneFolder))
+            {
+                folders.Push(inner);
+            }
+        }
+    }
+
     // A folder whose name differs only in capitals would be a second folder here and the same one elsewhere.
     private static string? OtherCapitals(string parent, string name) => Directory.EnumerateDirectories(parent)
         .Select(directory => Path.GetFileName(directory))
@@ -261,6 +289,13 @@ internal sealed class ObsidianVault(VaultSettings settings) : IVault
             }
 
             ProveItCanBeUsed(deepest);
+            if (!HasVaultFolder())
+            {
+                // Before what went with the folder can be told, all of the Vault has to be readable.
+                // Finding that out here lets what waits say why.
+                _ = Notes().Count();
+            }
+
             return null;
         }
         catch (Exception exception) when (IsFileTrouble(exception))

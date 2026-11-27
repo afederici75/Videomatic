@@ -10,10 +10,14 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     private readonly TemporaryFolder _config = new();
     private string? _connectionString;
     private RunningApp? _app;
+    private HttpClient? _client;
 
     protected static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     protected RunningApp App => _app!;
+
+    /// <summary>The API of the app that is running now, asked as the person.</summary>
+    protected Library Library => new(_client!);
 
     protected string ConfigPath => _config.Path;
 
@@ -56,10 +60,16 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
-    protected void StartApp(int port = 0) => _app = RunningApp.Start(Settings with { Port = port });
+    protected void StartApp(int port = 0)
+    {
+        _app = RunningApp.Start(Settings with { Port = port });
+        _client = _app.CreateClient(AccessToken);
+    }
 
     protected async Task StopApp()
     {
+        _client?.Dispose();
+        _client = null;
         if (_app is not null)
         {
             await _app.DisposeAsync();

@@ -9,9 +9,15 @@ public static class Messages
     public const string NotAnAppAddress = "The address must start with http:// or https://";
     public const string NoVideos = "No videos yet. Add one: videomatic add <address>";
 
+    public const string NoteWritten = "Note written. This version stops here.";
+    public const string StoppedWatching = "Stopped watching. The Import carries on.";
+    public const string VideoGone = "The app no longer has this video.";
+
     public static string SignedIn(Uri address) => $"Signed in to {Shown(address)}.";
 
-    public static string Added(string id) => $"Added {id}.";
+    public static string Failed(string id) => $"Failed. Add it again to start over: videomatic add {id}";
+
+    public static string StillTrying(string trouble) => $"{trouble}. Still trying.";
 
     public static string CannotReach(Uri address) => $"Cannot reach the app at {Shown(address)}";
 
