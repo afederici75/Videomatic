@@ -11,6 +11,6 @@ Then in Obsidian: **Open folder as vault**, pick `prototypes/vault-button/vault`
 
 - The app is fake. Nothing is downloaded.
 - HTTPS on the local network address with a private certificate: run `./make-cert.sh <IP>` first,
-  then tell each device to trust `cert/ca.crt`. A real domain certificate and DNS are tested later.
+  then `./trust-cert.sh cert/ca.crt <nssdb folder>` on the computer (`./check-trust.sh` tests it). A real domain certificate and DNS are tested later.
 - `VAULT` points at another vault. If it already has `.obsidian`, nothing there is written.
 - Plugins are copied from the everyday vault (read only). Set `PLUGINS_FROM` to use another folder.
