@@ -15,3 +15,9 @@ Then in Obsidian: **Open folder as vault**, pick `prototypes/vault-button/vault`
   then `./trust-cert.sh cert/ca.crt <nssdb folder>` on the computer (`./check-trust.sh` tests it). A real domain certificate and DNS are tested later.
 - `VAULT` points at another vault. If it already has `.obsidian`, nothing there is written.
 - Plugins are copied from the everyday vault (read only). Set `PLUGINS_FROM` to use another folder.
+
+## Verdict (2026-11-26)
+
+The button, progress and token work on the computer and the tablet over plain HTTP, which the
+first slice now uses. Obsidian on Android refuses a certificate the person installs, so HTTPS
+waits for a publicly trusted one. Details are in the ticket's resolution.
