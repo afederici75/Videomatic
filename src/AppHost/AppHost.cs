@@ -3,6 +3,8 @@
 
 const string DatabaseServer = "postgres";
 const string DatabaseName = "videomatic";
+// How the dashboard lists the database, so that it is not taken for the app.
+const string DatabaseResourceName = "videomatic-db";
 const string DatabaseVolume = "videomatic-postgres";
 const string ApiName = "api";
 const string ApiProject = "../Api/Api.csproj";
@@ -15,13 +17,14 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 var database = builder.AddPostgres(DatabaseServer)
     .WithDataVolume(DatabaseVolume)
-    .AddDatabase(DatabaseName);
+    .AddDatabase(DatabaseResourceName, DatabaseName);
 
 builder.AddDotnetProject(ApiName, ApiProject)
     .WithHttpEndpoint(port: ApiPort)
     .WithEnvironment(EnvironmentVariable, EnvironmentName)
     .WithHttpHealthCheck(HealthPath)
-    .WithReference(database)
+    // The app still looks for its connection under the database's own name.
+    .WithReference(database, connectionName: DatabaseName)
     .WaitFor(database);
 
 builder.Build().Run();
