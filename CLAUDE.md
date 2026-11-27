@@ -33,6 +33,13 @@ Read `GLOSSARY.md` and `docs/adr/` before writing code. Planning decisions are i
 - Public types and members get an XML comment explaining why. Skip the obvious ones.
 - Inside methods, comment only what isn't obvious.
 
+## Layout
+
+- One folder per aggregate. In `Domain` it holds `ValueObjects/`, `Enumerations/` and `Events/`; in `Application`, `Commands/`, `Queries/` and `Specifications/`.
+- Each project registers itself in a `DependencyInjection` class, with a method such as `AddApplication`.
+- Namespaces used throughout a project go in its `GlobalUsings.cs`.
+- `Api` and the command line stay thin: they send what `Application` declares and use its response types.
+
 ## Names
 
 - Commands end in `Command`, domain events in `Event`, queries in `Query`: `SubmitVideoCommand`, `VideoSubmittedEvent`.
@@ -47,6 +54,7 @@ Read `GLOSSARY.md` and `docs/adr/` before writing code. Planning decisions are i
 
 - Every aggregate is a state machine, with a static `Create` factory, private setters and guarded state changes.
 - Methods are named after the events they raise.
+- `Create` checks its arguments; the one constructor is private and takes none.
 - Aggregates refer to each other by typed ID.
 
 ## Events
@@ -55,10 +63,15 @@ Read `GLOSSARY.md` and `docs/adr/` before writing code. Planning decisions are i
 - Every event has a handler.
 - A handler is safe to run twice and never sends a command.
 
-## Commands
+## Commands and queries
 
-- A command is a record with a nested `Handler`.
-- Expected failures are returned as a result, not thrown.
+- A command or query is a record with a nested `Handler` and, if it has rules, a nested `Validator`.
+- Each returns its own response types, never an aggregate.
+- Expected failures are returned as a result, not thrown. A query that lists returns `IAsyncEnumerable`, empty when nothing matches.
+- Lookups return a result, not null. Parsing that can fail is a `TryParse`.
+- Handlers reach data through `IRepository` or `IReadRepository`, with specifications.
+- What every request needs, such as tracing, logging and validation, is a pipeline behavior, one for each concern.
+- The command line sends the same commands and queries, with handlers of its own that carry them to the app.
 
 ## Tests
 

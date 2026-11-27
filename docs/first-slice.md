@@ -57,7 +57,7 @@ Why: [the note](https://github.com/afederici75/Videomatic/issues/8) ([prototype]
 - Ctrl+C stops watching only, and shows the `add` command that watches again.
 - If the app cannot be reached, it says so and keeps trying.
 - Exit codes: 0 Ready, 1 Import failed, 2 anything else.
-- The command line is a pure API client. It does not parse YouTube addresses and sends no telemetry.
+- The command line is an API client: it sends the same commands and queries the app answers, and its own handlers carry them to the app. It does not parse YouTube addresses and sends no telemetry.
 
 ### API
 
@@ -100,6 +100,7 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 
 - One person per Install.
 - The Access token is generated at first start into a file in the config folder, and never logged. Deleting the file and restarting replaces it.
+- Whoever holds the token is the one person, named with standard claims. Each row records who made and last changed it, and when.
 - Settings are one `appsettings.json` in that folder, created with defaults on first start. Environment variables override it.
 
 ## How it is built
@@ -107,9 +108,11 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 ### Projects and packages
 
 - Projects: `SharedKernel`, `Domain`, `Application`, `Infrastructure`, `Api`, a command line, tests, and Aspire's `AppHost` and `ServiceDefaults`.
-- .NET 11, Aspire 17, PostgreSQL 18, EF Core 11 with `Npgsql.EntityFrameworkCore.PostgreSQL`, `Mediator` 3.0.2, and `Ardalis.Result` when the first handler needs it.
+- .NET 11, Aspire 17, PostgreSQL 18, EF Core 11 with `Npgsql.EntityFrameworkCore.PostgreSQL`, `MediatR` 12.5.0, FluentValidation, and the `Ardalis.Result` and `Ardalis.Specification` packages.
 - Only stable MIT or Apache 2.0 packages. Aspire's PostgreSQL client package is a preview, so health checks and tracing are wired by hand.
-- `Domain` and `Application` use only `SharedKernel`'s names, whose interfaces descend from `Mediator`'s.
+- `Domain` and `Application` use only `SharedKernel`'s names for messages, whose interfaces descend from `MediatR`'s.
+- Handlers reach data through `IRepository` and `IReadRepository` with specifications. The Entity Framework repository is in `Infrastructure`.
+- Each project registers itself with one method, such as `AddApplication`.
 - The library that draws the progress view is not chosen.
 
 ### Domain
@@ -127,18 +130,18 @@ Commands from the person: `SubmitVideoCommand`, `RetryVideoCommand`, `DeleteVide
 | `JobGaveUpEvent` | mark the Video Failed |
 | `VideoRetriedEvent` | restart the failed Job |
 
-The details command creates the note and the transcription command adds the Transcript. The database keeps the Video's ID, Provider's ID, address, state, note location and Jobs; details and Transcript live only in the note.
+The details command creates the note and the transcription command adds the Transcript. The database keeps the Video's ID, Provider's ID, address, state, note location and Jobs, with who made and changed each row; details and Transcript live only in the note.
 
 ### Queue and events
 
 - Our own outbox and Job table. No queue library or broker.
-- An event handler does no slow work and never sends a command. The worker claims a Job row, rebuilds the command and sends it through `Mediator`. The Video and Job are saved in one transaction.
+- An event handler does no slow work and never sends a command. The worker claims a Job row, rebuilds the command and sends it. The Video and Job are saved in one transaction.
 - Outbox rows are written with the state change, delivered right after saving with a check every few seconds, and deleted after 7 days. A handler's changes and "delivered" are saved together.
 - A claim is a lease of about 1 minute, renewed while the work runs. The lease token is a concurrency token, and a unique index allows one Running Job per lane.
 - The worker marks a Job Failed if its lease expired on the last attempt.
 - Keep retrying the save of a finished Job while the database is away.
 - Repeats are harmless through, in order: state checks, unique keys, and files written under a temporary name then renamed.
-- `Mediator` is scoped, not singleton. Worker loops catch everything. A Job's last error is cleared on success or Retry.
+- Background work runs in a scope of its own and says who it is, as there is no request to say it. Worker loops catch everything. A Job's last error is cleared on success or Retry.
 - Slow work must honour cancellation.
 - No HTTP retry or timeout for all clients: remove the global resilience line. Long calls get cancellation and no fixed timeout.
 
@@ -146,12 +149,13 @@ Why: [foundation](https://github.com/afederici75/Videomatic/issues/7), [queue te
 
 ### Telemetry
 
-- One recorder writes logs, traces and metrics, wrapped around commands (pipeline behavior) and event handlers (our own `INotificationPublisher`). Handlers contain no telemetry code.
-- It records names, IDs, outcome, duration and attempt, never message contents. Errors are recorded in full, so Transcript text and the Access token are never put in one.
+- Pipeline behaviors do it, one for each concern: tracing and logging around commands, with queries logged only for debugging. Event handlers get the same through our own `INotificationPublisher`. Handlers contain no tracing or logging code.
+- There are no generic metrics. A step adds the ones it needs, recorded where the number is known, preferably in an event handler.
+- Logs and spans carry names, IDs, outcome and, for Jobs, the attempt; never message contents. Errors are recorded in full, so Transcript text and the Access token are never put in one.
 - One trace per Import, carried on outbox and Job rows. After a Retry, new work joins the Retry's trace, linked to the earlier one.
 - Not traced: `GET` requests, queue checks, lease renewals, health checks and database connection opening. Their errors are still logged.
 - Information: start and finish. Warning: an attempt that will retry, or a rejected request. Error: a Job gives up, or a crash.
-- The dashboard shows the trace, logs filtered by Video ID, count and duration per operation, how long Jobs waited, and a database health check.
+- The dashboard shows the trace, logs filtered by Video ID, the standard web request metrics, the metrics the steps add (such as how long Jobs waited), and a database health check.
 
 Why: [logging and telemetry](https://github.com/afederici75/Videomatic/issues/10).
 
