@@ -118,6 +118,17 @@ public sealed class VideoFixture
     }
 
     [Fact]
+    public void A_note_that_could_not_be_made_leaves_none_of_the_imports_own()
+    {
+        var video = Video.Create(Id, Address);
+        video.StartNote();
+
+        video.AbandonNote();
+
+        Assert.False(video.NoteIsFromThisImport);
+    }
+
+    [Fact]
     public void A_failed_video_takes_no_details()
     {
         Assert.Throws<DomainException>(() => Failed().FetchDetails(Note));

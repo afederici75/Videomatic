@@ -156,8 +156,14 @@ public sealed class Job : Entity<JobId>, IAggregateRoot
     }
 
     /// <summary>Starts the work over, with every attempt available again.</summary>
+    /// <exception cref="DomainException">The Job has yet to finish.</exception>
     public void Restart(DateTime now)
     {
+        if (State is not (JobState.Succeeded or JobState.Failed))
+        {
+            throw new DomainException("Only a finished Job starts over.");
+        }
+
         State = JobState.Waiting;
         Attempts = 0;
         NotBefore = now;

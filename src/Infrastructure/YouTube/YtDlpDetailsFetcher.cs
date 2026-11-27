@@ -7,15 +7,25 @@ using System.Text.Json;
 namespace Videomatic.Infrastructure.YouTube;
 
 /// <summary>Asks YouTube about a video with the <c>yt-dlp</c> program.</summary>
-internal sealed class YtDlpDetailsFetcher(YtDlpSettings settings) : IVideoDetailsFetcher
+internal sealed class YtDlpDetailsFetcher(YtDlpSettings settings, TimeProvider timeProvider) : IVideoDetailsFetcher
 {
     private const string UploadDateFormat = "yyyyMMdd";
+    private const string TitleField = "title";
+    private const string ChannelField = "channel";
+    private const string UploaderField = "uploader";
+    private const string UploadDateField = "upload_date";
+    private const string DurationField = "duration";
+    private const string LiveStatusField = "live_status";
+
+    // How long the app is given to hear that it is stopping, after the program was interrupted.
+    private static readonly TimeSpan StopNotice = TimeSpan.FromSeconds(2);
 
     // Without cookies or a PO token plugin; yt-dlp finds no JavaScript runtime unless one is named.
     private static readonly string[] Options =
         ["--ignore-config", "--js-runtimes", "node", "--no-warnings", "--no-playlist", "--dump-single-json", "--"];
 
     private readonly YtDlpSettings _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+    private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
 
     public async Task<Result<VideoDetails>> Fetch(
         ProviderVideoId providerVideoId, string address, CancellationToken cancellationToken)
@@ -51,7 +61,19 @@ internal sealed class YtDlpDetailsFetcher(YtDlpSettings settings) : IVideoDetail
         using (process)
         {
             var (output, error) = await Finish(process, cancellationToken);
-            return process.ExitCode == 0 ? Read(output) : YtDlpRefusals.Read(error, process.ExitCode);
+            if (process.ExitCode == 0)
+            {
+                return Read(output);
+            }
+
+            // Ctrl+C in the app's terminal reaches the program as well, which may end before the app
+            // knows it is stopping. A shutdown is no failure of the video's.
+            if (YtDlpRefusals.WasInterrupted(error, process.ExitCode))
+            {
+                await Task.Delay(StopNotice, _timeProvider, cancellationToken);
+            }
+
+            return YtDlpRefusals.Read(error, process.ExitCode);
         }
     }
 
@@ -80,20 +102,20 @@ internal sealed class YtDlpDetailsFetcher(YtDlpSettings settings) : IVideoDetail
         {
             using var document = JsonDocument.Parse(output);
             var video = document.RootElement;
-            if (YtDlpRefusals.LiveRefusal(Text(video, "live_status")) is { } live)
+            if (YtDlpRefusals.LiveRefusal(Text(video, LiveStatusField)) is { } live)
             {
                 return Result.Invalid(new ValidationError(live));
             }
 
             return new VideoDetails(
-                Text(video, "title") ?? string.Empty,
-                Text(video, "channel") ?? Text(video, "uploader"),
+                Text(video, TitleField) ?? string.Empty,
+                Text(video, ChannelField) ?? Text(video, UploaderField),
                 DateOnly.TryParseExact(
-                    Text(video, "upload_date"), UploadDateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None,
+                    Text(video, UploadDateField), UploadDateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None,
                     out var uploaded)
                     ? uploaded
                     : null,
-                video.TryGetProperty("duration", out var duration) && duration.ValueKind == JsonValueKind.Number
+                video.TryGetProperty(DurationField, out var duration) && duration.ValueKind == JsonValueKind.Number
                     ? TimeSpan.FromSeconds(Math.Round(duration.GetDouble()))
                     : null);
         }

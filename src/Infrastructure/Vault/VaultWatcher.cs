@@ -13,6 +13,7 @@ internal sealed partial class VaultWatcher(
     IServiceScopeFactory scopes,
     IVault vault,
     WorkerOptions options,
+    TimeProvider timeProvider,
     ILogger<VaultWatcher> logger) : BackgroundService
 {
     private const string UserName = "vault watcher";
@@ -20,6 +21,7 @@ internal sealed partial class VaultWatcher(
     private readonly IServiceScopeFactory _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
     private readonly IVault _vault = vault ?? throw new ArgumentNullException(nameof(vault));
     private readonly WorkerOptions _options = options ?? throw new ArgumentNullException(nameof(options));
+    private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     private readonly ILogger<VaultWatcher> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -30,7 +32,7 @@ internal sealed partial class VaultWatcher(
             try
             {
                 await KeepFolder(stoppingToken);
-                await Task.Delay(_options.VaultCheck, stoppingToken);
+                await Task.Delay(_options.VaultCheck, _timeProvider, stoppingToken);
             }
             catch (Exception exception) when (exception.IsStoppingFor(stoppingToken))
             {
@@ -39,7 +41,7 @@ internal sealed partial class VaultWatcher(
             catch (Exception exception)
             {
                 LogFailed(_logger, exception);
-                await Task.Delay(_options.VaultCheck, CancellationToken.None);
+                await Task.Delay(_options.VaultCheck, _timeProvider, stoppingToken);
             }
         }
     }

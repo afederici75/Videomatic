@@ -33,7 +33,7 @@ internal sealed partial class LeaseRenewal(
                 var database = scope.ServiceProvider.GetRequiredService<VideomaticDbContext>();
                 DateTime? until = _timeProvider.GetUtcNow().UtcDateTime + _options.Lease;
                 var renewed = await database.Jobs
-                    .Where(job => job.Id == claimed.JobId && job.LeaseToken == claimed.LeaseToken)
+                    .HeldAs(claimed)
                     .ExecuteUpdateAsync(
                         job => job.SetProperty(x => x.LeaseUntil, until), cancellationToken);
                 if (renewed == 0 && !cancellationToken.IsCancellationRequested)

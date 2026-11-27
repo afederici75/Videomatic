@@ -122,6 +122,27 @@ public sealed class FailingFixture(PostgresContainer postgres) : ApiTest(postgre
     }
 
     [Fact]
+    public async Task A_video_added_again_shows_nothing_of_its_failure_even_before_its_event_arrives()
+    {
+        YouTube.RefusesNext(Private);
+        var video = await Library.Submit(Id);
+        await Library.WaitForFailed(video);
+        await Sql("""
+            CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'away'; END $$;
+            CREATE TRIGGER refuse_delivery BEFORE UPDATE ON "OutboxMessages" EXECUTE FUNCTION refuse();
+            """);
+        YouTube.HoldsNext();
+
+        await Library.Submit(Id);
+        var now = await Library.Get(video);
+
+        var job = Assert.Single(now.Jobs);
+        Assert.Contains(job.State, (string[])["Waiting", "Running"]);
+        Assert.Null(job.Error);
+        Assert.NotEqual(Private, now.Reason);
+    }
+
+    [Fact]
     public async Task A_failed_video_submitted_many_times_at_once_starts_over_once()
     {
         const int Submissions = 8;

@@ -26,8 +26,7 @@ internal sealed partial class JobRunner(
 
     private DateTime Now => _timeProvider.GetUtcNow().UtcDateTime;
 
-    /// <returns>Whether the work was attempted, rather than handed back.</returns>
-    public async Task<bool> Run(ClaimedJob claimed, CancellationToken stopping)
+    public async Task Run(ClaimedJob claimed, CancellationToken stopping)
     {
         using var span = JobTraces.Start(
             claimed.Command, claimed.TraceParent, claimed.JobId, claimed.VideoId, claimed.Attempt);
@@ -43,8 +42,7 @@ internal sealed partial class JobRunner(
         {
             await using var scope = CreateScope();
             var database = scope.ServiceProvider.GetRequiredService<VideomaticDbContext>();
-            var job = await database.Jobs.SingleAsync(
-                x => x.Id == claimed.JobId && x.LeaseToken == claimed.LeaseToken, work.Token);
+            var job = await database.Jobs.HeldAs(claimed).SingleAsync(work.Token);
             var result = await scope.ServiceProvider.GetRequiredService<ISender>()
                 .Send(JobCommands.Read(job), work.Token);
             if (result.IsSuccessful())
@@ -52,7 +50,7 @@ internal sealed partial class JobRunner(
                 job.Succeed(Now);
                 await Save(database, claimed, saving.Token);
                 LogSucceeded(_logger, claimed.Command, claimed.JobId.Value, claimed.VideoId.Value, claimed.Attempt);
-                return true;
+                return;
             }
 
             var reason = result.RefusalMessage();
@@ -60,7 +58,7 @@ internal sealed partial class JobRunner(
             if (result.Status == ResultStatus.Unavailable)
             {
                 await Record(claimed, x => x.Release(Now + _options.VaultWait, reason), saving.Token);
-                return false;
+                return;
             }
 
             // A refusal that asking again cannot change ends the Job at once.
@@ -78,25 +76,21 @@ internal sealed partial class JobRunner(
                     }
                 },
                 saving.Token);
-            return true;
         }
         catch (Exception) when (stopping.IsCancellationRequested && !lost.IsCancellationRequested
             && !saving.IsCancellationRequested)
         {
             // A normal shutdown uses no attempt.
             await Record(claimed, x => x.Release(Now), saving.Token);
-            return false;
         }
         catch (Exception exception) when (lost.IsCancellationRequested || exception is DbUpdateConcurrencyException)
         {
             LogDropped(_logger, claimed.JobId.Value);
-            return true;
         }
         catch (Exception exception) when (!saving.IsCancellationRequested)
         {
             span.MarkFailed(exception);
             await Record(claimed, x => x.FailAttempt(exception.Message, Now), saving.Token);
-            return true;
         }
         finally
         {
@@ -111,8 +105,7 @@ internal sealed partial class JobRunner(
         await using var scope = CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<VideomaticDbContext>();
         var job = await Patiently(
-            () => database.Jobs.SingleOrDefaultAsync(
-                x => x.Id == claimed.JobId && x.LeaseToken == claimed.LeaseToken, cancellationToken),
+            () => database.Jobs.HeldAs(claimed).SingleOrDefaultAsync(cancellationToken),
             claimed,
             cancellationToken);
         if (job is null)

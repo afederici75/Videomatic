@@ -104,7 +104,8 @@ internal sealed class ObsidianVault(VaultSettings settings) : IVault
             foreach (var file in Notes())
             {
                 var properties = await NoteProperties.Read(file, cancellationToken);
-                if (ProviderVideoId.TryParse(properties?.Id, out var providerVideoId))
+                if (properties.IsSuccessful()
+                    && ProviderVideoId.TryParse(properties.Value.Id, out var providerVideoId))
                 {
                     found.Add(providerVideoId);
                 }
@@ -193,9 +194,11 @@ internal sealed class ObsidianVault(VaultSettings settings) : IVault
         try
         {
             var properties = await NoteProperties.Read(FullPath(location), cancellationToken);
-            return properties?.Id == providerVideoId.Value && properties.Title is { } title
-                ? title
-                : Result.NotFound();
+            return properties.IsSuccessful()
+                && properties.Value.Id == providerVideoId.Value
+                && properties.Value.Title is { } title
+                    ? title
+                    : Result.NotFound();
         }
         catch (Exception exception) when (IsFileTrouble(exception))
         {
@@ -207,8 +210,11 @@ internal sealed class ObsidianVault(VaultSettings settings) : IVault
         exception is IOException or UnauthorizedAccessException;
 
     private static async Task<bool> Carries(
-        string file, ProviderVideoId providerVideoId, CancellationToken cancellationToken) =>
-        (await NoteProperties.Read(file, cancellationToken))?.Id == providerVideoId.Value;
+        string file, ProviderVideoId providerVideoId, CancellationToken cancellationToken)
+    {
+        var properties = await NoteProperties.Read(file, cancellationToken);
+        return properties.IsSuccessful() && properties.Value.Id == providerVideoId.Value;
+    }
 
     private static void RemoveLeftOver(string file)
     {
@@ -276,6 +282,16 @@ internal sealed class ObsidianVault(VaultSettings settings) : IVault
                 return $"it has a folder called {folder}, which differs from {_settings.Folder} only in capitals.";
             }
 
+            if (File.Exists(FolderPath))
+            {
+                return $"{_settings.Folder} is a file, not a folder.";
+            }
+
+            if (File.Exists(NotesPath))
+            {
+                return $"{_settings.Folder}/{NotesFolder} is a file, not a folder.";
+            }
+
             var deepest = Root;
             if (HasVaultFolder())
             {
@@ -291,9 +307,9 @@ internal sealed class ObsidianVault(VaultSettings settings) : IVault
             ProveItCanBeUsed(deepest);
             if (!HasVaultFolder())
             {
-                // Before what went with the folder can be told, all of the Vault has to be readable.
-                // Finding that out here lets what waits say why.
-                _ = Notes().Count();
+                // Before what went with the folder can be told, every note has to be readable. Finding
+                // that out here lets what waits say why.
+                ProveEveryNoteCanBeRead();
             }
 
             return null;
@@ -301,6 +317,21 @@ internal sealed class ObsidianVault(VaultSettings settings) : IVault
         catch (Exception exception) when (IsFileTrouble(exception))
         {
             return exception.Message;
+        }
+    }
+
+    private void ProveEveryNoteCanBeRead()
+    {
+        foreach (var note in Notes())
+        {
+            try
+            {
+                File.OpenRead(note).Dispose();
+            }
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+            {
+                // Gone since it was listed, or a link that leads nowhere.
+            }
         }
     }
 

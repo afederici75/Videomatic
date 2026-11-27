@@ -62,7 +62,16 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     }
 
     /// <summary>Starts the Import over for a Video whose note went with the Vault folder.</summary>
-    public void SubmitForLostNote() => StartOver();
+    /// <exception cref="DomainException">The Video is neither Importing nor Failed.</exception>
+    public void SubmitForLostNote()
+    {
+        if (State is not (VideoState.Importing or VideoState.Failed))
+        {
+            throw new DomainException("Only an Importing or Failed Video is imported again for a lost note.");
+        }
+
+        StartOver();
+    }
 
     /// <summary>The Import is about to make the Video note, which has to be known before it exists.</summary>
     /// <exception cref="DomainException">The Video is not Importing.</exception>
@@ -70,6 +79,14 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     {
         MustBeImporting();
         NoteIsFromThisImport = true;
+    }
+
+    /// <summary>The Video note could not be made, so any note found later is not this Import's.</summary>
+    /// <exception cref="DomainException">The Video is not Importing.</exception>
+    public void AbandonNote()
+    {
+        MustBeImporting();
+        NoteIsFromThisImport = false;
     }
 
     /// <summary>The Video's details are in its note.</summary>

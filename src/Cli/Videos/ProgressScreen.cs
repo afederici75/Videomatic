@@ -11,6 +11,7 @@ internal static class ProgressScreen
     private const string Spinner = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
     private const string DetailsLane = nameof(Lane.Details);
     private const int NameWidth = 10;
+    private const int SecondsPerMinute = 60;
 
     private static readonly Style Done = new(Color.Green);
     private static readonly Style Wrong = new(Color.Red);
@@ -81,8 +82,9 @@ internal static class ProgressScreen
         }
 
         var seconds = (long)Math.Round(took.TotalSeconds);
-        return seconds < 60
+        return seconds < SecondsPerMinute
             ? string.Create(CultureInfo.InvariantCulture, $"{seconds}s")
-            : string.Create(CultureInfo.InvariantCulture, $"{seconds / 60}m {seconds % 60:00}s");
+            : string.Create(
+                CultureInfo.InvariantCulture, $"{seconds / SecondsPerMinute}m {seconds % SecondsPerMinute:00}s");
     }
 }

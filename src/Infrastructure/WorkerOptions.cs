@@ -18,8 +18,12 @@ public sealed class WorkerOptions
     /// <summary>How long a claim lasts unless renewed.</summary>
     public TimeSpan Lease { get; set; } = TimeSpan.FromMinutes(1);
 
-    /// <summary>How long a Job that found the Vault out of reach waits before it is claimed again.</summary>
-    public TimeSpan VaultWait { get; set; } = TimeSpan.FromSeconds(5);
+    /// <summary>
+    /// How long a Job waits after running into the Vault out of reach in the middle of an attempt. One
+    /// that is plainly out of reach is not claimed at all, so this paces only what the look misses, which
+    /// may cost a question to YouTube each time.
+    /// </summary>
+    public TimeSpan VaultWait { get; set; } = TimeSpan.FromMinutes(1);
 
     // The pause between videos, within which YouTube held up in a test of 200 downloads.
     public TimeSpan PauseAtLeast { get; set; } = TimeSpan.FromSeconds(5);

@@ -24,8 +24,8 @@ internal sealed partial class JobClaims(
     private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     private readonly ILogger<JobClaims> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
-    /// <returns>The Job taken, or nothing when there is none to take now.</returns>
-    public async Task<ClaimedJob?> Claim(Lane lane, CancellationToken cancellationToken)
+    /// <returns>The Job taken, or not found when there is none to take now.</returns>
+    public async Task<Result<ClaimedJob>> Claim(Lane lane, CancellationToken cancellationToken)
     {
         await using var scope = _scopes.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<BackgroundUser>().ActAs(LaneWorker.UserName);
@@ -39,7 +39,7 @@ internal sealed partial class JobClaims(
                 candidate => candidate.Lane == lane && candidate.State == JobState.Running, cancellationToken);
             if (running is not null && !running.HasExpiredLease(now))
             {
-                return null;
+                return Result.NotFound();
             }
 
             job = running ?? await database.Jobs
@@ -52,14 +52,14 @@ internal sealed partial class JobClaims(
 
         if (job is null)
         {
-            return null;
+            return Result.NotFound();
         }
 
         var traceParent = database.Entry(job).Property<string?>(JobConfiguration.TraceParent).CurrentValue;
         if (job.HasExpiredLease(now) && job.Attempts >= Job.MaxAttempts)
         {
             await Abandon(database, job, traceParent, now, cancellationToken);
-            return null;
+            return Result.NotFound();
         }
 
         using (SuppressInstrumentationScope.Begin())
@@ -67,7 +67,7 @@ internal sealed partial class JobClaims(
             // A Job claimed now could only wait for the Vault, so it is left where it is.
             if (!VaultIsReady())
             {
-                return null;
+                return Result.NotFound();
             }
 
             var waited = job.State == JobState.Waiting ? now - job.NotBefore : (TimeSpan?)null;
@@ -80,7 +80,7 @@ internal sealed partial class JobClaims(
             {
                 // Someone else was quicker.
                 LogNotClaimed(_logger, exception, job.Id.Value);
-                return null;
+                return Result.NotFound();
             }
 
             if (waited is { } wait)

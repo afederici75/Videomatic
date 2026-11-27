@@ -58,7 +58,7 @@ internal sealed partial class OutboxDelivery(
             catch (Exception exception)
             {
                 LogCheckFailed(_logger, exception);
-                await Task.Delay(_options.EventCheck, CancellationToken.None);
+                await Task.Delay(_options.EventCheck, _timeProvider, stoppingToken);
             }
         }
     }
@@ -86,7 +86,7 @@ internal sealed partial class OutboxDelivery(
             LogNotDelivered(_logger, id.Value);
             if (exception is not EventPostponedException)
             {
-                LogWhy(_logger, exception, id.Value);
+                LogDeliveryFailed(_logger, exception, id.Value);
             }
         }
     }
@@ -138,5 +138,5 @@ internal sealed partial class OutboxDelivery(
     private static partial void LogNotDelivered(ILogger logger, int outboxMessageId);
 
     [LoggerMessage(LogLevel.Warning, "Event {OutboxMessageId} was not delivered")]
-    private static partial void LogWhy(ILogger logger, Exception exception, int outboxMessageId);
+    private static partial void LogDeliveryFailed(ILogger logger, Exception exception, int outboxMessageId);
 }

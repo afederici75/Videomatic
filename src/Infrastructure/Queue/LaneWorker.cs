@@ -30,14 +30,16 @@ internal sealed partial class LaneWorker(
             try
             {
                 var claimed = _timeProvider.GetUtcNow() < resumeAt
-                    ? null
+                    ? Result.NotFound()
                     : await _claims.Claim(_lane, stoppingToken);
-                if (claimed is null)
+                if (!claimed.IsSuccess)
                 {
-                    await Task.Delay(_options.JobCheck, stoppingToken);
+                    await Task.Delay(_options.JobCheck, _timeProvider, stoppingToken);
                 }
-                else if (await _runner.Run(claimed, stoppingToken))
+                else
                 {
+                    // However the attempt ended, YouTube may have been asked.
+                    await _runner.Run(claimed.Value, stoppingToken);
                     resumeAt = _timeProvider.GetUtcNow() + Pause();
                 }
             }
@@ -48,7 +50,7 @@ internal sealed partial class LaneWorker(
             catch (Exception exception)
             {
                 LogFailed(_logger, exception, _lane);
-                await Task.Delay(_options.SaveRetry, CancellationToken.None);
+                await Task.Delay(_options.SaveRetry, _timeProvider, stoppingToken);
             }
         }
     }

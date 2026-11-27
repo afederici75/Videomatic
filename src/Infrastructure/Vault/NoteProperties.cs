@@ -14,9 +14,9 @@ internal sealed record NoteProperties(string Id, string? Title)
     // Far longer than any note's properties; a file that goes on past it is not one of ours.
     private const int MostLines = 500;
 
-    /// <returns>The properties, or nothing for a file that carries no ID or is no longer there.</returns>
+    /// <returns>The properties, or not found for a file that carries no ID or is no longer there.</returns>
     /// <exception cref="IOException">The file cannot be read.</exception>
-    public static async Task<NoteProperties?> Read(string path, CancellationToken cancellationToken)
+    public static async Task<Result<NoteProperties>> Read(string path, CancellationToken cancellationToken)
     {
         var yaml = new List<string>();
         try
@@ -24,7 +24,7 @@ internal sealed record NoteProperties(string Id, string? Title)
             using var reader = new StreamReader(path);
             if (await reader.ReadLineAsync(cancellationToken) != Fence)
             {
-                return null;
+                return Result.NotFound();
             }
 
             while (await reader.ReadLineAsync(cancellationToken) is { } line)
@@ -36,21 +36,21 @@ internal sealed record NoteProperties(string Id, string? Title)
 
                 if (yaml.Count == MostLines)
                 {
-                    return null;
+                    return Result.NotFound();
                 }
 
                 yaml.Add(line);
             }
 
-            return null;
+            return Result.NotFound();
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            return null;
+            return Result.NotFound();
         }
     }
 
-    private static NoteProperties? Parse(string yaml)
+    private static Result<NoteProperties> Parse(string yaml)
     {
         var stream = new YamlStream();
         try
@@ -60,16 +60,18 @@ internal sealed record NoteProperties(string Id, string? Title)
         }
         catch (YamlException)
         {
-            return null;
+            return Result.NotFound();
         }
 
         if (stream.Documents is not [{ RootNode: YamlMappingNode properties }])
         {
-            return null;
+            return Result.NotFound();
         }
 
         var id = Text(properties, VideoNote.IdProperty);
-        return id is null ? null : new NoteProperties(id, Text(properties, VideoNote.TitleProperty));
+        return id is null
+            ? Result.NotFound()
+            : new NoteProperties(id, Text(properties, VideoNote.TitleProperty));
     }
 
     private static string? Text(YamlMappingNode properties, string name) =>

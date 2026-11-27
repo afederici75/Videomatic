@@ -8,7 +8,8 @@ namespace Videomatic.Cli.Videos;
 /// <summary>
 /// Shows an Import until it fails or its note is written. Stopping to watch never stops the Import.
 /// </summary>
-public sealed class WatchedImport(TextWriter output, TextWriter error, ISender sender)
+public sealed class WatchedImport(
+    TextWriter output, TextWriter error, ISender sender, TimeProvider timeProvider)
 {
     // Wide enough that no line of the final screen is broken when it is not going to a terminal.
     private const int UnbrokenWidth = 4000;
@@ -19,6 +20,7 @@ public sealed class WatchedImport(TextWriter output, TextWriter error, ISender s
     private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
     private readonly TextWriter _error = error ?? throw new ArgumentNullException(nameof(error));
     private readonly ISender _sender = sender ?? throw new ArgumentNullException(nameof(sender));
+    private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
 
     /// <returns>The exit code that says how it ended.</returns>
     public async Task<int> Watch(SubmitVideoResponse submitted, CancellationToken cancellationToken)
@@ -31,7 +33,7 @@ public sealed class WatchedImport(TextWriter output, TextWriter error, ISender s
             console.Profile.Width = UnbrokenWidth;
         }
 
-        var seen = new Sight(null, null, 0);
+        var seen = new ProgressLook(null, null, 0);
         try
         {
             if (live)
@@ -93,7 +95,7 @@ public sealed class WatchedImport(TextWriter output, TextWriter error, ISender s
         return ExitCode.Success;
     }
 
-    private static IRenderable Draw(SubmitVideoResponse submitted, Sight seen) =>
+    private static IRenderable Draw(SubmitVideoResponse submitted, ProgressLook seen) =>
         ProgressScreen.Draw(seen.Video, submitted.ProviderVideoId, seen.Notice, seen.Frame);
 
     private static bool IsOver(GetVideoResponse video) => video.State == nameof(VideoState.Failed)
@@ -101,7 +103,7 @@ public sealed class WatchedImport(TextWriter output, TextWriter error, ISender s
 
     // Ends when the Import is over, or the app no longer knows the Video, which leaves nothing seen.
     private async Task Follow(
-        SubmitVideoResponse submitted, Func<Sight, Task> show, CancellationToken cancellationToken)
+        SubmitVideoResponse submitted, Func<ProgressLook, Task> show, CancellationToken cancellationToken)
     {
         GetVideoResponse? video = null;
         for (var frame = 0; ; frame++)
@@ -113,7 +115,7 @@ public sealed class WatchedImport(TextWriter output, TextWriter error, ISender s
                 video = answer.IsSuccessful() ? answer.Value : null;
                 if (video is null)
                 {
-                    await show(new Sight(null, null, frame));
+                    await show(new ProgressLook(null, null, frame));
                     return;
                 }
             }
@@ -122,16 +124,13 @@ public sealed class WatchedImport(TextWriter output, TextWriter error, ISender s
                 notice = Messages.StillTrying(trouble.Message);
             }
 
-            await show(new Sight(video, notice, frame));
+            await show(new ProgressLook(video, notice, frame));
             if (notice is null && video is not null && IsOver(video))
             {
                 return;
             }
 
-            await Task.Delay(BetweenLooks, cancellationToken);
+            await Task.Delay(BetweenLooks, _timeProvider, cancellationToken);
         }
     }
-
-    // What the latest look found.
-    private sealed record Sight(GetVideoResponse? Video, string? Notice, int Frame);
 }

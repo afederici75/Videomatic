@@ -148,6 +148,32 @@ public sealed class YtDlpFixture(PostgresContainer postgres) : ApiTest(postgres)
         Assert.StartsWith("yt-dlp could not be started:", Assert.Single(details.Errors));
     }
 
+    [Theory]
+    [InlineData("exit 130")]
+    [InlineData("exit 143")]
+    [InlineData("echo 'ERROR: Interrupted by user' >&2\nexit 1")]
+    public async Task A_program_interrupted_as_the_app_is_asked_to_stop_counts_as_giving_up(string script)
+    {
+        // Ctrl+C in the app's terminal reaches the program too, which may end first.
+        await WriteProgram(script.Replace("\\n", "\n", StringComparison.Ordinal));
+        var fetcher = await Fetcher(Script);
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+        var fetching = fetcher.Fetch(Id, Address, stopping.Token);
+        await Task.Delay(TimeSpan.FromMilliseconds(300), Cancellation);
+
+        await stopping.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fetching);
+    }
+
+    [Fact]
+    public async Task A_program_interrupted_by_something_else_is_worth_asking_again()
+    {
+        var fetch = await Failing("ERROR: Interrupted by user");
+
+        Assert.Equal(ResultStatus.Error, (await fetch()).Status);
+    }
+
     [Fact]
     public async Task Giving_up_stops_the_program_before_returning()
     {

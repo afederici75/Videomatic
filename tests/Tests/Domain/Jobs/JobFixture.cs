@@ -175,6 +175,13 @@ public sealed class JobFixture
     }
 
     [Fact]
+    public void A_job_that_has_yet_to_finish_does_not_start_over()
+    {
+        Assert.Throws<DomainException>(() => NewJob().Restart(Now));
+        Assert.Throws<DomainException>(() => Claimed().Restart(Now));
+    }
+
+    [Fact]
     public void Only_a_running_job_ends_an_attempt()
     {
         Assert.Throws<DomainException>(() => NewJob().Succeed(Now));

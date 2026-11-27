@@ -21,20 +21,24 @@ public sealed record FetchDetailsCommand(VideoId VideoId) : IJobCommand
                 return Result.Success();
             }
 
+            // Looked for first, so that a Vault that cannot be searched costs YouTube nothing.
+            var before = await _vault.FindNote(video.ProviderVideoId, video.NoteLocation, cancellationToken);
+            if (!before.IsSuccessful() && before.Status != ResultStatus.NotFound)
+            {
+                return before.ToRefusal();
+            }
+
             var details = await _fetcher.Fetch(video.ProviderVideoId, video.Address, cancellationToken);
             if (!details.IsSuccessful())
             {
                 return details.ToRefusal();
             }
 
+            // Looked for again, as one may have arrived meanwhile, such as by syncing.
             var note = await _vault.FindNote(video.ProviderVideoId, video.NoteLocation, cancellationToken);
             if (note.Status == ResultStatus.NotFound)
             {
-                video.StartNote();
-                // Recorded first, so that a note this Import made is never taken for one it found.
-                await _videos.UpdateAsync(video, cancellationToken);
-                note = await _vault.CreateNote(
-                    video.ProviderVideoId, video.Address, details.Value, cancellationToken);
+                note = await CreateNote(video, details.Value, cancellationToken);
             }
 
             if (!note.IsSuccessful())
@@ -44,6 +48,22 @@ public sealed record FetchDetailsCommand(VideoId VideoId) : IJobCommand
 
             video.FetchDetails(note.Value);
             return Result.Success();
+        }
+
+        private async Task<Result<NoteLocation>> CreateNote(
+            Video video, VideoDetails details, CancellationToken cancellationToken)
+        {
+            video.StartNote();
+            // Recorded first, so that a note this Import made is never taken for one it found.
+            await _videos.UpdateAsync(video, cancellationToken);
+            var created = await _vault.CreateNote(video.ProviderVideoId, video.Address, details, cancellationToken);
+            if (!created.IsSuccessful())
+            {
+                video.AbandonNote();
+                await _videos.UpdateAsync(video, cancellationToken);
+            }
+
+            return created;
         }
     }
 }

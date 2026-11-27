@@ -108,7 +108,7 @@ Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32
 | `videomatic check` | shows the Videos whose note is gone, asks, then Deletes them; `--yes` skips the question |
 
 - `<video>` is the YouTube ID or any address of the video. An ID can start with `-` and must not be read as an option. The app's own ID is never shown.
-- Progress view: the title (the YouTube ID until known), then Details, Download and Transcribe. A finished line shows its time; the running one a bar and percentage (Details has no bar), and the attempt after the first. A waiting Job says why. A failed one shows the error. If the Video is Deleted while being watched, `add` says so. Output that goes to a file or another program gets only how it ended.
+- Progress view: the title (the YouTube ID until known), then Details, Download and Transcribe. A finished line shows its time; the running one a bar and percentage (Details has no bar), and the attempt after the first. A waiting Job says why. A failed one shows the error. If the Video is Deleted while being watched, `add` says so. Output that goes to a file or another program gets only how it ended, besides saying when the app cannot be reached.
 - Until the later steps are built, `add` succeeds once the note is written, and shows only the Details line. Step 3 moves the finish line to the download, and step 4 to Ready:
 
 ```

@@ -25,8 +25,9 @@ public sealed class VideoActions(TextWriter output, TextWriter error, SignInStor
             return ExitCode.Error;
         }
 
-        return await new WatchedImport(_output, _error, services.GetRequiredService<ISender>())
-            .Watch(result.Value, cancellationToken);
+        var watched = new WatchedImport(
+            _output, _error, services.GetRequiredService<ISender>(), services.GetRequiredService<TimeProvider>());
+        return await watched.Watch(result.Value, cancellationToken);
     }
 
     /// <summary><c>videomatic list</c></summary>

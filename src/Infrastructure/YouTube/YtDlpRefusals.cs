@@ -9,6 +9,11 @@ namespace Videomatic.Infrastructure.YouTube;
 internal static partial class YtDlpRefusals
 {
     private const string ErrorPrefix = "ERROR:";
+    private const string InterruptedMessage = "Interrupted by user";
+
+    // As a program ended by a signal reports it: 128 and the signal's number.
+    private const int EndedByInterrupt = 130;
+    private const int EndedByTermination = 143;
 
     // Looked for first, because YouTube words some of these like the lasting ones.
     private static readonly string[] Passing = ["not a bot", "try again later", "rate-limited", "captcha"];
@@ -48,6 +53,11 @@ internal static partial class YtDlpRefusals
         "post_live" => "The live stream has just ended and is still being processed.",
         _ => null,
     };
+
+    /// <summary>Whether the program was told to stop, rather than failing by itself.</summary>
+    public static bool WasInterrupted(string error, int exitCode) =>
+        exitCode is EndedByInterrupt or EndedByTermination
+        || error.Contains(InterruptedMessage, StringComparison.Ordinal);
 
     /// <summary>What a failed run of the program amounts to.</summary>
     /// <param name="error">What it wrote to its error stream.</param>

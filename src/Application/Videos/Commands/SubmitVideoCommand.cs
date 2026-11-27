@@ -1,3 +1,4 @@
+using Videomatic.Application.Jobs;
 using Videomatic.Application.Videos.Specifications;
 
 namespace Videomatic.Application.Videos.Commands;
@@ -13,10 +14,12 @@ public sealed record SubmitVideoCommand(string Address) : ICommand<Result<Submit
         public Validator() => RuleFor(command => command.Address).NamesAVideo();
     }
 
-    internal sealed class Handler(IRepository<Video> videos)
+    internal sealed class Handler(IRepository<Video> videos, IRepository<Job> jobs, TimeProvider timeProvider)
         : ICommandHandler<SubmitVideoCommand, Result<SubmitVideoResponse>>
     {
         private readonly IRepository<Video> _videos = videos ?? throw new ArgumentNullException(nameof(videos));
+        private readonly IRepository<Job> _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
+        private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
 
         public async Task<Result<SubmitVideoResponse>> Handle(
             SubmitVideoCommand command, CancellationToken cancellationToken)
@@ -34,6 +37,8 @@ public sealed record SubmitVideoCommand(string Address) : ICommand<Result<Submit
             {
                 video.Submit();
                 await _videos.UpdateAsync(video, cancellationToken);
+                await _jobs.RestartGivenUp(
+                    [video.Id], _timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
             }
             else
             {

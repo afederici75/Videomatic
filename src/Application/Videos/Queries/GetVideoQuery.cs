@@ -15,7 +15,7 @@ public sealed record GetVideoQuery(VideoId VideoId) : IQuery<Result<GetVideoResp
         public async Task<Result<GetVideoResponse>> Handle(GetVideoQuery query, CancellationToken cancellationToken)
         {
             // The Jobs first: one seen to have succeeded then has its result on the Video read next.
-            var its = await _jobs.ListAsync(new JobsSpecification(query.VideoId), cancellationToken);
+            var videoJobs = await _jobs.ListAsync(new JobsSpecification(query.VideoId), cancellationToken);
             var video = await _videos.GetByIdAsync(query.VideoId, cancellationToken);
             if (video is null)
             {
@@ -30,8 +30,8 @@ public sealed record GetVideoQuery(VideoId VideoId) : IQuery<Result<GetVideoResp
                 video.Address,
                 title,
                 video.State.ToString(),
-                VideoReason.Of(video, its, _vault.Check),
-                [.. its.Select(VideoJobItem.From)]);
+                VideoReason.Of(video, videoJobs, _vault.Check),
+                [.. videoJobs.Select(VideoJobItem.From)]);
         }
     }
 }
