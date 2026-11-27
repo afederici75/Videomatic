@@ -1,0 +1,53 @@
+using Videomatic.Infrastructure.Configuration;
+
+namespace Videomatic.Tests.Support;
+
+/// <summary>A test against a running app, with the config folder it was given.</summary>
+public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
+{
+    private readonly PostgresContainer _postgres = postgres;
+    private readonly TemporaryFolder _config = new();
+    private string? _connectionString;
+    private RunningApp? _app;
+
+    protected static CancellationToken Cancellation => TestContext.Current.CancellationToken;
+
+    protected RunningApp App => _app!;
+
+    protected string ConfigPath => _config.Path;
+
+    protected string ConnectionString => _connectionString!;
+
+    protected RecordedLogs Logs { get; } = new();
+
+    protected RecordedTraces Traces { get; } = new();
+
+    protected string AccessTokenFile => Path.Combine(ConfigPath, ConfigFolder.AccessTokenFileName);
+
+    protected string AccessToken => File.ReadAllText(AccessTokenFile).Trim();
+
+    public ValueTask InitializeAsync()
+    {
+        _connectionString = _postgres.NewDatabaseConnectionString();
+        _app = RunningApp.Start(_connectionString, _config, Logs, Traces);
+        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>Stops the app and starts it again over the same config folder and database.</summary>
+    protected async Task RestartApp()
+    {
+        await App.DisposeAsync();
+        _app = RunningApp.Start(ConnectionString, _config, Logs, Traces);
+    }
+
+    public virtual async ValueTask DisposeAsync()
+    {
+        if (_app is not null)
+        {
+            await _app.DisposeAsync();
+        }
+
+        _config.Dispose();
+        GC.SuppressFinalize(this);
+    }
+}

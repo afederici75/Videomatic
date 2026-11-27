@@ -1,0 +1,129 @@
+using System.Net;
+using System.Net.Http.Json;
+using Videomatic.Tests.Support;
+
+namespace Videomatic.Tests.Api;
+
+public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest(postgres)
+{
+    [Fact]
+    public async Task A_submitted_video_is_listed_as_importing()
+    {
+        using var client = App.CreateClient(AccessToken);
+
+        var response = await client.PostAsJsonAsync(
+            "/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var submitted = await response.Content.ReadFromJsonAsync<ReceivedVideo>(Cancellation);
+        var listed = Assert.Single(
+            (await client.GetFromJsonAsync<ReceivedVideo[]>("/videos", Cancellation))!);
+        Assert.Equal(submitted, listed);
+        Assert.Equal(
+            new ReceivedVideo(
+                listed.Id, "youtube", "BaOAjmj1Sdk", "https://www.youtube.com/watch?v=BaOAjmj1Sdk", "Importing"),
+            listed);
+        Assert.True(listed.Id > 0);
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/watch?v=-aOAjmj1S_k")]
+    [InlineData("https://youtube.com/watch?v=-aOAjmj1S_k&t=42s&list=PL0123456789")]
+    [InlineData("https://www.youtube.com/watch?feature=shared&v=-aOAjmj1S_k")]
+    [InlineData("https://m.youtube.com/watch?v=-aOAjmj1S_k")]
+    [InlineData("https://music.youtube.com/watch?v=-aOAjmj1S_k")]
+    [InlineData("http://www.youtube.com/watch?v=-aOAjmj1S_k")]
+    [InlineData("https://youtu.be/-aOAjmj1S_k")]
+    [InlineData("https://youtu.be/-aOAjmj1S_k?si=AbCdEfGh&t=42")]
+    [InlineData("https://www.youtube.com/shorts/-aOAjmj1S_k")]
+    [InlineData("https://www.youtube.com/live/-aOAjmj1S_k?feature=share")]
+    [InlineData("https://www.youtube.com/embed/-aOAjmj1S_k")]
+    [InlineData("https://www.youtube-nocookie.com/embed/-aOAjmj1S_k")]
+    [InlineData("https://www.youtube.com/v/-aOAjmj1S_k")]
+    [InlineData("HTTPS://WWW.YOUTUBE.COM/watch?v=-aOAjmj1S_k")]
+    [InlineData("youtu.be/-aOAjmj1S_k")]
+    [InlineData("www.youtube.com/watch?v=-aOAjmj1S_k")]
+    [InlineData("  https://youtu.be/-aOAjmj1S_k\n")]
+    public async Task Any_link_style_stands_for_the_same_video(string address)
+    {
+        using var client = App.CreateClient(AccessToken);
+
+        var response = await client.PostAsJsonAsync("/videos", new { address }, Cancellation);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var video = await response.Content.ReadFromJsonAsync<ReceivedVideo>(Cancellation);
+        Assert.Equal("-aOAjmj1S_k", video!.ProviderVideoId);
+        Assert.Equal("https://www.youtube.com/watch?v=-aOAjmj1S_k", video.Address);
+    }
+
+    [Fact]
+    public async Task Submitting_a_known_video_returns_it_and_changes_nothing()
+    {
+        using var client = App.CreateClient(AccessToken);
+        var first = await client.PostAsJsonAsync(
+            "/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation);
+        var added = await first.Content.ReadFromJsonAsync<ReceivedVideo>(Cancellation);
+
+        var second = await client.PostAsJsonAsync(
+            "/videos", new { address = "https://www.youtube.com/watch?v=BaOAjmj1Sdk&t=10s" }, Cancellation);
+
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        Assert.Equal(added, await second.Content.ReadFromJsonAsync<ReceivedVideo>(Cancellation));
+        Assert.Equal([added], (await client.GetFromJsonAsync<ReceivedVideo[]>("/videos", Cancellation))!);
+    }
+
+    [Fact]
+    public async Task Videos_whose_ids_differ_only_in_capitals_are_two_videos()
+    {
+        using var client = App.CreateClient(AccessToken);
+        await client.PostAsJsonAsync("/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation);
+
+        var response = await client.PostAsJsonAsync(
+            "/videos", new { address = "https://youtu.be/baoajmj1sdk" }, Cancellation);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_same_video_submitted_many_times_at_once_is_added_once()
+    {
+        const int Submissions = 12;
+        using var client = App.CreateClient(AccessToken);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, Submissions).Select(_ =>
+            client.PostAsJsonAsync("/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation)));
+
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
+        Assert.Equal(Submissions - 1, responses.Count(response => response.StatusCode == HttpStatusCode.OK));
+        Assert.Single((await client.GetFromJsonAsync<ReceivedVideo[]>("/videos", Cancellation))!);
+    }
+
+    [Theory]
+    [InlineData("https://vimeo.com/76979871")]
+    [InlineData("https://youtube.com.example.org/watch?v=BaOAjmj1Sdk")]
+    [InlineData("https://example.org/watch?v=BaOAjmj1Sdk")]
+    [InlineData("https://www.youtube.com/")]
+    [InlineData("https://www.youtube.com/playlist?list=PL0123456789")]
+    [InlineData("https://www.youtube.com/@somechannel")]
+    [InlineData("https://www.youtube.com/watch")]
+    [InlineData("https://www.youtube.com/watch?v=tooShort")]
+    [InlineData("https://youtu.be/muchTooLongToBeAnId")]
+    [InlineData("https://youtu.be/BaOAjmj1Sd!")]
+    [InlineData("https://youtu.be/BaOAjmj1Sdk/more")]
+    [InlineData("ftp://youtu.be/BaOAjmj1Sdk")]
+    [InlineData("BaOAjmj1Sdk")]
+    [InlineData("not an address")]
+    [InlineData("")]
+    [InlineData(null)]
+    public async Task An_address_that_is_not_a_youtube_video_is_refused(string? address)
+    {
+        using var client = App.CreateClient(AccessToken);
+
+        var response = await client.PostAsJsonAsync("/videos", new { address }, Cancellation);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ReceivedProblem>(Cancellation);
+        Assert.Equal("Only YouTube addresses are accepted.", problem!.Detail);
+        Assert.Empty((await client.GetFromJsonAsync<ReceivedVideo[]>("/videos", Cancellation))!);
+    }
+}

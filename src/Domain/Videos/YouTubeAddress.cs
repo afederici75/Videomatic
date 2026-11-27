@@ -1,0 +1,67 @@
+using System.Text.RegularExpressions;
+
+namespace Videomatic.Domain.Videos;
+
+/// <summary>Reads the YouTube addresses a person pastes, so that no client has to.</summary>
+public static partial class YouTubeAddress
+{
+    private const string ShortHost = "youtu.be";
+    private const string WatchPath = "watch";
+    private const string WatchIdPrefix = "v=";
+    private const string WatchAddress = "https://www.youtube.com/watch?v=";
+    private const string AssumedScheme = "https://";
+    private const char PathSeparator = '/';
+    private const char QuerySeparator = '&';
+
+    private static readonly HashSet<string> LongHosts =
+    [
+        "youtube.com",
+        "www.youtube.com",
+        "m.youtube.com",
+        "music.youtube.com",
+        "youtube-nocookie.com",
+        "www.youtube-nocookie.com",
+    ];
+
+    // The first part of a path whose second part is the ID.
+    private static readonly HashSet<string> IdPaths = ["shorts", "live", "embed", "v"];
+
+    /// <summary>The Video the address stands for, or nothing if it is not the address of a YouTube video.</summary>
+    public static ProviderVideoId? Read(string address)
+    {
+        var text = address.Trim();
+        if (!text.Contains(Uri.SchemeDelimiter, StringComparison.Ordinal))
+        {
+            text = AssumedScheme + text;
+        }
+
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+        {
+            return null;
+        }
+
+        var path = uri.AbsolutePath.Split(PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        var id = (uri.Host, path) switch
+        {
+            (ShortHost, [var only]) => only,
+            (var host, [WatchPath]) when LongHosts.Contains(host) => WatchedId(uri.Query),
+            (var host, [var kind, var second]) when LongHosts.Contains(host) && IdPaths.Contains(kind) => second,
+            _ => null,
+        };
+
+        return id is not null && IdShape().IsMatch(id) ? new ProviderVideoId(Provider.YouTube, id) : null;
+    }
+
+    /// <summary>The address kept for a YouTube Video.</summary>
+    public static string For(ProviderVideoId id) => WatchAddress + id.Value;
+
+    private static string? WatchedId(string query) => query
+        .TrimStart('?')
+        .Split(QuerySeparator)
+        .FirstOrDefault(part => part.StartsWith(WatchIdPrefix, StringComparison.Ordinal))
+        ?[WatchIdPrefix.Length..];
+
+    [GeneratedRegex(@"\A[A-Za-z0-9_-]{11}\z")]
+    private static partial Regex IdShape();
+}
