@@ -22,7 +22,7 @@ Read `GLOSSARY.md` and `docs/adr/` before writing code. Planning decisions are i
 
 - One type per file.
 - Classes and records are `sealed` by default.
-- Primary constructors, with each dependency copied into a read-only field.
+- Primary constructors, with each dependency copied into a read-only field that refuses null: `?? throw new ArgumentNullException(nameof(videos))`.
 - Time comes from `TimeProvider`.
 - Pass the `CancellationToken` through every call.
 - Log through source-generated methods.
@@ -49,6 +49,7 @@ Read `GLOSSARY.md` and `docs/adr/` before writing code. Planning decisions are i
 - The database assigns integer IDs, wrapped in typed IDs such as `VideoId`.
 - An event raised before its aggregate's first save is rehydratable: after the insert it takes the ID, and any other value the database set. The aggregate and its events are saved in one transaction.
 - A Provider's ID is never the key.
+- A typed ID implements `IStronglyTypedId`, and carries the JSON converter attribute so that it travels as a number.
 
 ## Aggregates
 
@@ -66,11 +67,14 @@ Read `GLOSSARY.md` and `docs/adr/` before writing code. Planning decisions are i
 ## Commands and queries
 
 - A command or query is a record with a nested `Handler` and, if it has rules, a nested `Validator`.
-- Each returns its own response types, never an aggregate.
-- Expected failures are returned as a result, not thrown. A query that lists returns `IAsyncEnumerable`, empty when nothing matches.
-- Lookups return a result, not null. Parsing that can fail is a `TryParse`.
-- Handlers reach data through `IRepository` or `IReadRepository`, with specifications.
-- What every request needs, such as tracing, logging and validation, is a pipeline behavior, one for each concern.
+- Each returns its own response types, never an aggregate. A list's items are named for what each is, such as `VideoListItem`.
+- Expected failures are returned as a result, not thrown. Two are thrown, and answered in one place: saving what may be saved only once (`DuplicateException`), and a refused query whose response cannot carry a result.
+- A query that lists returns `IAsyncEnumerable`, empty when nothing matches.
+- Lookups return a result, not null. Parsing that can fail is a `TryParse` on the value object, with `Parse` for text already validated.
+- A handler does not repeat its validator's checks.
+- Handlers reach data through `IRepository` or `IReadRepository`, with specifications. A repository saves as it adds; a handler never calls `SaveChanges` or manages a transaction.
+- What every request needs, such as tracing, logging, validation and the transaction, is a pipeline behavior, one for each concern.
+- Messages carry nothing for telemetry: logs and spans take the typed IDs they hold.
 - The command line sends the same commands and queries, with handlers of its own that carry them to the app.
 
 ## Tests
