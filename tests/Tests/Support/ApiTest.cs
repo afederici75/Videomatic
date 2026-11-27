@@ -1,8 +1,9 @@
+using Videomatic.Infrastructure;
 using Videomatic.Infrastructure.Configuration;
 
 namespace Videomatic.Tests.Support;
 
-/// <summary>A test against a running app, with the config folder it was given.</summary>
+/// <summary>A test against a running app, with the config folder and Vault it was given.</summary>
 public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
 {
     private readonly PostgresContainer _postgres = postgres ?? throw new ArgumentNullException(nameof(postgres));
@@ -18,6 +19,14 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
 
     protected string ConnectionString => _connectionString!;
 
+    protected TestVault Vault { get; } = new();
+
+    protected FakeProvider YouTube { get; } = new();
+
+    protected SkippingTimeProvider Time { get; } = new();
+
+    protected WorkerOptions Workers { get; } = RunningAppSettings.QuickWorkers();
+
     protected RecordedLogs Logs { get; } = new();
 
     protected RecordedTraces Traces { get; } = new();
@@ -26,27 +35,49 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
 
     protected string AccessToken => File.ReadAllText(AccessTokenFile).Trim();
 
-    public ValueTask InitializeAsync()
+    protected RunningAppSettings Settings => new()
+    {
+        ConnectionString = ConnectionString,
+        ConfigPath = ConfigPath,
+        VaultPath = Vault.Path,
+        Logs = Logs,
+        Traces = Traces,
+        Time = Time,
+        Provider = YouTube,
+        Workers = Workers,
+    };
+
+    public virtual ValueTask InitializeAsync()
     {
         _connectionString = _postgres.NewDatabaseConnectionString();
-        _app = RunningApp.Start(_connectionString, _config, Logs, Traces);
+        // There already, as in a Vault the app has used before.
+        Directory.CreateDirectory(Vault.At("Videomatic/Videos"));
+        StartApp();
         return ValueTask.CompletedTask;
     }
 
-    /// <summary>Stops the app and starts it again over the same config folder and database.</summary>
-    protected async Task RestartApp()
-    {
-        await App.DisposeAsync();
-        _app = RunningApp.Start(ConnectionString, _config, Logs, Traces);
-    }
+    protected void StartApp(int port = 0) => _app = RunningApp.Start(Settings with { Port = port });
 
-    public virtual async ValueTask DisposeAsync()
+    protected async Task StopApp()
     {
         if (_app is not null)
         {
             await _app.DisposeAsync();
+            _app = null;
         }
+    }
 
+    /// <summary>Stops the app and starts it again over the same config folder, database and Vault.</summary>
+    protected async Task RestartApp()
+    {
+        await StopApp();
+        StartApp();
+    }
+
+    public virtual async ValueTask DisposeAsync()
+    {
+        await StopApp();
+        Vault.Dispose();
         _config.Dispose();
         GC.SuppressFinalize(this);
     }

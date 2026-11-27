@@ -1,3 +1,9 @@
+global using Videomatic.Domain.Jobs.Enumerations;
+global using Videomatic.Domain.Jobs.Events;
+global using Videomatic.Domain.Jobs.ValueObjects;
+global using Videomatic.Domain.Videos;
 global using Videomatic.Domain.Videos.Enumerations;
+global using Videomatic.Domain.Videos.Events;
 global using Videomatic.Domain.Videos.ValueObjects;
 global using Videomatic.SharedKernel;
+global using Videomatic.SharedKernel.Events;

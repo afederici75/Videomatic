@@ -5,10 +5,13 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
     [Fact]
     public async Task A_submitted_video_is_listed_as_importing()
     {
+        // Its Import is held at the first Job, so that nothing about it changes while it is looked at.
+        YouTube.HoldsNext();
         using var client = App.CreateClient(AccessToken);
 
         var response = await client.PostAsJsonAsync(
             "/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation);
+        await Wait.Until(() => YouTube.Asked.Count > 0, "the details Job to start");
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var submitted = await response.Content.ReadFromJsonAsync<SubmitVideoResponse>(Cancellation);
@@ -17,7 +20,8 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
         Assert.True(listed.Id.Value > 0);
         Assert.Equal(
             new VideoListItem(
-                listed.Id, "youtube", "BaOAjmj1Sdk", "https://www.youtube.com/watch?v=BaOAjmj1Sdk", "Importing"),
+                listed.Id, "youtube", "BaOAjmj1Sdk", "https://www.youtube.com/watch?v=BaOAjmj1Sdk", null,
+                "Importing", null),
             listed);
         Assert.Equal(
             new SubmitVideoResponse(
@@ -29,17 +33,27 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
     [Fact]
     public async Task A_video_is_sent_under_these_field_names()
     {
+        YouTube.HoldsNext();
         using var client = App.CreateClient(AccessToken);
 
         var submitted = await client.PostAsJsonAsync(
             "/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation);
-        var one = await submitted.Content.ReadAsStringAsync(Cancellation);
-        var all = await client.GetStringAsync("/videos", Cancellation);
-
+        await Wait.Until(() => YouTube.Asked.Count > 0, "the details Job to start");
         var id = (await submitted.Content.ReadFromJsonAsync<SubmitVideoResponse>(Cancellation))!.Id.Value;
-        var expected = $$"""{"id":{{id}},"provider":"youtube","providerVideoId":"BaOAjmj1Sdk","address":"https://www.youtube.com/watch?v=BaOAjmj1Sdk","state":"Importing"}""";
-        Assert.Equal(expected, one);
-        Assert.Equal($"[{expected}]", all);
+        var added = await submitted.Content.ReadAsStringAsync(Cancellation);
+        var all = await client.GetStringAsync("/videos", Cancellation);
+        var one = await client.GetStringAsync($"/videos/{id}", Cancellation);
+
+        var same = $$"""
+            {"id":{{id}},"provider":"youtube","providerVideoId":"BaOAjmj1Sdk","address":"https://www.youtube.com/watch?v=BaOAjmj1Sdk"
+            """;
+        Assert.Equal(same + ",\"state\":\"Importing\"}", added);
+        var watched = same + ",\"title\":null,\"state\":\"Importing\",\"reason\":null";
+        const string Jobs = """
+            ,"jobs":[{"lane":"Details","state":"Running","attempt":1,"duration":null,"error":null}]}
+            """;
+        Assert.Equal($"[{watched}}}]", all);
+        Assert.Equal(watched + Jobs, one);
     }
 
     [Theory]
@@ -79,8 +93,10 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
     [InlineData("BaOAjmj1Sdk")]
     public async Task Submitting_a_known_video_is_refused_and_changes_nothing(string again)
     {
+        YouTube.HoldsNext();
         using var client = App.CreateClient(AccessToken);
         await client.PostAsJsonAsync("/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation);
+        await Wait.Until(() => YouTube.Asked.Count > 0, "the details Job to start");
         var before = await client.GetStringAsync("/videos", Cancellation);
 
         var second = await client.PostAsJsonAsync("/videos", new { address = again }, Cancellation);

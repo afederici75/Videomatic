@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Videomatic.SharedKernel.Behaviors.Logging;
 
 namespace Videomatic.Application;
 
@@ -8,7 +9,11 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddCore();
-        services.AddMediatR(options => options.RegisterServicesFromAssembly(ApplicationAssembly.Instance));
+        services.AddMediatR(options =>
+        {
+            options.RegisterServicesFromAssembly(ApplicationAssembly.Instance);
+            options.NotificationPublisherType = typeof(EventTelemetryPublisher);
+        });
         // Tracing first, so that the log lines fall inside the span.
         services.AddTracingBehavior(ApplicationTelemetry.Traces);
         services.AddLoggingBehavior();

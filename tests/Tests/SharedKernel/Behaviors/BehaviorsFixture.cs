@@ -115,7 +115,7 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
     {
         await using (var database = NpgsqlDataSource.Create(ConnectionString))
         {
-            await using var breakIt = database.CreateCommand("""DROP TABLE "Videos" """);
+            await using var breakIt = database.CreateCommand("""DROP TABLE "Videos" CASCADE """);
             await breakIt.ExecuteNonQueryAsync(Cancellation);
         }
 

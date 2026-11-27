@@ -12,6 +12,9 @@ _Avoid_: Account, tenant, user (identity code keeps its standard names, such as 
 The Obsidian vault an Install writes its notes into.
 _Avoid_: Library folder
 
+**Vault folder**:
+The one folder in the Vault that an Install writes into. Removing it asks for the Videos whose notes went with it, and the Failed ones, to be imported again.
+
 **Video**:
 An online video an Install has been asked to keep, from the moment its address is submitted. Once it is Deleted, only that fact is remembered.
 _Avoid_: Entry
@@ -41,7 +44,7 @@ The state of a Video whose Import stopped on its own because a Job gave up. Only
 _Avoid_: Parked, given up
 
 **Delete**:
-The person's request to remove a Video's Video note, with what they wrote in it, and everything else kept for it. Removing the Video note from the Vault asks the same. While the Video is Importing it also stops the Import, and the button for it reads Abort.
+The person's request to remove a Video's Video note, with what they wrote in it, and everything else kept for it. Removing the Video note from the Vault asks the same, unless the whole Vault folder went with it. While the Video is Importing it also stops the Import, and the button for it reads Abort.
 _Avoid_: Remove, forget, cancel
 
 **Deleting**:
@@ -51,7 +54,7 @@ The state of a Video whose Delete is still under way. It cannot be submitted aga
 The state of a Video whose Delete has finished. Nothing brings it back unless the person submits it again.
 
 **Check**:
-Looking for Video notes that are gone from the Vault, and Deleting those Videos. The person asks for it, and the Install also does it by itself every so often.
+Looking for Video notes that are gone from the Vault, and Deleting those Videos, unless the whole Vault folder went with them. The person asks for it, and the Install also does it by itself every so often.
 _Avoid_: Sync, resync, scan
 
 **Video note**:

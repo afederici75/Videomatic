@@ -6,8 +6,13 @@ namespace Videomatic.Api;
 
 internal static class ResultHttpExtensions
 {
-    /// <summary>As the library's mapping, except that a refusal is sent as problem details.</summary>
-    public static HttpResult ToHttpResult<T>(this Result<T> result) => result.IsInvalid()
-        ? Results.Problem(result.RefusalMessage(), statusCode: StatusCodes.Status400BadRequest)
-        : result.ToMinimalApiResult();
+    /// <summary>As the library's mapping, except that a refusal is sent as problem details, with its reason.</summary>
+    public static HttpResult ToHttpResult<T>(this Result<T> result) => result.Status switch
+    {
+        ResultStatus.Invalid => Results.Problem(
+            result.RefusalMessage(), statusCode: StatusCodes.Status400BadRequest),
+        ResultStatus.Conflict => Results.Problem(
+            result.RefusalMessage(), statusCode: StatusCodes.Status409Conflict),
+        _ => result.ToMinimalApiResult(),
+    };
 }

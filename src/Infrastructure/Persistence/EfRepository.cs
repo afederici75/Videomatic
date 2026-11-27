@@ -10,6 +10,21 @@ internal sealed class EfRepository<T>(VideomaticDbContext database)
 {
     private readonly VideomaticDbContext _database = database ?? throw new ArgumentNullException(nameof(database));
 
+    /// <exception cref="DuplicateException">Another has made the same change first.</exception>
+    public override async Task<int> UpdateAsync(T entity, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await base.UpdateAsync(entity, cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            // So that a later save does not try it again.
+            _database.Entry(entity).State = EntityState.Detached;
+            throw new DuplicateException(exception);
+        }
+    }
+
     /// <exception cref="DuplicateException">The database already keeps one like it.</exception>
     public override async Task<T> AddAsync(T entity, CancellationToken cancellationToken = default)
     {

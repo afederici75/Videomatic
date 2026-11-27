@@ -5,6 +5,7 @@ using Videomatic.SharedKernel.Behaviors.Logging;
 using Videomatic.SharedKernel.Behaviors.Tracing;
 using Videomatic.SharedKernel.Behaviors.UnitOfWork;
 using Videomatic.SharedKernel.Behaviors.Validation;
+using Videomatic.SharedKernel.Events;
 using ISender = Videomatic.SharedKernel.CQRS.ISender;
 
 namespace Videomatic.SharedKernel;
@@ -18,7 +19,8 @@ public static class DependencyInjection
     /// <summary>What every program that sends requests needs.</summary>
     public static IServiceCollection AddCore(this IServiceCollection services) => services
         .AddSingleton(TimeProvider.System)
-        .AddScoped<ISender, Sender>();
+        .AddScoped<ISender, Sender>()
+        .AddScoped<IEventPublisher, EventPublisher>();
 
     public static IServiceCollection AddTracingBehavior(this IServiceCollection services, ActivitySource source) =>
         services

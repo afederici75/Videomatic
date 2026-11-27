@@ -17,7 +17,7 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261127162524_AddVideos";
+    public override string LastMigrationId => "20261127225102_AddJobsAndNotes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,85 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Videomatic.Domain.Jobs.Job", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Command")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Data")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<TimeSpan?>("Duration")
+                    .HasColumnType("interval");
+
+                b.Property<string>("Lane")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("LastError")
+                    .HasColumnType("text");
+
+                b.Property<Guid?>("LeaseToken")
+                    .IsConcurrencyToken()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("LeaseUntil")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime>("NotBefore")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("StartedOn")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("TraceParent")
+                    .HasColumnType("text");
+
+                b.Property<string>("UpdatedBy")
+                    .HasColumnType("text");
+
+                b.Property<DateTime?>("UpdatedOn")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("VideoId")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Lane")
+                    .IsUnique()
+                    .HasFilter("\"State\" = 'Running'");
+
+                b.HasIndex("VideoId", "Command")
+                    .IsUnique();
+
+                b.ToTable("Jobs");
+            });
 
         modelBuilder.Entity("Videomatic.Domain.Videos.Video", b =>
             {
@@ -47,7 +126,17 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("CreatedOn")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<string>("FailureReason")
+                    .HasColumnType("text");
+
+                b.Property<bool>("NoteIsFromThisImport")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("NoteLocation")
+                    .HasColumnType("text");
+
                 b.Property<string>("State")
+                    .IsConcurrencyToken()
                     .IsRequired()
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)");
@@ -78,6 +167,57 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Videos");
+            });
+
+        modelBuilder.Entity("Videomatic.Infrastructure.Outbox.OutboxMessage", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Data")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTime?>("DeliveredOn")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("TraceParent")
+                    .HasColumnType("text");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("UpdatedBy")
+                    .HasColumnType("text");
+
+                b.Property<DateTime?>("UpdatedOn")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("DeliveredOn");
+
+                b.ToTable("OutboxMessages");
+            });
+
+        modelBuilder.Entity("Videomatic.Domain.Jobs.Job", b =>
+            {
+                b.HasOne("Videomatic.Domain.Videos.Video", null)
+                    .WithMany()
+                    .HasForeignKey("VideoId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

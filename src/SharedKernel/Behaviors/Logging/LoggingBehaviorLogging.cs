@@ -11,6 +11,9 @@ internal static partial class LoggingBehaviorLogging
     [LoggerMessage("Cancelled {RequestName}")]
     public static partial void LogCancelled(this ILogger logger, LogLevel level, string requestName);
 
+    [LoggerMessage(LogLevel.Warning, "{RequestName} is postponed with {Outcome}: {Reason}")]
+    public static partial void LogPostponed(this ILogger logger, string requestName, ResultStatus outcome, string reason);
+
     [LoggerMessage(LogLevel.Error, "Crashed in {RequestName}")]
     public static partial void LogCrashed(this ILogger logger, Exception exception, string requestName);
 }
