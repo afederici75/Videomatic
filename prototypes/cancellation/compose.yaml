@@ -1,0 +1,18 @@
+# PROTOTYPE - throwaway. Same device and security lines as the generated files; no stop_grace_period, so 10 s.
+services:
+  api:
+    image: localhost/proto-cancel:latest
+    command: ["serve"]
+    environment:
+      JOB: "${JOB:-transcribe}"
+      URL: "${URL:-}"
+      RATE: "${RATE:-100K}"
+    volumes:
+      - "./run/${MEDIADIR:-media}:/media"
+      - ./run/work:/work
+      - ${HOME}/.cache/videomatic/whisper:/models:ro
+    devices:
+      - "nvidia.com/gpu=all"
+    security_opt:
+      - "label=disable"
+    restart: "no"
