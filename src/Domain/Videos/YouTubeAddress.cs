@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 
 namespace Videomatic.Domain.Videos;
@@ -31,10 +32,12 @@ public static partial class YouTubeAddress
     // The first part of a path whose second part is the ID.
     private static readonly HashSet<string> IdPaths = ["shorts", "live", "embed", "v"];
 
-    /// <summary>The Video the address stands for, or nothing if it is not the address of a YouTube video.</summary>
-    public static ProviderVideoId? Read(string address)
+    /// <summary>Reads the Video an address stands for.</summary>
+    /// <returns>Whether it is the address of a YouTube video.</returns>
+    public static bool TryParse(string? address, [NotNullWhen(true)] out ProviderVideoId? providerVideoId)
     {
-        var text = address.Trim();
+        providerVideoId = null;
+        var text = address?.Trim() ?? string.Empty;
         if (!HasScheme(text))
         {
             text = AssumedScheme + text;
@@ -43,7 +46,7 @@ public static partial class YouTubeAddress
         if (!Uri.TryCreate(text, UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
         {
-            return null;
+            return false;
         }
 
         var path = uri.AbsolutePath.Split(PathSeparator, StringSplitOptions.RemoveEmptyEntries);
@@ -52,12 +55,28 @@ public static partial class YouTubeAddress
             (ShortHost, [var only]) => only,
             (var host, [WatchPath]) when LongHosts.Contains(host) => WatchedId(uri.Query),
             (var host, [var kind, var second]) when LongHosts.Contains(host) && IdPaths.Contains(kind) => second,
-            _ => null,
+            _ => string.Empty,
         };
 
-        return id is not null && IdShape().IsMatch(id) && !NotIds.Contains(id)
-            ? new ProviderVideoId(Provider.YouTube, id)
-            : null;
+        if (!IsId(id))
+        {
+            return false;
+        }
+
+        providerVideoId = new ProviderVideoId(Provider.YouTube, id);
+        return true;
+    }
+
+    /// <summary>Reads what a person may name a Video by: its YouTube ID, or any address of it.</summary>
+    public static bool TryParseAddressOrId(string? text, [NotNullWhen(true)] out ProviderVideoId? providerVideoId)
+    {
+        if (text is not null && IsId(text))
+        {
+            providerVideoId = new ProviderVideoId(Provider.YouTube, text);
+            return true;
+        }
+
+        return TryParse(text, out providerVideoId);
     }
 
     /// <summary>The address kept for a YouTube Video.</summary>
@@ -70,11 +89,17 @@ public static partial class YouTubeAddress
         return delimiter >= 0 && delimiter < text.IndexOfAny(AfterHost);
     }
 
-    private static string? WatchedId(string query) => query
-        .TrimStart('?')
-        .Split(QuerySeparator)
-        .FirstOrDefault(part => part.StartsWith(WatchIdPrefix, StringComparison.Ordinal))
-        ?[WatchIdPrefix.Length..];
+    private static bool IsId(string text) => IdShape().IsMatch(text) && !NotIds.Contains(text);
+
+    // Empty when the query names no video.
+    private static string WatchedId(string query)
+    {
+        var part = query
+            .TrimStart('?')
+            .Split(QuerySeparator)
+            .FirstOrDefault(part => part.StartsWith(WatchIdPrefix, StringComparison.Ordinal), WatchIdPrefix);
+        return part[WatchIdPrefix.Length..];
+    }
 
     [GeneratedRegex(@"\A[A-Za-z0-9_-]{11}\z")]
     private static partial Regex IdShape();

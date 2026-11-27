@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 
 namespace Videomatic.Tests.Support;
 
@@ -6,6 +7,13 @@ namespace Videomatic.Tests.Support;
 public sealed class CommandLineProcess : IDisposable
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+
+    private const string PathKey = "CommandLinePath";
+
+    private static readonly string Program = typeof(CommandLineProcess).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Single(attribute => attribute.Key == PathKey)
+        .Value!;
 
     private readonly TemporaryFolder _config = new();
 
@@ -21,7 +29,7 @@ public sealed class CommandLineProcess : IDisposable
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "videomatic.dll"));
+        start.ArgumentList.Add(Program);
         foreach (var argument in arguments)
         {
             start.ArgumentList.Add(argument);

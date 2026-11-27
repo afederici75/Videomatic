@@ -1,6 +1,5 @@
 using Npgsql;
 using Testcontainers.PostgreSql;
-using Videomatic.Tests.Support;
 
 [assembly: AssemblyFixture(typeof(PostgresContainer))]
 

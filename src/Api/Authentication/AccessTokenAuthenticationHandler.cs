@@ -3,7 +3,6 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
-using Videomatic.Infrastructure.Configuration;
 
 namespace Videomatic.Api.Authentication;
 
@@ -19,6 +18,9 @@ public sealed partial class AccessTokenAuthenticationHandler(
 
     private const string HeaderScheme = "Bearer";
 
+    // One person per Install, so whoever holds its token is that person.
+    private const string OwnerName = "owner";
+
     private readonly AccessToken _accessToken = accessToken;
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -31,7 +33,10 @@ public sealed partial class AccessTokenAuthenticationHandler(
             return Task.FromResult(AuthenticateResult.NoResult());
         }
 
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(SchemeName));
+        var identity = new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, OwnerName), new Claim(ClaimTypes.Name, OwnerName)],
+            SchemeName);
+        var principal = new ClaimsPrincipal(identity);
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, SchemeName)));
     }
 

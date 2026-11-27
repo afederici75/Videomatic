@@ -13,9 +13,16 @@ public sealed class LoginRunner(TextWriter output, SignInStore signIns)
         var address = Read(appAddress);
         var token = await new SecretPrompt(_output).Ask(TokenPrompt, cancellationToken);
         var signIn = new SignIn(address, token);
-        using (var app = new AppClient(signIn, Messages.TokenRefused))
+        await using (var services = new ServiceCollection()
+            .AddCli(signIn, Messages.TokenRefused)
+            .BuildServiceProvider())
         {
-            await app.List(cancellationToken);
+            // Reading the list through proves that the app answers there and accepts the token.
+            var videos = await services.GetRequiredService<ISender>()
+                .Send(new ListVideosQuery(), cancellationToken);
+            await foreach (var _ in videos.WithCancellation(cancellationToken))
+            {
+            }
         }
 
         await _signIns.Save(signIn, cancellationToken);

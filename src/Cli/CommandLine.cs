@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Videomatic.Cli.Videos;
 
 namespace Videomatic.Cli;
 
@@ -48,14 +49,14 @@ public sealed class CommandLine(TextWriter output, TextWriter error, SignInStore
         login.SetAction((parsed, cancellationToken) =>
             Succeed(new LoginRunner(_output, _signIns).Run(parsed.GetRequiredValue(appAddress), cancellationToken)));
 
+        var videos = new VideoActions(_output, _error, _signIns);
         var videoAddress = new Argument<string>("address") { Description = "The video's YouTube address." };
         var add = new Command("add", "Add a video.") { videoAddress };
         add.SetAction((parsed, cancellationToken) =>
-            Succeed(new AddRunner(_output, _signIns).Run(parsed.GetRequiredValue(videoAddress), cancellationToken)));
+            videos.Add(parsed.GetRequiredValue(videoAddress), cancellationToken));
 
         var list = new Command("list", "Every video and its state.");
-        list.SetAction((_, cancellationToken) =>
-            Succeed(new ListRunner(_output, _signIns).Run(cancellationToken)));
+        list.SetAction((_, cancellationToken) => videos.List(cancellationToken));
 
         return new RootCommand("One person's library of videos and their transcripts.") { login, add, list };
     }

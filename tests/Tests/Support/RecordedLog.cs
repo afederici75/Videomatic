@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging;
-
 namespace Videomatic.Tests.Support;
 
 public sealed record RecordedLog(

@@ -10,14 +10,18 @@
     <ProjectReference Include="../../src/Cli/Cli.csproj" />
   </ItemGroup>
 
+  <!-- The command line is run from its own build output, where everything it needs is. -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>CommandLinePath</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)../../src/Cli/bin/$(Configuration)/$(TargetFramework)/videomatic.dll</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="xunit.v3" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Using Include="Xunit" />
   </ItemGroup>
 
 </Project>

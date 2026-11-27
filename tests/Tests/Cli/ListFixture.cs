@@ -1,5 +1,3 @@
-using Videomatic.Tests.Support;
-
 namespace Videomatic.Tests.Cli;
 
 public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(postgres)

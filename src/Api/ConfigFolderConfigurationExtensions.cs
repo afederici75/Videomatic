@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Configuration.Json;
-using Videomatic.Infrastructure.Configuration;
 
 namespace Videomatic.Api;
 

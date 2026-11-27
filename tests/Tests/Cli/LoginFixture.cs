@@ -1,5 +1,5 @@
-using Videomatic.Tests.Support;
-
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 namespace Videomatic.Tests.Cli;
 
 public sealed class LoginFixture(PostgresContainer postgres) : CommandLineTest(postgres)
@@ -64,5 +64,20 @@ public sealed class LoginFixture(PostgresContainer postgres) : CommandLineTest(p
 
         Assert.Equal(Error, login.ExitCode);
         Assert.Contains("Cannot reach the app at http://127.0.0.1:1", login.Error);
+    }
+
+    [Fact]
+    public async Task Something_else_answering_at_the_address_is_reported()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using var other = builder.Build();
+        other.MapGet("/videos", () => "<html>Welcome</html>");
+        await other.StartAsync(Cancellation);
+
+        var login = await Videomatic.Run(["login", other.Urls.First()], AccessToken);
+
+        Assert.Equal(Error, login.ExitCode);
+        Assert.Contains("is not Videomatic", login.Error);
     }
 }

@@ -2,10 +2,10 @@ using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.Logging;
 using OpenTelemetry.Trace;
 using Videomatic.Infrastructure;
 using Videomatic.Infrastructure.Configuration;
+using InfrastructureRegistration = Videomatic.Infrastructure.DependencyInjection;
 
 namespace Videomatic.Tests.Support;
 
@@ -18,6 +18,9 @@ public sealed class RunningApp : IAsyncDisposable
 
     public Uri Address => _factory.ClientOptions.BaseAddress;
 
+    /// <summary>The running app's own services.</summary>
+    public IServiceProvider Services => _factory.Services;
+
     public static RunningApp Start(
         string connectionString,
         TemporaryFolder configFolder,
@@ -26,7 +29,7 @@ public sealed class RunningApp : IAsyncDisposable
     {
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
             .UseSetting(ConfigFolder.PathSetting, configFolder.Path)
-            .UseSetting($"ConnectionStrings:{InfrastructureServiceCollectionExtensions.DatabaseName}", connectionString)
+            .UseSetting($"ConnectionStrings:{InfrastructureRegistration.DatabaseName}", connectionString)
             // Any free port, on this machine only, whatever the settings file says.
             .UseSetting(WebHostDefaults.ServerUrlsKey, "http://127.0.0.1:0")
             // As the development tools set it, so tests see the traces they would.
