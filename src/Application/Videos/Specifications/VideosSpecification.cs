@@ -7,8 +7,7 @@ internal sealed class VideosSpecification : Specification<Video>
     {
         if (only is not null)
         {
-            Query.Where(video =>
-                video.ProviderVideoId.Provider == only.Provider && video.ProviderVideoId.Value == only.Value);
+            Query.Where(VideoExpressions.KnownAs(only));
         }
 
         Query.OrderBy(video => video.Id).AsNoTracking();

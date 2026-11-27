@@ -10,5 +10,8 @@ public sealed record ProviderVideoId(Provider Provider, string Value)
 
     public string ProviderName => Provider.ToString().ToLowerInvariant();
 
-    public override string ToString() => $"{ProviderName}{Separator}{Value}";
+    /// <summary>How the two parts print as one, for those holding them apart.</summary>
+    public static string Format(string providerName, string value) => $"{providerName}{Separator}{value}";
+
+    public override string ToString() => Format(ProviderName, Value);
 }

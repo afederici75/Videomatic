@@ -11,7 +11,7 @@ internal sealed class ListVideosOverHttpHandler(AppClient app)
     {
         var path = query.AddressOrId is null ? VideoRoutes.Videos : VideoRoutes.Named(query.AddressOrId);
         var request = new HttpRequestMessage(HttpMethod.Get, path);
-        var response = await _app.Send(request, cancellationToken);
+        var response = await _app.Send(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if (response.IsSuccessStatusCode)
         {
             return _app.ReadMany<ListVideosResponse>(response, cancellationToken);

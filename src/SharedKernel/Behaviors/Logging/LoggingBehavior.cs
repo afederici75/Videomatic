@@ -29,8 +29,12 @@ public sealed class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavior
 
             return response;
         }
-        // Stopping on request, as at shutdown, is not an error.
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (exception.IsStoppingFor(cancellationToken))
+        {
+            _logger.LogCancelled(level, name);
+            throw;
+        }
+        catch (Exception exception)
         {
             _logger.LogCrashed(exception, name);
             throw;

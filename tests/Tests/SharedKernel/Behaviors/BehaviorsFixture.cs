@@ -114,6 +114,21 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
     }
 
     [Theory]
+    [InlineData("https://youtu.be/BaOAjmj1Sdk", "Created")]
+    [InlineData("https://example.org/", "Invalid")]
+    public async Task A_commands_span_says_how_it_ended(string address, string outcome)
+    {
+        using var client = App.CreateClient(AccessToken);
+        Traces.Clear();
+
+        await client.PostAsJsonAsync("/videos", new { address }, Cancellation);
+        await WaitFor(() => Traces.Spans.Any(span => span.ParentId is null));
+
+        var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
+        Assert.Equal(outcome, command.GetTagItem("outcome"));
+    }
+
+    [Theory]
     [InlineData("/videos")]
     [InlineData("/health")]
     public async Task Reading_leaves_no_trace(string path)

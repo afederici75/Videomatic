@@ -17,7 +17,16 @@ internal sealed class DatabaseMigrator(IServiceScopeFactory scopes)
         using var span = ApplicationTelemetry.Traces.StartActivity(OperationName);
         await using var scope = _scopes.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<VideomaticDbContext>();
-        await database.Database.MigrateAsync(cancellationToken);
+        try
+        {
+            await database.Database.MigrateAsync(cancellationToken);
+        }
+        catch (Exception exception) when (!exception.IsStoppingFor(cancellationToken))
+        {
+            // The host logs it; the span has to be told.
+            span.MarkFailed(exception);
+            throw;
+        }
     }
 
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;

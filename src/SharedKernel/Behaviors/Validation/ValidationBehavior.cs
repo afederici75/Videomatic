@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Reflection;
 using Ardalis.Result.FluentValidation;
 using FluentValidation;
@@ -13,8 +12,8 @@ public sealed class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValidat
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {
-    // Looked up once per response type; null means the type cannot carry a refusal.
-    private static readonly ConcurrentDictionary<Type, MethodInfo?> Refusals = new();
+    // The way to make a refusal of this response type; empty if it cannot carry one.
+    private static readonly MethodInfo[] Refusals = FindRefusals(typeof(TResponse));
 
     private readonly IEnumerable<IValidator<TRequest>> _validators = validators;
 
@@ -30,16 +29,17 @@ public sealed class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValidat
             return await next(cancellationToken);
         }
 
-        return Refusals.GetOrAdd(typeof(TResponse), FindRefusal) is { } refusal
+        return Refusals is [var refusal]
             ? (TResponse)refusal.Invoke(null, [errors])!
             : throw new ValidationException(outcomes.SelectMany(outcome => outcome.Errors));
     }
 
-    private static MethodInfo? FindRefusal(Type response) =>
+    private static MethodInfo[] FindRefusals(Type response) =>
         response == typeof(Result) || (response.IsGenericType && response.GetGenericTypeDefinition() == typeof(Result<>))
-            ? response.GetMethod(
-                nameof(Result.Invalid),
-                BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly,
-                [typeof(IEnumerable<ValidationError>)])
-            : null;
+            ? [.. response
+                .GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
+                .Where(method => method.Name == nameof(Result.Invalid)
+                    && method.GetParameters() is [var only]
+                    && only.ParameterType == typeof(IEnumerable<ValidationError>))]
+            : [];
 }

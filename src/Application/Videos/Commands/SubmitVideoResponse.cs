@@ -9,7 +9,9 @@ public sealed record SubmitVideoResponse(
     IEnumerable<KeyValuePair<string, object>> ITelemetryIds.TelemetryIds =>
     [
         new(nameof(VideoId), Id),
-        new(nameof(Domain.Videos.ValueObjects.ProviderVideoId), $"{Provider}:{ProviderVideoId}"),
+        new(
+            nameof(Domain.Videos.ValueObjects.ProviderVideoId),
+            Domain.Videos.ValueObjects.ProviderVideoId.Format(Provider, ProviderVideoId)),
     ];
 
     public static SubmitVideoResponse From(Video video) => new(

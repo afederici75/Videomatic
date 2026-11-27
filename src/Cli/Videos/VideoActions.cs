@@ -19,9 +19,7 @@ public sealed class VideoActions(TextWriter output, TextWriter error, SignInStor
             .Send(new SubmitVideoCommand(address), cancellationToken);
         if (!result.IsSuccessful())
         {
-            await _error.Say(
-                string.Join(' ', result.ValidationErrors.Select(refusal => refusal.ErrorMessage)),
-                cancellationToken);
+            await _error.Say(result.RefusalMessage(), cancellationToken);
             return ExitCode.Error;
         }
 

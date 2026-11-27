@@ -8,8 +8,6 @@ internal static class ResultHttpExtensions
 {
     /// <summary>As the library's mapping, except that a refusal is sent as problem details.</summary>
     public static HttpResult ToHttpResult<T>(this Result<T> result) => result.IsInvalid()
-        ? Results.Problem(
-            string.Join(' ', result.ValidationErrors.Select(error => error.ErrorMessage)),
-            statusCode: StatusCodes.Status400BadRequest)
+        ? Results.Problem(result.RefusalMessage(), statusCode: StatusCodes.Status400BadRequest)
         : result.ToMinimalApiResult();
 }

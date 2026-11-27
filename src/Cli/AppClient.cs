@@ -8,27 +8,29 @@ using System.Text.Json;
 namespace Videomatic.Cli;
 
 /// <summary>The app's API, with every way it can let the person down turned into a message.</summary>
-public sealed class AppClient(SignIn signIn, string refusedMessage) : IDisposable
+public sealed class AppClient(SignIn signIn, string refusedMessage, TimeSpan patience) : IDisposable
 {
     private const string TokenScheme = "Bearer";
 
     private readonly Uri _address = signIn.Address;
-    private readonly HttpClient _http = Connect(signIn, refusedMessage);
+    private readonly HttpClient _http = Connect(signIn, refusedMessage, patience);
     private readonly string _refusedMessage = refusedMessage;
+    private readonly TimeSpan _patience = patience;
 
     /// <summary>
-    /// Sends a request and returns once the answer starts to arrive. A success is returned, and so is
-    /// a refusal of what was sent, for the caller to explain.
+    /// Sends a request. A success is returned, and so is a refusal of what was sent, for the caller
+    /// to explain.
     /// </summary>
-    public async Task<HttpResponseMessage> Send(HttpRequestMessage request, CancellationToken cancellationToken)
+    /// <param name="completion">Whether to wait for the whole answer, or only for it to start.</param>
+    public async Task<HttpResponseMessage> Send(
+        HttpRequestMessage request, HttpCompletionOption completion, CancellationToken cancellationToken)
     {
         HttpResponseMessage response;
         try
         {
             using (request)
             {
-                response = await _http.SendAsync(
-                    request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                response = await _http.SendAsync(request, completion, cancellationToken);
             }
         }
         catch (HttpRequestException)
@@ -77,12 +79,22 @@ public sealed class AppClient(SignIn signIn, string refusedMessage) : IDisposabl
     {
         using (response)
         {
+            // The client's own limit ends once an answer starts, so each wait for more has one here.
+            using var silence = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
             await using var items = JsonSerializer
-                .DeserializeAsyncEnumerable<T>(body, JsonSerializerOptions.Web, cancellationToken)
-                .GetAsyncEnumerator(cancellationToken);
-            while (await MoveNext(items))
+                .DeserializeAsyncEnumerable<T>(body, JsonSerializerOptions.Web, silence.Token)
+                .GetAsyncEnumerator(silence.Token);
+            while (true)
             {
+                silence.CancelAfter(_patience);
+                if (!await MoveNext(items, cancellationToken))
+                {
+                    yield break;
+                }
+
+                // Time the person's side takes with an item is not the app's silence.
+                silence.CancelAfter(Timeout.InfiniteTimeSpan);
                 yield return items.Current ?? throw NotTheApp();
             }
         }
@@ -90,7 +102,7 @@ public sealed class AppClient(SignIn signIn, string refusedMessage) : IDisposabl
 
     public void Dispose() => _http.Dispose();
 
-    private static HttpClient Connect(SignIn signIn, string refusedMessage)
+    private static HttpClient Connect(SignIn signIn, string refusedMessage, TimeSpan patience)
     {
         // A header cannot carry such a token, so the app could not accept it either.
         if (signIn.Token.Length == 0 || !Ascii.IsValid(signIn.Token) || signIn.Token.Any(char.IsControl))
@@ -98,12 +110,12 @@ public sealed class AppClient(SignIn signIn, string refusedMessage) : IDisposabl
             throw new CommandFailedException(refusedMessage);
         }
 
-        var http = new HttpClient { BaseAddress = signIn.Address };
+        var http = new HttpClient { BaseAddress = signIn.Address, Timeout = patience };
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(TokenScheme, signIn.Token);
         return http;
     }
 
-    private async ValueTask<bool> MoveNext<T>(IAsyncEnumerator<T> items)
+    private async ValueTask<bool> MoveNext<T>(IAsyncEnumerator<T> items, CancellationToken cancellationToken)
     {
         try
         {
@@ -113,7 +125,8 @@ public sealed class AppClient(SignIn signIn, string refusedMessage) : IDisposabl
         {
             throw NotTheApp();
         }
-        catch (Exception exception) when (exception is HttpRequestException or IOException)
+        catch (Exception exception) when (exception is HttpRequestException or IOException
+            || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             throw CannotReach();
         }

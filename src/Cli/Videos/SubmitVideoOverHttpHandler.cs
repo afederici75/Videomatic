@@ -16,7 +16,8 @@ internal sealed class SubmitVideoOverHttpHandler(AppClient app)
         {
             Content = JsonContent.Create(command),
         };
-        using var response = await _app.Send(request, cancellationToken);
+        // The whole answer, so that one cut short is noticed here.
+        using var response = await _app.Send(request, HttpCompletionOption.ResponseContentRead, cancellationToken);
         if (response.StatusCode == HttpStatusCode.BadRequest)
         {
             var problem = await _app.Read<Problem>(response, cancellationToken);

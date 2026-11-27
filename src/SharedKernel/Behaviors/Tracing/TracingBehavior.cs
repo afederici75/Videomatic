@@ -5,6 +5,8 @@ public sealed class TracingBehavior<TRequest, TResponse>(TracingBehaviorOptions 
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : ICommand<TResponse>
 {
+    private const string OutcomeTag = "outcome";
+
     private readonly TracingBehaviorOptions _options = options;
 
     public async Task<TResponse> Handle(
@@ -14,10 +16,14 @@ public sealed class TracingBehavior<TRequest, TResponse>(TracingBehaviorOptions 
         try
         {
             var response = await next(cancellationToken);
-            // A command reports most of its failures by returning them, which would otherwise look like success.
-            if (response is Ardalis.Result.IResult result && !result.IsSuccessful())
+            if (response is Ardalis.Result.IResult result)
             {
-                span?.SetStatus(ActivityStatusCode.Error, result.Status.ToString());
+                span?.SetTag(OutcomeTag, result.Status.ToString());
+                // A command returns most of its failures, which would otherwise look like success.
+                if (!result.IsSuccessful())
+                {
+                    span?.SetStatus(ActivityStatusCode.Error, result.Status.ToString());
+                }
             }
 
             foreach (var (name, value) in response.Ids())
@@ -27,11 +33,9 @@ public sealed class TracingBehavior<TRequest, TResponse>(TracingBehaviorOptions 
 
             return response;
         }
-        // Stopping on request, as at shutdown, is not an error.
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (!exception.IsStoppingFor(cancellationToken))
         {
-            span?.SetStatus(ActivityStatusCode.Error);
-            span?.AddException(exception);
+            span.MarkFailed(exception);
             throw;
         }
     }
