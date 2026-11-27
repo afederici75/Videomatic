@@ -3,7 +3,7 @@
 // Delete the `token` file and restart to make every device's token wrong.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import http from 'node:http';
+import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -13,12 +13,12 @@ const tokenFile = path.join(here, 'token');
 const pluginsFrom = process.env.PLUGINS_FROM ?? path.join(os.homedir(), 'Documents/PRAXIS/.obsidian/plugins');
 const port = Number(process.env.PORT ?? 5099);
 
-// Plain HTTP on the local network address: certificate and DNS are tested later.
+// HTTPS on the local network address, with the private certificate from make-cert.sh.
 const lanAddress = () => Object.entries(os.networkInterfaces())
   .filter(([name]) => /^(wl|en|eth)/.test(name))
   .flatMap(([, addresses]) => addresses)
   .find(a => a.family === 'IPv4' && !a.internal)?.address ?? 'localhost';
-const address = process.env.ADDRESS ?? `http://${lanAddress()}:${port}`;
+const address = process.env.ADDRESS ?? `https://${lanAddress()}:${port}`;
 
 if (!fs.existsSync(tokenFile)) {
   fs.writeFileSync(tokenFile, `test-${crypto.randomBytes(4).toString('hex')}\n`, { mode: 0o600 });
@@ -112,7 +112,9 @@ async function handle(request) {
 }
 
 setUpVault();
-http.createServer(async (request, response) => {
+const certificate = name => fs.readFileSync(path.join(here, 'cert', name));
+const tls = { key: certificate('server.key'), cert: certificate('server.crt') };
+https.createServer(tls, async (request, response) => {
   const [status, body] = await handle(request);
   log(request, status);
   response.writeHead(status, { 'content-type': 'application/json' });

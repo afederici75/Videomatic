@@ -10,6 +10,7 @@ Then in Obsidian: **Open folder as vault**, pick `prototypes/vault-button/vault`
 **Videomatic/Import**. The token is in the `token` file next to the app.
 
 - The app is fake. Nothing is downloaded.
-- Plain HTTP on the local network address. The certificate and DNS are tested later.
+- HTTPS on the local network address with a private certificate: run `./make-cert.sh <IP>` first,
+  then tell each device to trust `cert/ca.crt`. A real domain certificate and DNS are tested later.
 - `VAULT` points at another vault. If it already has `.obsidian`, nothing there is written.
 - Plugins are copied from the everyday vault (read only). Set `PLUGINS_FROM` to use another folder.
