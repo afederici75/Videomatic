@@ -8,57 +8,80 @@ This page says what is true now. Where an older ticket says otherwise, this page
 
 ### Videos and Jobs
 
-**To be settled before step 2** ([#25](https://github.com/afederici75/Videomatic/issues/25)): what aborts an Import, what an aborted Video leaves behind, whether Failed and Retry stay as described here, whether Retry and `add` are one, and what Ctrl+C does.
-
 - Only openly shared YouTube videos. Other addresses are rejected.
-- A Video exists from the moment its address is submitted. It is Importing, then Ready or Failed.
-- Submitting a known Video, by its ID or in any link style, is refused as a duplicate and changes nothing.
-- Three Jobs run in order: details, audio download, transcription. Each kind has its own lane, running one at a time.
-- A Job is Waiting, Running, Succeeded or Failed. It has 3 attempts with growing delays. Private, removed and still-live videos fail at once.
-- A crash uses an attempt. A normal shutdown does not.
-- A Job succeeds only once its result is saved, including any Video note write.
+- A Video exists from the moment its address is submitted. It is Importing, then Ready or Failed. A Delete takes it through Deleting to Deleted.
+- Submitting a new, Failed or Deleted Video starts its Import from the beginning. A known one keeps its record. Submitting one that is Importing, Ready or Deleting, by its ID or in any link style, is refused as a duplicate and changes nothing, unless its note is gone (below).
+- Three Jobs import a Video, in order: details, audio download, transcription. A fourth kind Deletes it. Each kind has its own lane, running one at a time.
+- A Job is Waiting, Running, Succeeded or Failed. An Import Job has 3 attempts with growing delays, so a short loss of the connection fails nothing. Private, removed and still-live videos fail at once.
+- A crash uses an attempt. A normal shutdown does not: the Job carries on at the next start.
+- A Job succeeds only once its result is saved, including any Video note write. One that runs again uses the note already there.
 - A Video is Ready once the Transcript is in its note, even with no speech (the note says so). The audio is then deleted.
-- Retry restarts only the failed Job, with 3 fresh attempts.
+- When a Job gives up, the app removes the note, with anything written in it, and the audio, and only then marks the Video Failed. What stays is the record and the reason. Submitting the Video again is the one way to try again.
 - Progress is a number overwritten on the Job, with no event or history. A Job also keeps how long it took.
 
-Why: [domain model](https://github.com/afederici75/Videomatic/issues/9), [what the database keeps](https://github.com/afederici75/Videomatic/issues/16).
+Why: [domain model](https://github.com/afederici75/Videomatic/issues/9), [what the database keeps](https://github.com/afederici75/Videomatic/issues/16), [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32).
+
+### Delete
+
+- Asked for by `videomatic delete`, by the Delete or Abort button, or by removing the note. It works while the Video is Importing, Ready or Failed.
+- The typed command and the Delete button ask first. Abort acts at once.
+- A Delete that cannot reach the Vault or the media folder is refused and changes nothing.
+- Otherwise the Video is saved as Deleting, and its Job stops the running Import Job, removes the note and the audio, and then marks the Video Deleted. What is already gone counts as removed.
+- A part that fails is run again, with no limit on attempts and also after a restart, until the Delete has finished. Nothing is put back, and the person never has to ask again. Meanwhile the Video shows Deleting and why.
+- The note is removed for good: the app keeps no copy and moves it to no trash. Links to it are left alone.
+- A Deleted Video keeps only its record: the Provider's ID, the state, and who changed it and when. Nothing brings it back unless the person submits it again.
+
+Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32), [why the database changes first and last](adr/0004-deletes-finish-by-themselves.md).
 
 ### The Video note
 
 - Created when the details are known, named after the title. Titles are made safe and unique as file names.
 - Properties, written once: the Provider's ID, title, address, channel, upload date, duration and the `youtube` tag. No state or progress.
-- Body: title, progress box (while Importing), My notes, Transcript with timestamp links.
+- Body: title, a button that reads Abort while Importing and Delete once Ready, progress box (while Importing), My notes, Transcript with timestamp links. The button is added in step 6.
 - The app reads back only the ID and the title. A Video with no readable title is shown by its YouTube ID.
 - The app writes once more, with the Transcript: it removes the progress box, or adds the Transcript at the end if its placeholder is gone. It never replaces a Transcript or changes what the person wrote.
 - Text from outside (titles, Transcripts) must not be able to form code blocks.
 - The note is found by the Provider's ID, looking first where the database says it is, so moving or renaming it is fine.
 
-### A missing note
+### A note that is gone
 
-- A note that was deleted, is in the trash, or lost its ID property is missing.
-- Each Job after the details checks for the note before it starts and before it writes. If it is missing, the Video fails at once and nothing recreates the note.
-- Retry runs the whole Import again with a new note. If the old note was restored first, Retry redoes only the failed Job.
-- How a Ready Video whose note is gone is imported again is open ([#25](https://github.com/afederici75/Videomatic/issues/25)).
-- A Vault that cannot be reached is an ordinary failure with 3 attempts.
+- Removing a Video note Deletes the Video. A note that was deleted, is in the trash, or lost its ID property is gone. A moved or renamed one is not.
+- A Video has a note to lose from when the details Job writes it. Failed, Deleting and Deleted Videos are not looked at.
+- The app does not watch the Vault. It looks:
+  - on `videomatic check`;
+  - in an automatic check, every hour by default, first an hour after the app starts;
+  - when that Video is submitted again, which then imports it from the start;
+  - during an Import, before each Job after the details starts and before it writes.
+- `list` and the Import page do not look, so they can show a Video whose note is gone until something does.
+- A Delete started because a note is gone removes no note, so one that turns up again survives, as an ordinary note.
 
-Why: [the note](https://github.com/afederici75/Videomatic/issues/8) ([prototype](https://github.com/afederici75/Videomatic/tree/prototype/video-note/prototypes/video-note)), [missing notes](https://github.com/afederici75/Videomatic/issues/18).
+Why: [the note](https://github.com/afederici75/Videomatic/issues/8) ([prototype](https://github.com/afederici75/Videomatic/tree/prototype/video-note/prototypes/video-note)), [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32).
+
+### A Vault out of reach
+
+- A Vault that cannot be reached, including one whose `Videomatic` folder is missing, is not a Vault whose notes are gone. Nothing is Deleted.
+- Jobs that need it wait without using attempts. No Video with a note is marked Failed until the note is removed.
+- A Delete is refused. A check removes nothing.
+- A waiting Video says why, naming the Vault's path, in `list`, in the progress of `add`, on the Import page and in the progress box. The dashboard's Vault health check fails.
+
+Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32).
 
 ### Command line
 
 | Command | What it does |
 |---|---|
 | `videomatic login <app address>` | asks for the Access token without showing it, once per machine |
-| `videomatic add <video>` | imports a new Video and shows progress; a known one is refused |
-| `videomatic list` | every Video with its state, and the error of a Failed one |
-| `videomatic retry <video>` | Retries and shows progress |
+| `videomatic add <video>` | imports a new, Failed or Deleted Video and shows progress; refused for one that is Importing, Ready or Deleting |
+| `videomatic list` | every Video not Deleted, with its state, and why it failed, waits or is still Deleting |
 | `videomatic delete <video>` | asks first, then Deletes; `--yes` skips the question |
+| `videomatic check` | shows the Videos whose note is gone, asks, then Deletes them; `--yes` skips the question |
 
 - `<video>` is the YouTube ID or any address of the video. An ID can start with `-` and must not be read as an option. The app's own ID is never shown.
-- `--no-wait` on `add` and `retry` skips watching.
-- Progress view: the title (the YouTube ID until known), then Details, Download and Transcribe. A finished line shows its time; the running one a bar and percentage (Details has no bar), and the attempt after the first. A queued Job says it is waiting. A failed one shows the error and the retry command.
-- What Ctrl+C does is open ([#25](https://github.com/afederici75/Videomatic/issues/25)).
+- Progress view: the title (the YouTube ID until known), then Details, Download and Transcribe. A finished line shows its time; the running one a bar and percentage (Details has no bar), and the attempt after the first. A waiting Job says why. A failed one shows the error. If the Video is Deleted while being watched, `add` says so.
+- Ctrl+C only closes the command line, like a closed terminal or a lost connection: the Import carries on, and the server is never stopped by it. `add` says so, and from step 6 shows the `delete` command.
+- `delete` says the Video is Deleted, or, if the Delete cannot finish at once, that it is Deleting and why.
 - If the app cannot be reached, it says so and keeps trying.
-- Exit codes: 0 Ready, 1 Import failed, 2 anything else.
+- Exit codes: 0 success (for `add`, Ready), 1 Import failed, 2 anything else.
 - The command line is an API client: it sends the same commands and queries the app answers, and its own handlers carry them to the app. It does not parse YouTube addresses and sends no telemetry.
 
 ### API
@@ -69,30 +92,24 @@ Plain HTTP on the local network. Every endpoint needs the Access token.
 |---|---|
 | `POST /videos` | `add`, Import page |
 | `GET /videos` | `list`, Import page |
-| `GET /videos?video=<YouTube ID or address>` | `retry`, `delete`, progress box |
+| `GET /videos?video=<YouTube ID or address>` | `delete`, progress box |
 | `GET /videos/{id}` | progress in `add` |
-| `POST /videos/{id}/retry` | `retry`, Retry button; does nothing unless Failed |
-| `DELETE /videos/{id}` | `delete` |
+| `DELETE /videos/{id}` | `delete`, Delete and Abort buttons; does nothing if Deleting or Deleted |
 
-- A refused request answers with problem details: 400 for what names no video, 409 for a known one.
-- A Video carries its ID, the Provider's ID, address, title once known, state, and its Jobs with state, progress, attempt, duration and error.
+- A refused request answers with problem details and the reason: 400 for what names no video, 409 for adding one that is Importing, Ready or Deleting.
+- A Video carries its ID, the Provider's ID, address, title once known, state, the reason when it failed, waits or is still Deleting, and its Jobs with state, progress, attempt, duration and error.
 - Progress is asked for about once a second. No streaming.
 - The progress box asks by the Provider's ID, which its note holds, because the app's own numbers restart in a rebuilt database.
+- How the API carries `check` is decided in step 6.
 
-### Delete
-
-- Removes the database records, any leftover audio, and the note (to the Vault's `.trash`).
-- Refused while Importing, since there is no cancel.
-- Links to the note are left alone. A note already deleted by hand does not stop it. The note has no Delete button.
-
-Why: [API and command line](https://github.com/afederici75/Videomatic/issues/11) ([prototype](https://github.com/afederici75/Videomatic/tree/prototype/cli/prototypes/cli)), [delete](https://github.com/afederici75/Videomatic/issues/17).
+Why: [API and command line](https://github.com/afederici75/Videomatic/issues/11) ([prototype](https://github.com/afederici75/Videomatic/tree/prototype/cli/prototypes/cli)), [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32).
 
 ### Obsidian
 
 - The app writes into one Vault folder (`Videomatic/` by default, changeable in settings), with notes in `Videomatic/Videos/`. It never writes to `.obsidian`, and refuses to start if a folder name differs from its own only in capitals.
 - Scripts are overwritten at every start and hold the app's address, taken from settings. The Import page is created only if missing.
-- Import page: an address field that is not saved, a button, and the Imports with live state. It asks for the Access token when the device has none or it is rejected, and keeps it in Obsidian's secret storage. It ends with a plain-text setup reminder.
-- Progress box: a script asks the app and writes nothing. It says progress is unknown if the app cannot be reached, and to set the token if there is none. A Failed Video shows the error and a Retry button.
+- Import page: an address field that is not saved, a button, and the Imports with live state and reason. A Failed one has an Add again button. From step 6 it also has Delete, and an Importing one has Abort. It asks for the Access token when the device has none or it is rejected, and keeps it in Obsidian's secret storage. It ends with a plain-text setup reminder.
+- Progress box: a script asks the app and writes nothing. It says progress is unknown if the app cannot be reached, and to set the token if there is none. It says why a Video waits. A Failed Video has no note, so it shows only on the Import page and in `list`.
 - Buttons and scripts reach the app through Obsidian's `requestUrl`.
 - By hand, per device: install Meta Bind and JS Engine, turn on JavaScript, sync all other file types, enter the token (once per Vault), and restart Obsidian after the scripts change. The README says all of this.
 - Done when it works on the computer and a Galaxy tablet, synced by Obsidian Sync.
@@ -104,7 +121,7 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 - One person per Install.
 - The Access token is generated at first start into a file in the config folder, and never logged. Deleting the file and restarting replaces it.
 - Whoever holds the token is the one person, named with standard claims. Each row records who made and last changed it, and when.
-- Settings are one `appsettings.json` in that folder, created with defaults on first start. Environment variables override it.
+- Settings are one `appsettings.json` in that folder, created with defaults on first start. Environment variables override it. How often the automatic check runs is one of them.
 
 ## How it is built
 
@@ -121,9 +138,9 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 
 ### Domain
 
-`Video` and `Job` aggregates, with typed IDs `VideoId` and `JobId`. The Provider's ID is a value object, `ProviderVideoId(Provider, Value)`, printed like `youtube:BaOAjmj1Sdk`. A Job holds its command (class name and data), lane, attempts, delay and progress. Rules on attempts and failing live on `Job`.
+`Video` and `Job` aggregates, with typed IDs `VideoId` and `JobId`. The Provider's ID is a value object, `ProviderVideoId(Provider, Value)`, printed like `youtube:BaOAjmj1Sdk`. A Job holds its command (class name and data), lane, attempts, delay and progress. Rules on attempts and failing live on `Job`. Submitting a Failed or Deleted Video returns the same record to Importing and raises `VideoSubmittedEvent` again.
 
-Commands from the person: `SubmitVideoCommand`, `RetryVideoCommand`, `DeleteVideoCommand`. Sent by the worker: `FetchDetailsCommand`, `DownloadAudioCommand`, `TranscribeVideoCommand`.
+Commands from the person: `SubmitVideoCommand`, `DeleteVideoCommand`; those of the check are named in step 6. Sent by the worker: `FetchDetailsCommand`, `DownloadAudioCommand`, `TranscribeVideoCommand`, `FinishDeleteCommand`.
 
 | Event | What happens next |
 |---|---|
@@ -131,10 +148,10 @@ Commands from the person: `SubmitVideoCommand`, `RetryVideoCommand`, `DeleteVide
 | `VideoDetailsFetchedEvent` | queue the download Job |
 | `AudioDownloadedEvent` | queue the transcription Job |
 | `VideoTranscribedEvent` | delete the audio |
-| `JobGaveUpEvent` | mark the Video Failed |
-| `VideoRetriedEvent` | restart the failed Job |
+| `JobGaveUpEvent` | remove the note and the audio, then mark the Video Failed |
+| `VideoDeletingEvent` | queue the delete Job |
 
-The details command creates the note and the transcription command adds the Transcript. The database keeps the Video's ID, Provider's ID, address, state, note location and Jobs, with who made and changed each row; details and Transcript live only in the note.
+The details command creates the note and the transcription command adds the Transcript. The database keeps the Video's ID, Provider's ID, address, state, reason, note location and Jobs, with who made and changed each row; details and Transcript live only in the note.
 
 ### Queue and events
 
@@ -142,10 +159,11 @@ The details command creates the note and the transcription command adds the Tran
 - An event handler does no slow work and never sends a command. The worker claims a Job row, rebuilds the command and sends it. The Video and Job are saved in one transaction.
 - Outbox rows are written with the state change, delivered right after saving with a check every few seconds, and deleted after 7 days. A handler's changes and "delivered" are saved together.
 - A claim is a lease of about 1 minute, renewed while the work runs. The lease token is a concurrency token, and a unique index allows one Running Job per lane.
-- The worker marks a Job Failed if its lease expired on the last attempt.
+- The worker marks a Job Failed if its lease expired on the last attempt. The delete Job has no last attempt.
 - Keep retrying the save of a finished Job while the database is away.
+- The database record exists before anything is made elsewhere, and says Deleting before anything is removed, and Deleted only afterwards ([decision](adr/0004-deletes-finish-by-themselves.md)).
 - Repeats are harmless through, in order: state checks, unique keys, and files written under a temporary name then renamed.
-- Background work runs in a scope of its own and says who it is, as there is no request to say it. Worker loops catch everything. A Job's last error is cleared on success or Retry.
+- Background work runs in a scope of its own and says who it is, as there is no request to say it. Worker loops catch everything. A Job's last error is cleared on success or when its Video is submitted again.
 - Slow work must honour cancellation.
 - No HTTP retry or timeout for all clients: remove the global resilience line. Long calls get cancellation and no fixed timeout.
 
@@ -156,10 +174,10 @@ Why: [foundation](https://github.com/afederici75/Videomatic/issues/7), [queue te
 - Pipeline behaviors do it, one for each concern: tracing and logging around commands, with queries logged only for debugging. Event handlers get the same through our own `INotificationPublisher`. Handlers contain no tracing or logging code.
 - There are no generic metrics. A step adds the ones it needs, recorded where the number is known, preferably in an event handler.
 - Logs and spans carry names, IDs (those typed as IDs in a request or its result), outcome and, for Jobs, the attempt; never message contents. Errors are recorded in full, so Transcript text and the Access token are never put in one.
-- One trace per Import, carried on outbox and Job rows. After a Retry, new work joins the Retry's trace, linked to the earlier one.
+- One trace per Import, carried on outbox and Job rows. Submitting a Video again starts a new trace.
 - Not traced: `GET` requests, queue checks, lease renewals, health checks and database connection opening. Their errors are still logged.
 - Information: start and finish. Warning: an attempt that will retry, or a rejected request. Error: a Job gives up, or a crash.
-- The dashboard shows the trace, logs filtered by Video ID, the standard web request metrics, the metrics the steps add (such as how long Jobs waited), and a database health check.
+- The dashboard shows the trace, logs filtered by Video ID, the standard web request metrics, the metrics the steps add (such as how long Jobs waited), and health checks for the database and the Vault.
 
 Why: [logging and telemetry](https://github.com/afederici75/Videomatic/issues/10).
 
@@ -170,11 +188,11 @@ Each step is one GitHub issue, built in a fresh session on its own branch, test 
 | Step | Adds | Demo | Tests cover |
 |---|---|---|---|
 | 1. Connect | Access token, `login`, `add`, `list`, database, dashboard | A Video is added and listed as Importing; the dashboard shows the trace | token accepted or refused; add, repeat add, non-YouTube address; list |
-| 2. Note | background Jobs, video details, the note, progress in `add`, `retry` | A note appears; a failed Video shows its error and can be retried; a Job survives a restart | attempts, Retry, restart recovery; note contents; titles that cannot form code blocks |
-| 3. Download | audio download | A progress bar, and the audio file on disk | progress, errors; cancelling stops the download tool |
+| 2. Note | background Jobs, video details, the note, progress in `add`, Failed and adding again, waiting for the Vault | A note appears; a Failed Video shows why and can be added again; a Job survives a restart; with the Vault out of reach, `list` says why a Video waits | attempts, failing, adding again, restart recovery, Vault out of reach; note contents; titles that cannot form code blocks |
+| 3. Download | audio download | A progress bar, and the audio file on disk | progress, errors; a failed Import leaves no audio; cancelling stops the download tool |
 | 4. Transcript | transcription on the graphics card | The Transcript is in the note and the Video is Ready | the person's text survives; no speech; audio deleted |
 | 5. Obsidian | Import page, vault scripts, progress box | A Video is added and watched in Obsidian | the right files land in the Vault |
-| 6. Fix-ups | `delete`, missing notes | Delete removes the Video and its note; a note deleted mid-Import fails the Video | Delete; missing and moved notes |
+| 6. Delete and check | `delete`, `check` and the automatic check, notes that are gone, Delete and Abort buttons | Delete removes a note and audio; Abort in Obsidian stops an Import; `check` finds a note removed by hand | Delete in each state; an interrupted Delete finishes after a restart; refused with the Vault out of reach; gone and moved notes; a gone note's Delete removes no note; adding a Deleted Video |
 | 7. Everyday use | Compose deploy, setup steps in the README | It runs without development tools, on the computer and the tablet | by hand: containers, graphics card, file access, tablet |
 
 Tests use xUnit, a real PostgreSQL in a throwaway container and real files in a temporary folder. YouTube and transcription are faked, time is faked, and the app and command line are real. Obsidian and dashboard traces are checked by eye. There is no build server. Tests against real YouTube (one short video) or the graphics card (one short clip) run only when asked.
@@ -191,6 +209,8 @@ Why: [build steps](https://github.com/afederici75/Videomatic/issues/12), [testin
 **Step 2**
 - yt-dlp (2026.11.23 tested) needs a JavaScript runtime. Name it with `--js-runtimes node`; `deno` is not installed.
 - No cookies or PO token plugin are needed at one download at a time, 5 to 10 s apart, with the VPN off ([download test](https://github.com/afederici75/Videomatic/issues/14)).
+- Today every known Video is refused. A Failed one must start over on the same record.
+- The app creates its Vault folders at start, yet a missing folder means the Vault is out of reach. An unmounted Vault must never look like an empty one.
 
 **Step 3** ([cancellation test](https://github.com/afederici75/Videomatic/issues/19))
 - Start tools with `ProcessStartInfo.KillOnParentExit`. On cancel, kill the process tree and wait for the exit.
@@ -200,6 +220,11 @@ Why: [build steps](https://github.com/afederici75/Videomatic/issues/12), [testin
 - Start by proving transcription directly on the computer: NVIDIA's CUDA runtime and cuBLAS libraries are not installed.
 - Whisper.net 1.9.1 on CUDA, greedy decoding, `large-v3-turbo`. Dispose the processor with `await using`.
 - Check free graphics memory and ask before any real GPU run.
+
+**Step 6**
+- Prove first, on the computer and the tablet, that moving or renaming a note and letting Obsidian Sync carry it never makes the note look gone.
+- Prove that the note's button can ask for a confirmation on both.
+- A Delete stops a running download or transcription. The start of a very long recording cannot be stopped quickly, so the Delete waits for it.
 
 **Step 7** ([prototype](https://github.com/afederici75/Videomatic/tree/prototype/aspire-setup/prototypes/aspire-setup))
 - Aspire generates the Compose files. Volumes for the Vault, media, config and database. The database port is published.
@@ -212,6 +237,6 @@ Why: [build steps](https://github.com/afederici75/Videomatic/issues/12), [testin
 
 ## Not in this slice
 
-Cancel, a transcript endpoint, a configuration endpoint, HTTPS (the token travels unencrypted on the local network until then) and job priority.
+A transcript endpoint, a configuration endpoint, HTTPS (the token travels unencrypted on the local network until then), job priority, and filters and pages for `list`.
 
-**Later slices, in no set order:** playlist syncing, summaries, saved media, handling YouTube refusals, HTTPS, a configuration endpoint with an Obsidian setup note, Installs on one machine taking turns, access from outside the local network, trying a phone, tables in Obsidian, and installing on a home server.
+**Later slices, in no set order:** playlist syncing (it skips Deleted Videos; whether it adds Failed ones again, and how a person stops a whole playlist's Imports, are open), filters and pages for `list`, summaries, saved media, handling YouTube refusals, HTTPS, a configuration endpoint with an Obsidian setup note, Installs on one machine taking turns, access from outside the local network, trying a phone, tables in Obsidian, and installing on a home server.

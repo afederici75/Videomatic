@@ -80,7 +80,7 @@ Read `GLOSSARY.md` and `docs/adr/` before writing code. Planning decisions are i
 ## Tests
 
 - xUnit, in one test project whose folders mirror the source.
-- Classes are named `VideoFixture`; methods are sentences, such as `Retry_does_nothing_unless_failed`.
+- Classes are named `VideoFixture`; methods are sentences, such as `Delete_does_nothing_once_deleted`.
 - Fakes are written by hand, with no mocking library.
 - The database (a throwaway PostgreSQL container) and vault files are real; YouTube and transcription are faked.
 - Tests against real YouTube or the graphics card run only when asked. Check free graphics memory first.

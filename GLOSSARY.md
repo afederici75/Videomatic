@@ -13,7 +13,7 @@ The Obsidian vault an Install writes its notes into.
 _Avoid_: Library folder
 
 **Video**:
-An online video an Install has been asked to keep, from the moment its address is submitted until it is Deleted.
+An online video an Install has been asked to keep, from the moment its address is submitted. Once it is Deleted, only that fact is remembered.
 _Avoid_: Entry
 
 **Provider**:
@@ -25,7 +25,7 @@ The work of bringing a submitted Video into the library, done by its Jobs.
 _Avoid_: Sync, download
 
 **Job**:
-One piece of work on a Video: fetching its details, downloading its audio, or transcribing it.
+One piece of work on a Video: fetching its details, downloading its audio, transcribing it, or Deleting it.
 _Avoid_: Task, step
 
 **Importing**:
@@ -37,16 +37,22 @@ The state of a Video whose Transcript is in its Video note, even if no speech wa
 _Avoid_: Completed, done
 
 **Failed**:
-The state of a Video whose Import stopped because a Job gave up. It stays so until the person retries it.
+The state of a Video whose Import stopped on its own because a Job gave up. Only a record of the Video and the reason is kept; submitting it again starts the Import over.
 _Avoid_: Parked, given up
 
-**Retry**:
-The person's request to restart the Job that made a Video Failed, keeping the Jobs already done. If the Video note is gone, the whole Import starts over with a new one.
-_Avoid_: Refresh, re-import
-
 **Delete**:
-The person's request to remove a Video and its Video note, along with what they wrote in it.
-_Avoid_: Remove, forget
+The person's request to remove a Video's Video note, with what they wrote in it, and everything else kept for it. Removing the Video note from the Vault asks the same. While the Video is Importing it also stops the Import, and the button for it reads Abort.
+_Avoid_: Remove, forget, cancel
+
+**Deleting**:
+The state of a Video whose Delete is still under way. It cannot be submitted again until the Delete has finished.
+
+**Deleted**:
+The state of a Video whose Delete has finished. Nothing brings it back unless the person submits it again.
+
+**Check**:
+Looking for Video notes that are gone from the Vault, and Deleting those Videos. The person asks for it, and the Install also does it by itself every so often.
+_Avoid_: Sync, resync, scan
 
 **Video note**:
 The page in the Vault for one Video, where the person reads its Transcript and writes their own text. It holds the only lasting copy of the Video's details and Transcript.
