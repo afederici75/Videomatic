@@ -10,7 +10,7 @@ public sealed class SignInStore(string path)
     private const string TemporarySuffix = ".tmp";
     private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
-    private readonly string _path = path;
+    private readonly string _path = path ?? throw new ArgumentNullException(nameof(path));
 
     public static SignInStore Default() => new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),

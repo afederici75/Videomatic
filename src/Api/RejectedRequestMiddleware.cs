@@ -7,8 +7,8 @@ namespace Videomatic.Api;
 internal sealed partial class RejectedRequestMiddleware(
     RequestDelegate next, ILogger<RejectedRequestMiddleware> logger)
 {
-    private readonly RequestDelegate _next = next;
-    private readonly ILogger<RejectedRequestMiddleware> _logger = logger;
+    private readonly RequestDelegate _next = next ?? throw new ArgumentNullException(nameof(next));
+    private readonly ILogger<RejectedRequestMiddleware> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     public async Task InvokeAsync(HttpContext context)
     {

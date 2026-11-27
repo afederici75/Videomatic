@@ -6,6 +6,6 @@ public static class ResultExtensions
         result.IsOk() || result.IsCreated() || result.IsNoContent();
 
     /// <summary>Why something was refused, as one text for the person to read.</summary>
-    public static string RefusalMessage(this Ardalis.Result.IResult result) =>
-        string.Join(' ', result.ValidationErrors.Select(refusal => refusal.ErrorMessage));
+    public static string RefusalMessage(this Ardalis.Result.IResult result) => string.Join(
+        ' ', result.ValidationErrors.Select(refusal => refusal.ErrorMessage).Concat(result.Errors));
 }

@@ -9,7 +9,7 @@ internal sealed class DatabaseMigrator(IServiceScopeFactory scopes)
 {
     private const string OperationName = "MigrateDatabase";
 
-    private readonly IServiceScopeFactory _scopes = scopes;
+    private readonly IServiceScopeFactory _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
 
     public async Task StartingAsync(CancellationToken cancellationToken)
     {

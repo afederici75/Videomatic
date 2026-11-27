@@ -6,9 +6,9 @@ namespace Videomatic.Cli;
 /// <summary>What the person can type, and how each command ends.</summary>
 public sealed class CommandLine(TextWriter output, TextWriter error, SignInStore signIns)
 {
-    private readonly TextWriter _output = output;
-    private readonly TextWriter _error = error;
-    private readonly SignInStore _signIns = signIns;
+    private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
+    private readonly TextWriter _error = error ?? throw new ArgumentNullException(nameof(error));
+    private readonly SignInStore _signIns = signIns ?? throw new ArgumentNullException(nameof(signIns));
 
     public async Task<int> Run(string[] arguments)
     {
@@ -50,7 +50,7 @@ public sealed class CommandLine(TextWriter output, TextWriter error, SignInStore
             Succeed(new LoginRunner(_output, _signIns).Run(parsed.GetRequiredValue(appAddress), cancellationToken)));
 
         var videos = new VideoActions(_output, _error, _signIns);
-        var videoAddress = new Argument<string>("address") { Description = "The video's YouTube address." };
+        var videoAddress = new Argument<string>("address") { Description = "The video's YouTube ID or address." };
         var add = new Command("add", "Add a video.") { videoAddress };
         add.SetAction((parsed, cancellationToken) =>
             videos.Add(parsed.GetRequiredValue(videoAddress), cancellationToken));

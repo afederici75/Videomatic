@@ -7,8 +7,8 @@ namespace Videomatic.Infrastructure.Persistence.Interceptors;
 internal sealed class AuditableEntityInterceptor(IUserContext userContext, TimeProvider timeProvider)
     : SaveChangesInterceptor
 {
-    private readonly IUserContext _userContext = userContext;
-    private readonly TimeProvider _timeProvider = timeProvider;
+    private readonly IUserContext _userContext = userContext ?? throw new ArgumentNullException(nameof(userContext));
+    private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {

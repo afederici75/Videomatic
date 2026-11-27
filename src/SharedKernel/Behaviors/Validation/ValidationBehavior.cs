@@ -15,7 +15,7 @@ public sealed class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValidat
     // The way to make a refusal of this response type; empty if it cannot carry one.
     private static readonly MethodInfo[] Refusals = FindRefusals(typeof(TResponse));
 
-    private readonly IEnumerable<IValidator<TRequest>> _validators = validators;
+    private readonly IEnumerable<IValidator<TRequest>> _validators = validators ?? throw new ArgumentNullException(nameof(validators));
 
     public async Task<TResponse> Handle(
         TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)

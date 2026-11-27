@@ -5,7 +5,7 @@ namespace Videomatic.Cli;
 /// <summary>Asks for a secret without showing it on screen.</summary>
 public sealed class SecretPrompt(TextWriter output)
 {
-    private readonly TextWriter _output = output;
+    private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
 
     public async Task<string> Ask(string prompt, CancellationToken cancellationToken)
     {

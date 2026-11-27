@@ -8,7 +8,7 @@ internal sealed class EfRepository<T>(VideomaticDbContext database)
     : RepositoryBase<T>(database), IRepository<T>, IReadRepository<T>
     where T : class, IAggregateRoot
 {
-    private readonly VideomaticDbContext _database = database;
+    private readonly VideomaticDbContext _database = database ?? throw new ArgumentNullException(nameof(database));
 
     /// <exception cref="DuplicateException">The database already keeps one like it.</exception>
     public override async Task<T> AddAsync(T entity, CancellationToken cancellationToken = default)

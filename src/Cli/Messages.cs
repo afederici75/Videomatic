@@ -13,8 +13,6 @@ public static class Messages
 
     public static string Added(string id) => $"Added {id}.";
 
-    public static string AlreadyAdded(string id) => $"Already in the library: {id}.";
-
     public static string CannotReach(Uri address) => $"Cannot reach the app at {Shown(address)}";
 
     public static string NotTheApp(Uri address) => $"What answers at {Shown(address)} is not Videomatic.";

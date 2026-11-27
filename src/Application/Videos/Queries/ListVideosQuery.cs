@@ -7,32 +7,35 @@ namespace Videomatic.Application.Videos.Queries;
 /// Videos, oldest first: all of them, or the one named by its YouTube ID or any address of it. A name
 /// no Video has finds nothing. They are read as they are consumed, not gathered first.
 /// </summary>
-public sealed record ListVideosQuery(string? AddressOrId = null) : IQuery<IAsyncEnumerable<ListVideosResponse>>
+public sealed record ListVideosQuery(string? AddressOrId = null) : IQuery<IAsyncEnumerable<VideoListItem>>
 {
-    internal sealed class Handler(IReadRepository<Video> videos)
-        : IQueryHandler<ListVideosQuery, IAsyncEnumerable<ListVideosResponse>>
+    internal sealed class Validator : AbstractValidator<ListVideosQuery>
     {
-        private readonly IReadRepository<Video> _videos = videos;
+        public Validator() => RuleFor(query => query.AddressOrId)
+            .NamesAVideo()
+            .When(query => query.AddressOrId is not null);
+    }
 
-        public Task<IAsyncEnumerable<ListVideosResponse>> Handle(
+    internal sealed class Handler(IReadRepository<Video> videos)
+        : IQueryHandler<ListVideosQuery, IAsyncEnumerable<VideoListItem>>
+    {
+        private readonly IReadRepository<Video> _videos = videos ?? throw new ArgumentNullException(nameof(videos));
+
+        public Task<IAsyncEnumerable<VideoListItem>> Handle(
             ListVideosQuery query, CancellationToken cancellationToken)
         {
-            if (query.AddressOrId is null)
-            {
-                return Task.FromResult(Read(new VideosSpecification(), cancellationToken));
-            }
-
-            return Task.FromResult(YouTubeAddress.TryParseAddressOrId(query.AddressOrId, out var only)
-                ? Read(new VideosSpecification(only), cancellationToken)
-                : AsyncEnumerable.Empty<ListVideosResponse>());
+            var specification = query.AddressOrId is null
+                ? new VideosSpecification()
+                : new VideosSpecification(ProviderVideoId.Parse(query.AddressOrId));
+            return Task.FromResult(Read(specification, cancellationToken));
         }
 
-        private async IAsyncEnumerable<ListVideosResponse> Read(
+        private async IAsyncEnumerable<VideoListItem> Read(
             VideosSpecification specification, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             await foreach (var video in _videos.AsAsyncEnumerable(specification).WithCancellation(cancellationToken))
             {
-                yield return ListVideosResponse.From(video);
+                yield return VideoListItem.From(video);
             }
         }
     }

@@ -21,7 +21,7 @@ public sealed partial class AccessTokenAuthenticationHandler(
     // One person per Install, so whoever holds its token is that person.
     private const string OwnerName = "owner";
 
-    private readonly AccessToken _accessToken = accessToken;
+    private readonly AccessToken _accessToken = accessToken ?? throw new ArgumentNullException(nameof(accessToken));
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {

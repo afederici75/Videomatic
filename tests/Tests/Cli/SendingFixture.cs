@@ -27,4 +27,18 @@ public sealed class SendingFixture(PostgresContainer postgres) : ApiTest(postgre
 
         Assert.Equal(["-aOAjmj1S_k"], found);
     }
+
+    [Fact]
+    public async Task A_filter_the_app_refuses_is_explained()
+    {
+        await using var services = new ServiceCollection()
+            .AddCli(new SignIn(App.Address, AccessToken))
+            .BuildServiceProvider();
+        var sender = services.GetRequiredService<ISender>();
+
+        var failure = await Assert.ThrowsAsync<CommandFailedException>(
+            () => sender.Send(new ListVideosQuery("nonsense"), Cancellation));
+
+        Assert.Equal("Only YouTube addresses and IDs are accepted.", failure.Message);
+    }
 }

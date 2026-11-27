@@ -5,8 +5,8 @@ public sealed class LoginRunner(TextWriter output, SignInStore signIns)
 {
     private const string TokenPrompt = "Access token: ";
 
-    private readonly TextWriter _output = output;
-    private readonly SignInStore _signIns = signIns;
+    private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
+    private readonly SignInStore _signIns = signIns ?? throw new ArgumentNullException(nameof(signIns));
 
     public async Task Run(string appAddress, CancellationToken cancellationToken)
     {

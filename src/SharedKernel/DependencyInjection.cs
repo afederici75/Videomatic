@@ -3,6 +3,7 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Videomatic.SharedKernel.Behaviors.Logging;
 using Videomatic.SharedKernel.Behaviors.Tracing;
+using Videomatic.SharedKernel.Behaviors.UnitOfWork;
 using Videomatic.SharedKernel.Behaviors.Validation;
 using ISender = Videomatic.SharedKernel.CQRS.ISender;
 
@@ -26,6 +27,9 @@ public static class DependencyInjection
 
     public static IServiceCollection AddLoggingBehavior(this IServiceCollection services) =>
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
+
+    public static IServiceCollection AddUnitOfWorkBehavior(this IServiceCollection services) =>
+        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(UnitOfWorkBehavior<,>));
 
     public static IServiceCollection AddValidationBehavior(
         this IServiceCollection services, IEnumerable<Assembly> assembliesWithValidators)

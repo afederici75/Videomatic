@@ -20,8 +20,8 @@ public sealed class RecordedLogs : ILoggerProvider, ISupportExternalScope
 
     private sealed class Logger(RecordedLogs logs, string category) : ILogger
     {
-        private readonly RecordedLogs _logs = logs;
-        private readonly string _category = category;
+        private readonly RecordedLogs _logs = logs ?? throw new ArgumentNullException(nameof(logs));
+        private readonly string _category = category ?? throw new ArgumentNullException(nameof(category));
 
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull => _logs._scopes.Push(state);

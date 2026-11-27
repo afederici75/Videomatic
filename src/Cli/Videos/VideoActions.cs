@@ -7,9 +7,9 @@ public sealed class VideoActions(TextWriter output, TextWriter error, SignInStor
     private const string StateHeading = "State";
     private const int IdWidth = 13;
 
-    private readonly TextWriter _output = output;
-    private readonly TextWriter _error = error;
-    private readonly SignInStore _signIns = signIns;
+    private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
+    private readonly TextWriter _error = error ?? throw new ArgumentNullException(nameof(error));
+    private readonly SignInStore _signIns = signIns ?? throw new ArgumentNullException(nameof(signIns));
 
     /// <summary><c>videomatic add</c></summary>
     public async Task<int> Add(string address, CancellationToken cancellationToken)
@@ -23,9 +23,7 @@ public sealed class VideoActions(TextWriter output, TextWriter error, SignInStor
             return ExitCode.Error;
         }
 
-        var id = result.Value.ProviderVideoId;
-        await _output.Say(
-            result.IsCreated() ? Messages.Added(id) : Messages.AlreadyAdded(id), cancellationToken);
+        await _output.Say(Messages.Added(result.Value.ProviderVideoId), cancellationToken);
         return ExitCode.Success;
     }
 

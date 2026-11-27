@@ -23,8 +23,19 @@ public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(pos
 
         var again = await Videomatic.Run(["add", "https://www.youtube.com/watch?v=BaOAjmj1Sdk"]);
 
-        Assert.Equal(Success, again.ExitCode);
-        Assert.Equal("Already in the library: BaOAjmj1Sdk.", again.Output.Trim());
+        Assert.Equal(Error, again.ExitCode);
+        Assert.Equal("Already in the library.", again.Error.Trim());
+    }
+
+    [Fact]
+    public async Task A_video_can_be_added_by_its_youtube_id()
+    {
+        await SignIn();
+
+        var add = await Videomatic.Run(["add", "-aOAjmj1S_k"]);
+
+        Assert.Equal(Success, add.ExitCode);
+        Assert.Equal("Added -aOAjmj1S_k.", add.Output.Trim());
     }
 
     [Fact]
@@ -35,7 +46,7 @@ public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(pos
         var add = await Videomatic.Run(["add", "https://vimeo.com/76979871"]);
 
         Assert.Equal(Error, add.ExitCode);
-        Assert.Contains("Only YouTube addresses are accepted.", add.Error);
+        Assert.Contains("Only YouTube addresses and IDs are accepted.", add.Error);
     }
 
     [Fact]

@@ -5,7 +5,7 @@ public sealed class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavior
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {
-    private readonly ILogger<LoggingBehavior<TRequest, TResponse>> _logger = logger;
+    private readonly ILogger<LoggingBehavior<TRequest, TResponse>> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     public async Task<TResponse> Handle(
         TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
@@ -13,11 +13,12 @@ public sealed class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavior
         var name = typeof(TRequest).Name;
         // Queries are asked once a second while progress is watched.
         var level = request is IBaseQuery ? LogLevel.Debug : LogLevel.Information;
+        using var sent = _logger.BeginScope(StronglyTypedIds.Of(request));
         _logger.LogStarted(level, name);
         try
         {
             var response = await next(cancellationToken);
-            using var ids = _logger.BeginScope(response.Ids());
+            using var returned = _logger.BeginScope(StronglyTypedIds.Of(response));
             if (response is Ardalis.Result.IResult result)
             {
                 _logger.LogFinished(result.IsSuccessful() ? level : LogLevel.Warning, name, result.Status);
@@ -32,6 +33,11 @@ public sealed class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavior
         catch (Exception exception) when (exception.IsStoppingFor(cancellationToken))
         {
             _logger.LogCancelled(level, name);
+            throw;
+        }
+        catch (Exception exception) when (exception.IsRefusal(out var outcome))
+        {
+            _logger.LogFinished(LogLevel.Warning, name, outcome);
             throw;
         }
         catch (Exception exception)

@@ -5,7 +5,7 @@ namespace Videomatic.Tests.Support;
 /// <summary>A test against a running app, with the config folder it was given.</summary>
 public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
 {
-    private readonly PostgresContainer _postgres = postgres;
+    private readonly PostgresContainer _postgres = postgres ?? throw new ArgumentNullException(nameof(postgres));
     private readonly TemporaryFolder _config = new();
     private string? _connectionString;
     private RunningApp? _app;

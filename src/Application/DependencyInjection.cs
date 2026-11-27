@@ -13,6 +13,8 @@ public static class DependencyInjection
         services.AddTracingBehavior(ApplicationTelemetry.Traces);
         services.AddLoggingBehavior();
         services.AddValidationBehavior([ApplicationAssembly.Instance]);
+        // Last, so that the transaction holds only the handler's work.
+        services.AddUnitOfWorkBehavior();
         return services;
     }
 }

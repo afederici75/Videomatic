@@ -9,7 +9,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
 
     public ProviderVideoId ProviderVideoId { get; private set; } = null!;
 
-    /// <summary>The one address kept for the Video, whichever link style was submitted.</summary>
+    /// <summary>The one address kept for the Video, whichever way it was submitted.</summary>
     public string Address { get; private set; } = null!;
 
     public VideoState State { get; private set; }

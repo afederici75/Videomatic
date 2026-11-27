@@ -13,10 +13,10 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var submitted = await response.Content.ReadFromJsonAsync<SubmitVideoResponse>(Cancellation);
         var listed = Assert.Single(
-            (await client.GetFromJsonAsync<ListVideosResponse[]>("/videos", Cancellation))!);
-        Assert.True(listed.Id > 0);
+            (await client.GetFromJsonAsync<VideoListItem[]>("/videos", Cancellation))!);
+        Assert.True(listed.Id.Value > 0);
         Assert.Equal(
-            new ListVideosResponse(
+            new VideoListItem(
                 listed.Id, "youtube", "BaOAjmj1Sdk", "https://www.youtube.com/watch?v=BaOAjmj1Sdk", "Importing"),
             listed);
         Assert.Equal(
@@ -36,7 +36,7 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
         var one = await submitted.Content.ReadAsStringAsync(Cancellation);
         var all = await client.GetStringAsync("/videos", Cancellation);
 
-        var id = (await submitted.Content.ReadFromJsonAsync<SubmitVideoResponse>(Cancellation))!.Id;
+        var id = (await submitted.Content.ReadFromJsonAsync<SubmitVideoResponse>(Cancellation))!.Id.Value;
         var expected = $$"""{"id":{{id}},"provider":"youtube","providerVideoId":"BaOAjmj1Sdk","address":"https://www.youtube.com/watch?v=BaOAjmj1Sdk","state":"Importing"}""";
         Assert.Equal(expected, one);
         Assert.Equal($"[{expected}]", all);
@@ -60,8 +60,9 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
     [InlineData("youtu.be/-aOAjmj1S_k")]
     [InlineData("youtu.be/-aOAjmj1S_k?ref=https://example.org")]
     [InlineData("www.youtube.com/watch?v=-aOAjmj1S_k")]
+    [InlineData("-aOAjmj1S_k")]
     [InlineData("  https://youtu.be/-aOAjmj1S_k\n")]
-    public async Task Any_link_style_stands_for_the_same_video(string address)
+    public async Task A_youtube_id_or_any_link_style_stands_for_the_same_video(string address)
     {
         using var client = App.CreateClient(AccessToken);
 
@@ -73,22 +74,21 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
         Assert.Equal("https://www.youtube.com/watch?v=-aOAjmj1S_k", video.Address);
     }
 
-    [Fact]
-    public async Task Submitting_a_known_video_returns_it_and_changes_nothing()
+    [Theory]
+    [InlineData("https://www.youtube.com/watch?v=BaOAjmj1Sdk&t=10s")]
+    [InlineData("BaOAjmj1Sdk")]
+    public async Task Submitting_a_known_video_is_refused_and_changes_nothing(string again)
     {
         using var client = App.CreateClient(AccessToken);
-        var first = await client.PostAsJsonAsync(
-            "/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation);
-        var added = await first.Content.ReadFromJsonAsync<SubmitVideoResponse>(Cancellation);
+        await client.PostAsJsonAsync("/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation);
+        var before = await client.GetStringAsync("/videos", Cancellation);
 
-        var second = await client.PostAsJsonAsync(
-            "/videos", new { address = "https://www.youtube.com/watch?v=BaOAjmj1Sdk&t=10s" }, Cancellation);
+        var second = await client.PostAsJsonAsync("/videos", new { address = again }, Cancellation);
 
-        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
-        Assert.Equal(added, await second.Content.ReadFromJsonAsync<SubmitVideoResponse>(Cancellation));
-        var listed = Assert.Single(
-            (await client.GetFromJsonAsync<ListVideosResponse[]>("/videos", Cancellation))!);
-        Assert.Equal(added!.Id, listed.Id);
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        var problem = await second.Content.ReadFromJsonAsync<ProblemDetails>(Cancellation);
+        Assert.Equal("Already in the library.", problem!.Detail);
+        Assert.Equal(before, await client.GetStringAsync("/videos", Cancellation));
     }
 
     [Fact]
@@ -113,8 +113,8 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
             client.PostAsJsonAsync("/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation)));
 
         Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
-        Assert.Equal(Submissions - 1, responses.Count(response => response.StatusCode == HttpStatusCode.OK));
-        Assert.Single((await client.GetFromJsonAsync<ListVideosResponse[]>("/videos", Cancellation))!);
+        Assert.Equal(Submissions - 1, responses.Count(response => response.StatusCode == HttpStatusCode.Conflict));
+        Assert.Single((await client.GetFromJsonAsync<VideoListItem[]>("/videos", Cancellation))!);
     }
 
     [Theory]
@@ -132,11 +132,10 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
     [InlineData("https://youtu.be/BaOAjmj1Sd!")]
     [InlineData("https://youtu.be/BaOAjmj1Sdk/more")]
     [InlineData("ftp://youtu.be/BaOAjmj1Sdk")]
-    [InlineData("BaOAjmj1Sdk")]
     [InlineData("not an address")]
     [InlineData("")]
     [InlineData(null)]
-    public async Task An_address_that_is_not_a_youtube_video_is_refused(string? address)
+    public async Task What_is_neither_a_youtube_id_nor_a_video_address_is_refused(string? address)
     {
         using var client = App.CreateClient(AccessToken);
 
@@ -144,7 +143,7 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(Cancellation);
-        Assert.Equal("Only YouTube addresses are accepted.", problem!.Detail);
-        Assert.Empty((await client.GetFromJsonAsync<ListVideosResponse[]>("/videos", Cancellation))!);
+        Assert.Equal("Only YouTube addresses and IDs are accepted.", problem!.Detail);
+        Assert.Empty((await client.GetFromJsonAsync<VideoListItem[]>("/videos", Cancellation))!);
     }
 }

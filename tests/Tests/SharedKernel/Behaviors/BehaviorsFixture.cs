@@ -32,9 +32,7 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
             {
                 Assert.Equal(LogLevel.Information, finished.Level);
                 Assert.Contains("SubmitVideoCommand", finished.Message);
-                Assert.Contains(new KeyValuePair<string, object?>("VideoId", video!.Id), finished.Values);
-                Assert.Contains(
-                    new KeyValuePair<string, object?>("ProviderVideoId", "youtube:BaOAjmj1Sdk"), finished.Values);
+                Assert.Contains(new KeyValuePair<string, object?>("VideoId", video!.Id.Value), finished.Values);
             });
     }
 
@@ -60,6 +58,41 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         var warning = Assert.Single(Recorded, entry => entry.Level == LogLevel.Warning);
         Assert.Contains("SubmitVideoCommand", warning.Message);
         Assert.Contains("Invalid", warning.Message);
+    }
+
+    [Theory]
+    [InlineData("/videos?video=nonsense", "ListVideosQuery")]
+    [InlineData(null, "SubmitVideoCommand")]
+    public async Task A_refusal_made_by_exception_is_logged_as_a_warning_not_a_crash(string? query, string request)
+    {
+        using var client = App.CreateClient(AccessToken);
+        if (query is null)
+        {
+            await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
+            await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
+        }
+        else
+        {
+            await client.GetAsync(query, Cancellation);
+        }
+
+        var warning = Assert.Single(Logs.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.Contains(request, warning.Message);
+        Assert.DoesNotContain(Logs.Entries, entry => entry.Level >= LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task A_duplicates_span_says_it_was_a_conflict()
+    {
+        using var client = App.CreateClient(AccessToken);
+        await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
+        Traces.Clear();
+
+        await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
+        await WaitFor(() => Traces.Spans.Any(span => span.ParentId is null));
+
+        var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
+        Assert.Equal("Conflict", command.GetTagItem("outcome"));
     }
 
     [Theory]

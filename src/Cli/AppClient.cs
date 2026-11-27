@@ -12,14 +12,14 @@ public sealed class AppClient(SignIn signIn, string refusedMessage, TimeSpan pat
 {
     private const string TokenScheme = "Bearer";
 
-    private readonly Uri _address = signIn.Address;
+    private readonly Uri _address = (signIn ?? throw new ArgumentNullException(nameof(signIn))).Address;
     private readonly HttpClient _http = Connect(signIn, refusedMessage, patience);
-    private readonly string _refusedMessage = refusedMessage;
+    private readonly string _refusedMessage = refusedMessage ?? throw new ArgumentNullException(nameof(refusedMessage));
     private readonly TimeSpan _patience = patience;
 
     /// <summary>
     /// Sends a request. A success is returned, and so is a refusal of what was sent, for the caller
-    /// to explain.
+    /// to explain with <see cref="ReadRefusal"/>.
     /// </summary>
     /// <param name="completion">Whether to wait for the whole answer, or only for it to start.</param>
     public async Task<HttpResponseMessage> Send(
@@ -43,7 +43,8 @@ public sealed class AppClient(SignIn signIn, string refusedMessage, TimeSpan pat
             throw CannotReach();
         }
 
-        if (response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.BadRequest)
+        if (response.IsSuccessStatusCode
+            || response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict)
         {
             return response;
         }
@@ -58,6 +59,10 @@ public sealed class AppClient(SignIn signIn, string refusedMessage, TimeSpan pat
 
     public CommandFailedException Unexpected(HttpResponseMessage response) =>
         new(Messages.UnexpectedAnswer(_address, (int)response.StatusCode));
+
+    /// <summary>Why the app refused what was sent.</summary>
+    public async Task<string> ReadRefusal(HttpResponseMessage response, CancellationToken cancellationToken) =>
+        (await Read<Problem>(response, cancellationToken)).Detail ?? throw Unexpected(response);
 
     public async Task<T> Read<T>(HttpResponseMessage response, CancellationToken cancellationToken)
         where T : class

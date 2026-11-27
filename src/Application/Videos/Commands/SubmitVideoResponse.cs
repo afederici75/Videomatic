@@ -1,21 +1,11 @@
-using Videomatic.SharedKernel.Behaviors;
-
 namespace Videomatic.Application.Videos.Commands;
 
-/// <summary>The Video a submitted address stands for.</summary>
+/// <summary>The Video a submission added.</summary>
 public sealed record SubmitVideoResponse(
-    int Id, string Provider, string ProviderVideoId, string Address, string State) : ITelemetryIds
+    VideoId Id, string Provider, string ProviderVideoId, string Address, string State)
 {
-    IEnumerable<KeyValuePair<string, object>> ITelemetryIds.TelemetryIds =>
-    [
-        new(nameof(VideoId), Id),
-        new(
-            nameof(Domain.Videos.ValueObjects.ProviderVideoId),
-            Domain.Videos.ValueObjects.ProviderVideoId.Format(Provider, ProviderVideoId)),
-    ];
-
     public static SubmitVideoResponse From(Video video) => new(
-        video.Id.Value,
+        video.Id,
         video.ProviderVideoId.ProviderName,
         video.ProviderVideoId.Value,
         video.Address,

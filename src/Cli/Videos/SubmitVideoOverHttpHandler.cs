@@ -7,7 +7,7 @@ namespace Videomatic.Cli.Videos;
 internal sealed class SubmitVideoOverHttpHandler(AppClient app)
     : ICommandHandler<SubmitVideoCommand, Result<SubmitVideoResponse>>
 {
-    private readonly AppClient _app = app;
+    private readonly AppClient _app = app ?? throw new ArgumentNullException(nameof(app));
 
     public async Task<Result<SubmitVideoResponse>> Handle(
         SubmitVideoCommand command, CancellationToken cancellationToken)
@@ -18,15 +18,15 @@ internal sealed class SubmitVideoOverHttpHandler(AppClient app)
         };
         // The whole answer, so that one cut short is noticed here.
         using var response = await _app.Send(request, HttpCompletionOption.ResponseContentRead, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.BadRequest)
+        switch (response.StatusCode)
         {
-            var problem = await _app.Read<Problem>(response, cancellationToken);
-            return problem.Detail is { } detail
-                ? Result.Invalid(new ValidationError(detail))
-                : throw _app.Unexpected(response);
+            case HttpStatusCode.BadRequest:
+                return Result.Invalid(
+                    new ValidationError(await _app.ReadRefusal(response, cancellationToken)));
+            case HttpStatusCode.Conflict:
+                return Result.Conflict(await _app.ReadRefusal(response, cancellationToken));
+            default:
+                return Result.Created(await _app.Read<SubmitVideoResponse>(response, cancellationToken));
         }
-
-        var video = await _app.Read<SubmitVideoResponse>(response, cancellationToken);
-        return response.StatusCode == HttpStatusCode.Created ? Result.Created(video) : Result.Success(video);
     }
 }
