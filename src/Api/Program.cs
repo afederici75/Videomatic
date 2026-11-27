@@ -17,6 +17,8 @@ builder.Services.AddOpenTelemetry()
     .WithMetrics(metrics => metrics.AddMeter(OperationRecorder.SourceName));
 
 builder.Services.AddProblemDetails();
+// Otherwise a request that cannot be read is turned away without a word.
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.AddAccessTokenAuthentication(configFolder.ReadOrCreateAccessToken());
 builder.Services.AddSharedKernel();
 builder.Services.AddMediator(options =>
@@ -29,6 +31,7 @@ builder.Services.AddInfrastructure();
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseMiddleware<RejectedRequestMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapDefaultEndpoints();

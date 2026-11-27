@@ -6,7 +6,7 @@ public abstract class CommandLineTest(PostgresContainer postgres) : ApiTest(post
     protected const int Success = 0;
     protected const int Error = 2;
 
-    protected CommandLine Videomatic { get; } = new();
+    protected CommandLineProcess Videomatic { get; } = new();
 
     protected async Task SignIn()
     {

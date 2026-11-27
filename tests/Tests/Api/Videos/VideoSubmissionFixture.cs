@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Videomatic.Tests.Support;
 
-namespace Videomatic.Tests.Api;
+namespace Videomatic.Tests.Api.Videos;
 
 public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest(postgres)
 {
@@ -42,6 +42,7 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
     [InlineData("https://www.youtube.com/v/-aOAjmj1S_k")]
     [InlineData("HTTPS://WWW.YOUTUBE.COM/watch?v=-aOAjmj1S_k")]
     [InlineData("youtu.be/-aOAjmj1S_k")]
+    [InlineData("youtu.be/-aOAjmj1S_k?ref=https://example.org")]
     [InlineData("www.youtube.com/watch?v=-aOAjmj1S_k")]
     [InlineData("  https://youtu.be/-aOAjmj1S_k\n")]
     public async Task Any_link_style_stands_for_the_same_video(string address)
@@ -106,6 +107,8 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
     [InlineData("https://www.youtube.com/playlist?list=PL0123456789")]
     [InlineData("https://www.youtube.com/@somechannel")]
     [InlineData("https://www.youtube.com/watch")]
+    [InlineData("https://www.youtube.com/embed/videoseries?list=PL0123456789")]
+    [InlineData("https://www.youtube.com/embed/live_stream?channel=UC0123456789")]
     [InlineData("https://www.youtube.com/watch?v=tooShort")]
     [InlineData("https://youtu.be/muchTooLongToBeAnId")]
     [InlineData("https://youtu.be/BaOAjmj1Sd!")]

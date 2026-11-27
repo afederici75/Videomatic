@@ -29,8 +29,8 @@ public static class ServiceDefaultsExtensions
         var telemetry = builder.Services.AddOpenTelemetry()
             .WithMetrics(metrics => metrics.AddAspNetCoreInstrumentation().AddRuntimeInstrumentation())
             .WithTracing(tracing => tracing
-                // A step under an untraced request must not be traced either. The development tools
-                // ask for every step to be kept, which would leave a read's database work behind.
+                // A span under an untraced request must not be traced either. The development tools
+                // ask for every span to be kept, which would leave a read's database work behind.
                 .SetSampler(new ParentBasedSampler(new AlwaysOnSampler()))
                 // Reads are asked for about once a second and would bury everything else.
                 .AddAspNetCoreInstrumentation(options =>

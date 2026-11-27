@@ -17,7 +17,7 @@ internal sealed class DatabaseMigrator(IServiceScopeFactory scopes, OperationRec
 
     public async Task StartingAsync(CancellationToken cancellationToken) =>
         // Recorded as one operation, so that its many database commands make one trace.
-        await _recorder.Record(OperationName, this, Migrate, cancellationToken);
+        await _recorder.Record(OperationName, Migrate, cancellationToken);
 
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 

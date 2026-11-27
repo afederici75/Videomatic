@@ -13,5 +13,5 @@ public sealed class TelemetryBehavior<TMessage, TResponse>(OperationRecorder rec
         TMessage message,
         MessageHandlerDelegate<TMessage, TResponse> next,
         CancellationToken cancellationToken) =>
-        _recorder.Record(typeof(TMessage).Name, message, token => next(message, token), cancellationToken);
+        _recorder.Record(typeof(TMessage).Name, token => next(message, token), cancellationToken);
 }

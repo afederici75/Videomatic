@@ -11,6 +11,7 @@ public sealed class AddRunner(TextWriter output, SignInStore signIns)
         using var app = new AppClient(await _signIns.Read(cancellationToken));
         var added = await app.Add(videoAddress, cancellationToken);
         var id = added.Video.ProviderVideoId;
-        await _output.WriteLineAsync(added.IsNew ? $"Added {id}." : $"Already in the library: {id}.");
+        await _output.Say(
+            added.IsNew ? Messages.Added(id) : Messages.AlreadyAdded(id), cancellationToken);
     }
 }

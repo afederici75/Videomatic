@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Videomatic.Tests.Support;
 
-namespace Videomatic.Tests.Api;
+namespace Videomatic.Tests.Infrastructure.Configuration;
 
 public sealed class SettingsFixture(PostgresContainer postgres) : ApiTest(postgres)
 {

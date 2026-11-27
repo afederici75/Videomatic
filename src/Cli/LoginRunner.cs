@@ -19,7 +19,7 @@ public sealed class LoginRunner(TextWriter output, SignInStore signIns)
         }
 
         await _signIns.Save(signIn, cancellationToken);
-        await _output.WriteLineAsync($"Signed in to {Messages.Shown(address)}.");
+        await _output.Say(Messages.SignedIn(address), cancellationToken);
     }
 
     // The closing slash keeps any path in the address when requests are added to it.

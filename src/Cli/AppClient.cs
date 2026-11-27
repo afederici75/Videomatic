@@ -7,28 +7,14 @@ using System.Text.Json;
 namespace Videomatic.Cli;
 
 /// <summary>The app's API, with every way it can let the person down turned into a message.</summary>
-public sealed class AppClient : IDisposable
+public sealed class AppClient(SignIn signIn, string refusedMessage = Messages.SavedTokenRefused) : IDisposable
 {
     private const string TokenScheme = "Bearer";
     private const string VideosPath = "videos";
 
-    private readonly Uri _address;
-    private readonly HttpClient _http;
-    private readonly string _refusedMessage;
-
-    public AppClient(SignIn signIn, string refusedMessage = Messages.SavedTokenRefused)
-    {
-        // A header cannot carry such a token, so the app could not accept it either.
-        if (signIn.Token.Length == 0 || !Ascii.IsValid(signIn.Token) || signIn.Token.Any(char.IsControl))
-        {
-            throw new CommandFailedException(refusedMessage);
-        }
-
-        _address = signIn.Address;
-        _refusedMessage = refusedMessage;
-        _http = new HttpClient { BaseAddress = signIn.Address };
-        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(TokenScheme, signIn.Token);
-    }
+    private readonly Uri _address = signIn.Address;
+    private readonly HttpClient _http = Connect(signIn, refusedMessage);
+    private readonly string _refusedMessage = refusedMessage;
 
     public async Task<IReadOnlyList<Video>> List(CancellationToken cancellationToken)
     {
@@ -48,6 +34,19 @@ public sealed class AppClient : IDisposable
     }
 
     public void Dispose() => _http.Dispose();
+
+    private static HttpClient Connect(SignIn signIn, string refusedMessage)
+    {
+        // A header cannot carry such a token, so the app could not accept it either.
+        if (signIn.Token.Length == 0 || !Ascii.IsValid(signIn.Token) || signIn.Token.Any(char.IsControl))
+        {
+            throw new CommandFailedException(refusedMessage);
+        }
+
+        var http = new HttpClient { BaseAddress = signIn.Address };
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(TokenScheme, signIn.Token);
+        return http;
+    }
 
     private async Task<HttpResponseMessage> Send(HttpRequestMessage request, CancellationToken cancellationToken)
     {

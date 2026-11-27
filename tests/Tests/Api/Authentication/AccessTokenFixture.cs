@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
 using Videomatic.Tests.Support;
 
-namespace Videomatic.Tests.Api;
+namespace Videomatic.Tests.Api.Authentication;
 
 public sealed class AccessTokenFixture(PostgresContainer postgres) : ApiTest(postgres)
 {

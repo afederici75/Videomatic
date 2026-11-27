@@ -13,7 +13,7 @@ public sealed class SecretPrompt(TextWriter output)
         var typed = Console.IsInputRedirected
             ? await Console.In.ReadLineAsync(cancellationToken) ?? string.Empty
             : ReadHidden(cancellationToken);
-        await _output.WriteLineAsync();
+        await _output.Say(string.Empty, cancellationToken);
         return typed.Trim();
     }
 

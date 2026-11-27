@@ -13,6 +13,11 @@ public static partial class YouTubeAddress
     private const char PathSeparator = '/';
     private const char QuerySeparator = '&';
 
+    private static readonly char[] AfterHost = ['/', '?', '#'];
+
+    // Embedded players for a playlist or a channel, whose names happen to look like IDs.
+    private static readonly HashSet<string> NotIds = ["videoseries", "live_stream"];
+
     private static readonly HashSet<string> LongHosts =
     [
         "youtube.com",
@@ -30,7 +35,7 @@ public static partial class YouTubeAddress
     public static ProviderVideoId? Read(string address)
     {
         var text = address.Trim();
-        if (!text.Contains(Uri.SchemeDelimiter, StringComparison.Ordinal))
+        if (!HasScheme(text))
         {
             text = AssumedScheme + text;
         }
@@ -50,11 +55,20 @@ public static partial class YouTubeAddress
             _ => null,
         };
 
-        return id is not null && IdShape().IsMatch(id) ? new ProviderVideoId(Provider.YouTube, id) : null;
+        return id is not null && IdShape().IsMatch(id) && !NotIds.Contains(id)
+            ? new ProviderVideoId(Provider.YouTube, id)
+            : null;
     }
 
     /// <summary>The address kept for a YouTube Video.</summary>
     public static string For(ProviderVideoId id) => WatchAddress + id.Value;
+
+    // A "://" further along belongs to a link carried in the query.
+    private static bool HasScheme(string text)
+    {
+        var delimiter = text.IndexOf(Uri.SchemeDelimiter, StringComparison.Ordinal);
+        return delimiter >= 0 && delimiter < text.IndexOfAny(AfterHost);
+    }
 
     private static string? WatchedId(string query) => query
         .TrimStart('?')

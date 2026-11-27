@@ -16,16 +16,17 @@ public sealed class ListRunner(TextWriter output, SignInStore signIns)
         var videos = await app.List(cancellationToken);
         if (videos.Count == 0)
         {
-            await _output.WriteLineAsync(Messages.NoVideos);
+            await _output.Say(Messages.NoVideos, cancellationToken);
             return;
         }
 
-        await Write(IdHeading, StateHeading);
+        await Write(IdHeading, StateHeading, cancellationToken);
         foreach (var video in videos)
         {
-            await Write(video.ProviderVideoId, video.State);
+            await Write(video.ProviderVideoId, video.State, cancellationToken);
         }
     }
 
-    private Task Write(string id, string state) => _output.WriteLineAsync($"{id,-IdWidth}{state}");
+    private Task Write(string id, string state, CancellationToken cancellationToken) =>
+        _output.Say($"{id,-IdWidth}{state}", cancellationToken);
 }

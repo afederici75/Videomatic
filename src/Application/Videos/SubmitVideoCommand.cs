@@ -4,6 +4,10 @@ using Videomatic.SharedKernel.Messaging;
 
 namespace Videomatic.Application.Videos;
 
+/// <summary>
+/// The person's submission of an address. Submitting a known Video, in any link style, returns it and
+/// changes nothing, so that repeating a request is safe.
+/// </summary>
 public sealed record SubmitVideoCommand(string Address) : ICommand<Result<SubmittedVideo>>
 {
     public const string NotYouTubeMessage = "Only YouTube addresses are accepted.";

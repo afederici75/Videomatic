@@ -22,7 +22,7 @@ public static class InfrastructureServiceCollectionExtensions
         {
             var builder = new NpgsqlDataSourceBuilder(
                 provider.GetRequiredService<IConfiguration>().GetConnectionString(DatabaseName));
-            // Opening a connection would otherwise make a trace step of its own.
+            // Opening a connection would otherwise make a span of its own.
             builder.ConfigureTracing(tracing => tracing.EnablePhysicalOpenTracing(false));
             return builder.Build();
         });

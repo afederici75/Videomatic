@@ -1,10 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Videomatic.Tests.Support;
 
-namespace Videomatic.Tests.Api;
+namespace Videomatic.Tests.SharedKernel.Telemetry;
 
 [Collection(AloneCollection.Name)]
 public sealed class TelemetryFixture(PostgresContainer postgres) : ApiTest(postgres)
@@ -65,6 +66,21 @@ public sealed class TelemetryFixture(PostgresContainer postgres) : ApiTest(postg
         Assert.Contains("Invalid", warning.Message);
     }
 
+    [Theory]
+    [InlineData("{ not json", "application/json")]
+    [InlineData("https://youtu.be/BaOAjmj1Sdk", "text/plain")]
+    public async Task A_request_that_cannot_be_read_is_logged_as_a_warning_not_a_crash(string body, string type)
+    {
+        using var client = App.CreateClient(AccessToken);
+        using var content = new StringContent(body, Encoding.UTF8, type);
+
+        var response = await client.PostAsync("/videos", content, Cancellation);
+
+        Assert.InRange((int)response.StatusCode, 400, 499);
+        await WaitFor(() => Logs.Entries.Any(entry => entry.Level == LogLevel.Warning));
+        Assert.DoesNotContain(Logs.Entries, entry => entry.Level >= LogLevel.Error);
+    }
+
     [Fact]
     public async Task A_crash_is_logged_as_an_error_with_the_whole_exception()
     {
@@ -91,14 +107,14 @@ public sealed class TelemetryFixture(PostgresContainer postgres) : ApiTest(postg
         Traces.Clear();
 
         await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
-        // The request's own step ends a moment after the answer has arrived.
-        await WaitFor(() => Traces.Steps.Any(step => step.ParentId is null));
+        // The request's own span ends a moment after the answer has arrived.
+        await WaitFor(() => Traces.Spans.Any(span => span.ParentId is null));
 
-        var request = Assert.Single(Traces.Steps, step => step.ParentId is null);
-        var command = Assert.Single(Traces.Steps, step => step.OperationName == "SubmitVideoCommand");
+        var request = Assert.Single(Traces.Spans, span => span.ParentId is null);
+        var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
         Assert.Equal(request.SpanId, command.ParentSpanId);
-        Assert.Contains(Traces.Steps, step => step.Source.Name == "Npgsql" && step.ParentSpanId == command.SpanId);
-        Assert.All(Traces.Steps, step => Assert.Equal(request.TraceId, step.TraceId));
+        Assert.Contains(Traces.Spans, span => span.Source.Name == "Npgsql" && span.ParentSpanId == command.SpanId);
+        Assert.All(Traces.Spans, span => Assert.Equal(request.TraceId, span.TraceId));
     }
 
     [Theory]
@@ -112,7 +128,7 @@ public sealed class TelemetryFixture(PostgresContainer postgres) : ApiTest(postg
         var response = await client.GetAsync(path, Cancellation);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Empty(Traces.Steps);
+        Assert.Empty(Traces.Spans);
     }
 
     private static async Task WaitFor(Func<bool> condition)

@@ -6,6 +6,8 @@ namespace Videomatic.SharedKernel;
 
 public static class SharedKernelServiceCollectionExtensions
 {
-    public static IServiceCollection AddSharedKernel(this IServiceCollection services) =>
-        services.AddSingleton<OperationRecorder>().AddScoped<ISender, MediatorSender>();
+    public static IServiceCollection AddSharedKernel(this IServiceCollection services) => services
+        .AddSingleton(TimeProvider.System)
+        .AddSingleton<OperationRecorder>()
+        .AddScoped<ISender, MediatorSender>();
 }

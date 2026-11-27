@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace Videomatic.Tests.Support;
 
 /// <summary>The real <c>videomatic</c> program, run as a person would, with a home for its files of its own.</summary>
-public sealed class CommandLine : IDisposable
+public sealed class CommandLineProcess : IDisposable
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 

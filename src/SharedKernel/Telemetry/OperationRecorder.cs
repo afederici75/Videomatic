@@ -6,12 +6,12 @@ using Microsoft.Extensions.Logging;
 namespace Videomatic.SharedKernel.Telemetry;
 
 /// <summary>
-/// Writes the logs, trace steps and metrics of every operation in one place, so that handlers
+/// Writes the logs, spans and metrics of every operation in one place, so that handlers
 /// contain no telemetry code.
 /// </summary>
-public sealed partial class OperationRecorder(ILogger<OperationRecorder> logger)
+public sealed partial class OperationRecorder(TimeProvider time, ILogger<OperationRecorder> logger)
 {
-    /// <summary>The name the trace steps and metrics are published under.</summary>
+    /// <summary>The name the spans and metrics are published under.</summary>
     public const string SourceName = "Videomatic";
 
     private const string DurationMetric = "videomatic.operation.duration";
@@ -26,17 +26,16 @@ public sealed partial class OperationRecorder(ILogger<OperationRecorder> logger)
     // A histogram gives both how often an operation ran and how long it took.
     private static readonly Histogram<double> Duration = Metrics.CreateHistogram<double>(DurationMetric, unit: "s");
 
+    private readonly TimeProvider _time = time;
     private readonly ILogger<OperationRecorder> _logger = logger;
 
     public async ValueTask<TResponse> Record<TResponse>(
         string operation,
-        object message,
         Func<CancellationToken, ValueTask<TResponse>> run,
         CancellationToken cancellationToken)
     {
         using var activity = Traces.StartActivity(operation);
-        using var messageIds = Identify(activity, message);
-        var started = Stopwatch.GetTimestamp();
+        var started = _time.GetTimestamp();
         LogStarted(_logger, operation);
 
         TResponse response;
@@ -78,9 +77,9 @@ public sealed partial class OperationRecorder(ILogger<OperationRecorder> logger)
         return response;
     }
 
-    private static TimeSpan Measure(string operation, string outcome, long started)
+    private TimeSpan Measure(string operation, string outcome, long started)
     {
-        var elapsed = Stopwatch.GetElapsedTime(started);
+        var elapsed = _time.GetElapsedTime(started);
         Duration.Record(
             elapsed.TotalSeconds,
             new KeyValuePair<string, object?>(OperationTag, operation),
@@ -88,10 +87,10 @@ public sealed partial class OperationRecorder(ILogger<OperationRecorder> logger)
         return elapsed;
     }
 
-    // Puts the IDs on the trace step and on every log written while the returned scope is open.
-    private IDisposable? Identify(Activity? activity, object? source)
+    // Puts the IDs on the span and on every log written while the returned scope is open.
+    private IDisposable? Identify(Activity? activity, object? candidate)
     {
-        if (source is not ITelemetryIds identified)
+        if (candidate is not ITelemetryIds identified)
         {
             return null;
         }

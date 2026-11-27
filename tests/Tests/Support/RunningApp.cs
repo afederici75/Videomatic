@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry.Trace;
+using Videomatic.Infrastructure;
+using Videomatic.Infrastructure.Configuration;
 
 namespace Videomatic.Tests.Support;
 
@@ -19,31 +21,22 @@ public sealed class RunningApp : IAsyncDisposable
     public static RunningApp Start(
         string connectionString,
         TemporaryFolder configFolder,
-        ILoggerProvider? logs = null,
-        RecordedTraces? traces = null)
+        ILoggerProvider logs,
+        RecordedTraces traces)
     {
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
-            .UseSetting("VIDEOMATIC_CONFIG", configFolder.Path)
-            .UseSetting("ConnectionStrings:videomatic", connectionString)
+            .UseSetting(ConfigFolder.PathSetting, configFolder.Path)
+            .UseSetting($"ConnectionStrings:{InfrastructureServiceCollectionExtensions.DatabaseName}", connectionString)
             // Any free port, on this machine only, whatever the settings file says.
             .UseSetting(WebHostDefaults.ServerUrlsKey, "http://127.0.0.1:0")
             // As the development tools set it, so tests see the traces they would.
             .UseSetting("OTEL_TRACES_SAMPLER", "always_on")
-            .ConfigureLogging(logging =>
-            {
-                if (logs is not null)
-                {
-                    // Everything, so a secret cannot hide behind a log level.
-                    logging.AddProvider(logs).AddFilter<RecordedLogs>(level => level >= LogLevel.Trace);
-                }
-            })
-            .ConfigureTestServices(services =>
-            {
-                if (traces is not null)
-                {
-                    services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddProcessor(traces));
-                }
-            }));
+            // Everything, so a secret cannot hide behind a log level.
+            .ConfigureLogging(logging => logging
+                .AddProvider(logs)
+                .AddFilter<RecordedLogs>(level => level >= LogLevel.Trace))
+            .ConfigureTestServices(services => services
+                .ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddProcessor(traces))));
         factory.UseKestrel();
         factory.StartServer();
         return new RunningApp(factory);
