@@ -1,0 +1,5 @@
+global using Microsoft.EntityFrameworkCore;
+global using Microsoft.Extensions.DependencyInjection;
+global using Videomatic.Domain.Videos;
+global using Videomatic.SharedKernel;
+global using Videomatic.SharedKernel.CQRS;

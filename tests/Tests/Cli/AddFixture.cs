@@ -1,0 +1,92 @@
+namespace Videomatic.Tests.Cli;
+
+public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(postgres)
+{
+    [Fact]
+    public async Task A_new_video_is_added_and_listed_as_importing()
+    {
+        await SignIn();
+
+        var add = await Videomatic.Run(["add", "https://youtu.be/BaOAjmj1Sdk"]);
+
+        Assert.Equal(Success, add.ExitCode);
+        Assert.Equal("Added BaOAjmj1Sdk.", add.Output.Trim());
+        var list = await Videomatic.Run(["list"]);
+        Assert.Matches(@"BaOAjmj1Sdk\s+Importing", list.Output);
+    }
+
+    [Fact]
+    public async Task Adding_a_known_video_says_it_is_already_there()
+    {
+        await SignIn();
+        await Videomatic.Run(["add", "https://youtu.be/BaOAjmj1Sdk"]);
+
+        var again = await Videomatic.Run(["add", "https://www.youtube.com/watch?v=BaOAjmj1Sdk"]);
+
+        Assert.Equal(Error, again.ExitCode);
+        Assert.Equal("Already in the library.", again.Error.Trim());
+    }
+
+    [Fact]
+    public async Task A_video_can_be_added_by_its_youtube_id()
+    {
+        await SignIn();
+
+        var add = await Videomatic.Run(["add", "-aOAjmj1S_k"]);
+
+        Assert.Equal(Success, add.ExitCode);
+        Assert.Equal("Added -aOAjmj1S_k.", add.Output.Trim());
+    }
+
+    [Fact]
+    public async Task An_address_the_app_refuses_is_explained()
+    {
+        await SignIn();
+
+        var add = await Videomatic.Run(["add", "https://vimeo.com/76979871"]);
+
+        Assert.Equal(Error, add.ExitCode);
+        Assert.Contains("Only YouTube addresses and IDs are accepted.", add.Error);
+    }
+
+    [Fact]
+    public async Task Adding_before_signing_in_says_how_to_sign_in()
+    {
+        var add = await Videomatic.Run(["add", "https://youtu.be/BaOAjmj1Sdk"]);
+
+        Assert.Equal(Error, add.ExitCode);
+        Assert.Contains("Not signed in. Run: videomatic login <app address>", add.Error);
+    }
+
+    [Fact]
+    public async Task A_replaced_token_asks_the_person_to_sign_in_again()
+    {
+        await SignIn();
+        File.Delete(AccessTokenFile);
+        var address = App.Address;
+        await RestartApp();
+        // The restarted app listens elsewhere, so point the saved sign-in at it.
+        var saved = await File.ReadAllTextAsync(Videomatic.SignInFile, Cancellation);
+        await File.WriteAllTextAsync(
+            Videomatic.SignInFile,
+            saved.Replace(address.Authority, App.Address.Authority, StringComparison.Ordinal),
+            Cancellation);
+
+        var add = await Videomatic.Run(["add", "https://youtu.be/BaOAjmj1Sdk"]);
+
+        Assert.Equal(Error, add.ExitCode);
+        Assert.Contains("The app refused the saved token. Run: videomatic login <app address>", add.Error);
+    }
+
+    [Theory]
+    [InlineData("add")]
+    [InlineData("frobnicate")]
+    [InlineData]
+    public async Task A_command_line_that_makes_no_sense_ends_with_the_error_code(params string[] arguments)
+    {
+        var run = await Videomatic.Run(arguments);
+
+        Assert.Equal(Error, run.ExitCode);
+        Assert.NotEmpty(run.Error);
+    }
+}

@@ -1,0 +1,59 @@
+using System.Net.Http.Headers;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using OpenTelemetry.Trace;
+using Videomatic.Infrastructure;
+using Videomatic.Infrastructure.Configuration;
+using InfrastructureRegistration = Videomatic.Infrastructure.DependencyInjection;
+
+namespace Videomatic.Tests.Support;
+
+/// <summary>The real app, listening on a real port, with its own config folder and database.</summary>
+public sealed class RunningApp : IAsyncDisposable
+{
+    private readonly WebApplicationFactory<Program> _factory;
+
+    private RunningApp(WebApplicationFactory<Program> factory) => _factory = factory;
+
+    public Uri Address => _factory.ClientOptions.BaseAddress;
+
+    /// <summary>The running app's own services.</summary>
+    public IServiceProvider Services => _factory.Services;
+
+    public static RunningApp Start(
+        string connectionString,
+        TemporaryFolder configFolder,
+        ILoggerProvider logs,
+        RecordedTraces traces)
+    {
+        var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .UseSetting(ConfigFolder.PathSetting, configFolder.Path)
+            .UseSetting($"ConnectionStrings:{InfrastructureRegistration.DatabaseName}", connectionString)
+            // Any free port, on this machine only, whatever the settings file says.
+            .UseSetting(WebHostDefaults.ServerUrlsKey, "http://127.0.0.1:0")
+            // As the development tools set it, so tests see the traces they would.
+            .UseSetting("OTEL_TRACES_SAMPLER", "always_on")
+            // Everything, so a secret cannot hide behind a log level.
+            .ConfigureLogging(logging => logging
+                .AddProvider(logs)
+                .AddFilter<RecordedLogs>(level => level >= LogLevel.Trace))
+            .ConfigureTestServices(services => services
+                .ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddProcessor(traces))));
+        factory.UseKestrel();
+        factory.StartServer();
+        return new RunningApp(factory);
+    }
+
+    /// <summary>A client that sends nothing to say who it is.</summary>
+    public HttpClient CreateAnonymousClient() => new() { BaseAddress = Address };
+
+    public HttpClient CreateClient(string accessToken)
+    {
+        var client = CreateAnonymousClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return client;
+    }
+
+    public ValueTask DisposeAsync() => _factory.DisposeAsync();
+}

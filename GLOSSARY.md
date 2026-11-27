@@ -6,7 +6,7 @@ One person's library of videos and their transcripts, read in Obsidian.
 
 **Install**:
 One running copy of Videomatic, serving one person, with its own library and Vault.
-_Avoid_: Account, tenant, user
+_Avoid_: Account, tenant, user (identity code keeps its standard names, such as `IUserContext`)
 
 **Vault**:
 The Obsidian vault an Install writes its notes into.

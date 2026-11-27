@@ -1,0 +1,58 @@
+# Videomatic
+
+One person's library of videos and their transcripts, read in Obsidian.
+What it does and how it is being built: [the first slice](docs/first-slice.md).
+
+So far the app takes a YouTube address and lists the video as Importing. Nothing is imported yet.
+
+## Needs
+
+- .NET 11 SDK
+- The Aspire CLI, 17.0
+- Podman, with the user's socket on (`systemctl --user enable --now podman.socket`)
+
+## Run it
+
+```
+aspire run
+```
+
+This starts the database and the dashboard as containers, and the app directly on this computer.
+Open the dashboard from the link it prints.
+
+In a second terminal:
+
+```
+alias videomatic='dotnet run --project src/Cli --'
+cat ~/.config/videomatic/install/access-token
+videomatic login http://localhost:5080
+videomatic add https://youtu.be/BaOAjmj1Sdk
+videomatic list
+```
+
+## Settings
+
+The first start writes two files to `~/.config/videomatic/install/`
+(set `VIDEOMATIC_CONFIG` to use another folder):
+
+- `appsettings.json`: the settings. Environment variables override it. Under `aspire run`, the
+  development tools supply the database connection and the app's address this way.
+- `access-token`: the Access token. Delete it and restart the app to replace it.
+
+The command line remembers its sign-in in `~/.config/videomatic/cli.json`.
+
+## Test it
+
+```
+dotnet test
+```
+
+The tests start a throwaway PostgreSQL container. They use the user's Podman socket unless
+`DOCKER_HOST` points elsewhere.
+
+After changing what the database keeps:
+
+```
+dotnet tool restore
+dotnet ef migrations add <name> --project src/Infrastructure --output-dir Persistence/Migrations
+```
