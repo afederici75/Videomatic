@@ -49,6 +49,6 @@ public void LineAdded(ProductId productId, int quantity)
 - One constructor, private, that takes nothing, placed and commented as in [aggregates](aggregates.md).
 - `Create` and every method that changes it are `internal`, and only its aggregate calls them.
 - Setters are private.
-- Checks its own arguments.
+- Has no validator. It checks its own arguments.
 - Raises no events: the aggregate does.
 - Has no repository. It is saved and loaded with its aggregate.

@@ -48,7 +48,7 @@ internal sealed class ReserveStockHandler(
 
 ## When the work cannot be done
 
-A handler throws an `AppException`, our own, from the shared kernel, in two cases:
+A handler throws an `AppException`, our own exception in the `Application` project, in two cases:
 
 - the work cannot be done yet,
 - an aggregate it needs is not found.
