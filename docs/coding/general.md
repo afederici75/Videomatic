@@ -35,6 +35,7 @@ These hold for every type. Each kind of type also has its own guide:
 - Two are thrown, and answered in one place. Handlers do not catch them.
   - `DuplicateException`: saving what may be saved only once. Only the database can tell.
   - `ValidationException`: a refused request whose response cannot carry a result.
+- `AppException`: an [event handler](domain-event-handlers.md#when-the-work-cannot-be-done) cannot do its work, so the event is delivered again.
 - `DomainException` means a rule of the domain was about to be broken, which is a mistake in the calling code.
 - A lookup in a command or query returns a result, not null.
 - Parsing that can fail is a `TryParse` on the [value object](value-objects.md), with `Parse` for text already validated.

@@ -46,6 +46,16 @@ internal sealed class ReserveStockHandler(
 3. Where two runs could both pass the check, a unique database key stops the second.
 4. Work outside the database, such as on files or other services, must be safe to repeat.
 
-## Not decided yet
+## When the work cannot be done
 
-How a handler reports work it cannot do yet, and what it does when an aggregate it needs is not found. Agree this before writing a handler that meets either.
+A handler throws an `AppException`, our own, from the shared kernel, in two cases:
+
+- the work cannot be done yet,
+- an aggregate it needs is not found.
+
+The event is then delivered again later.
+
+```csharp
+var order = await _orders.GetByIdAsync(domainEvent.OrderId, cancellationToken)
+    ?? throw new AppException($"Order {domainEvent.OrderId} was not found.");
+```

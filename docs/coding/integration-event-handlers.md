@@ -27,7 +27,7 @@ A repeat finds no pending Order, so it does nothing.
 
 ## Rules
 
-- The rules for [domain event handlers](domain-event-handlers.md) hold here too: shape, never sending a command, and safe to run twice.
+- The rules for [domain event handlers](domain-event-handlers.md) hold here too: shape, never sending a command, safe to run twice, and throwing an `AppException` when the work cannot be done.
 - Implements `IIntegrationEventHandler<TEvent>`.
 - Goes in the folder of the aggregate it changes: this one is in `Application/Orders/EventHandlers/`.
 - Uses only the plain values in the event, never the sender's domain types.
