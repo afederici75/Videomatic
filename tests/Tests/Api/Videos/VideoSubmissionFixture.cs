@@ -3,7 +3,7 @@ namespace Videomatic.Tests.Api.Videos;
 public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest(postgres)
 {
     [Fact]
-    public async Task A_submitted_video_is_listed_as_importing()
+    public async Task A_submitted_video_is_listed_as_submitted()
     {
         using var client = App.CreateClient(AccessToken);
 
@@ -17,11 +17,11 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
         Assert.True(listed.Id.Value > 0);
         Assert.Equal(
             new VideoListItem(
-                listed.Id, "youtube", "BaOAjmj1Sdk", "https://www.youtube.com/watch?v=BaOAjmj1Sdk", "Importing"),
+                listed.Id, "youtube", "BaOAjmj1Sdk", "https://www.youtube.com/watch?v=BaOAjmj1Sdk", "Submitted"),
             listed);
         Assert.Equal(
             new SubmitVideoResponse(
-                listed.Id, "youtube", "BaOAjmj1Sdk", "https://www.youtube.com/watch?v=BaOAjmj1Sdk", "Importing"),
+                listed.Id, "youtube", "BaOAjmj1Sdk", "https://www.youtube.com/watch?v=BaOAjmj1Sdk", "Submitted"),
             submitted);
     }
 
@@ -37,7 +37,7 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
         var all = await client.GetStringAsync("/videos", Cancellation);
 
         var id = (await submitted.Content.ReadFromJsonAsync<SubmitVideoResponse>(Cancellation))!.Id.Value;
-        var expected = $$"""{"id":{{id}},"provider":"youtube","providerVideoId":"BaOAjmj1Sdk","address":"https://www.youtube.com/watch?v=BaOAjmj1Sdk","state":"Importing"}""";
+        var expected = $$"""{"id":{{id}},"provider":"youtube","providerVideoId":"BaOAjmj1Sdk","address":"https://www.youtube.com/watch?v=BaOAjmj1Sdk","state":"Submitted"}""";
         Assert.Equal(expected, one);
         Assert.Equal($"[{expected}]", all);
     }

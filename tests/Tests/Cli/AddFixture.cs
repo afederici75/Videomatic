@@ -3,7 +3,7 @@ namespace Videomatic.Tests.Cli;
 public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(postgres)
 {
     [Fact]
-    public async Task A_new_video_is_added_and_listed_as_importing()
+    public async Task A_new_video_is_added_and_listed_as_submitted()
     {
         await SignIn();
 
@@ -12,7 +12,7 @@ public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(pos
         Assert.Equal(Success, add.ExitCode);
         Assert.Equal("Added BaOAjmj1Sdk.", add.Output.Trim());
         var list = await Videomatic.Run(["list"]);
-        Assert.Matches(@"BaOAjmj1Sdk\s+Importing", list.Output);
+        Assert.Matches(@"BaOAjmj1Sdk\s+Submitted", list.Output);
     }
 
     [Fact]

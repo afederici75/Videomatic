@@ -24,7 +24,7 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
 
         Assert.Equal(Success, list.ExitCode);
         Assert.Equal(
-            ["ID           State", "BaOAjmj1Sdk  Importing", "-aOAjmj1S_k  Importing"],
+            ["ID           State", "BaOAjmj1Sdk  Submitted", "-aOAjmj1S_k  Submitted"],
             list.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd()));
     }
 }

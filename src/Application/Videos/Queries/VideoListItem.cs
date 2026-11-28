@@ -7,6 +7,6 @@ public sealed record VideoListItem(VideoId Id, string Provider, string ProviderV
         video.Id,
         video.ProviderVideoId.ProviderName,
         video.ProviderVideoId.Value,
-        video.Address,
+        video.ProviderVideoId.ToAddress(),
         video.State.ToString());
 }

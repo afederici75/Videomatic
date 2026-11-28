@@ -54,7 +54,7 @@ public sealed partial record ProviderVideoId(Provider Provider, string Value)
         ? providerVideoId
         : throw new FormatException("The text names no video.");
 
-    /// <summary>The one address kept for the video, whichever way it was named.</summary>
+    /// <summary>The video's one address, the same whichever way the video was named.</summary>
     public string ToAddress() => WatchAddress + Value;
 
     public override string ToString() => $"{ProviderName}{Separator}{Value}";

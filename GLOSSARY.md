@@ -28,9 +28,15 @@ _Avoid_: Sync, download
 One piece of work on a Video: fetching its details, downloading its audio, transcribing it, or Deleting it.
 _Avoid_: Task, step
 
-**Importing**:
-The state of a Video whose Import is still under way.
-_Avoid_: Processing, pending
+**Submitted**:
+The state of a Video whose Import has not yet fetched its details.
+_Avoid_: Importing, processing, pending
+
+**Details fetched**:
+The state of a Video whose details are in its Video note and whose audio is not yet downloaded.
+
+**Audio downloaded**:
+The state of a Video whose audio is downloaded and not yet transcribed.
 
 **Ready**:
 The state of a Video whose Transcript is in its Video note, even if no speech was found in it.
@@ -41,7 +47,7 @@ The state of a Video whose Import stopped on its own because a Job gave up. Only
 _Avoid_: Parked, given up
 
 **Delete**:
-The person's request to remove a Video's Video note, with what they wrote in it, and everything else kept for it. Removing the Video note from the Vault asks the same. While the Video is Importing it also stops the Import, and the button for it reads Abort.
+The person's request to remove a Video's Video note, with what they wrote in it, and everything else kept for it. Removing the Video note from the Vault asks the same. While the Import is under way it also stops it, and the button for it reads Abort.
 _Avoid_: Remove, forget, cancel
 
 **Deleting**:
