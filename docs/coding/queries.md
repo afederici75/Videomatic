@@ -25,6 +25,8 @@ public sealed record GetOrderQuery(OrderId OrderId) : IQuery<Result<OrderRespons
 
 A list is streamed: items are read as they are consumed, not gathered first.
 
+`Task.FromResult` does not block here. `ReadAsync` returns at once, and the database is read only as the caller goes through the items with `await foreach`.
+
 ```csharp
 public sealed record ListOrdersQuery(CustomerId CustomerId) : IQuery<IAsyncEnumerable<OrderListItem>>
 {
@@ -53,7 +55,7 @@ public sealed record ListOrdersQuery(CustomerId CustomerId) : IQuery<IAsyncEnume
 ## Rules
 
 - A sealed record ending in `Query`. Its inputs are constructor parameters.
-- Returns `Result<T>`. A list returns `IAsyncEnumerable`, empty when nothing matches.
+- One thing returns `Result<T>`. A list returns `IAsyncEnumerable<T>`, not wrapped in a result, and empty when nothing matches.
 - Nested `Handler` and `Validator` as in [commands](commands.md). The handler implements `IQueryHandler`.
 - A refused list query cannot return a result, so the validation behavior throws. See [failures](general.md#failures).
 - Uses `IReadRepository` only. It saves nothing and raises nothing.

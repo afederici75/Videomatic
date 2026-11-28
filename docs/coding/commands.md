@@ -8,10 +8,15 @@ public sealed record CreateOrderCommand(CustomerId CustomerId, string Street, st
 {
     internal sealed class Validator : AbstractValidator<CreateOrderCommand>
     {
-        public Validator()
+        public Validator(IReadRepository<Customer> customers)
         {
+            ArgumentNullException.ThrowIfNull(customers);
+
             RuleFor(command => command.Street).NotEmpty();
             RuleFor(command => command.City).NotEmpty();
+            RuleFor(command => command.CustomerId)
+                .MustAsync(async (id, cancellationToken) => await customers.GetByIdAsync(id, cancellationToken) is not null)
+                .WithMessage("There is no such customer.");
         }
     }
 
@@ -40,8 +45,10 @@ public sealed record CreateOrderCommand(CustomerId CustomerId, string Street, st
 
 ## Validator
 
-- Checks the input. It calls no database or service.
+- Checks the input, including that what it refers to exists. It calls no other service.
+- May read through `IReadRepository`, with `MustAsync`. It changes nothing.
 - Runs before the handler, so invalid input never reaches it. The handler does not repeat its checks.
+- Runs before the command's transaction, so a database key still guards what can change in between.
 
 ## Handler
 
@@ -57,7 +64,7 @@ public sealed record CreateOrderCommand(CustomerId CustomerId, string Street, st
 - When two or more must change together or not at all, a service does it, called by the handler:
 
   ```csharp
-  await _transfers.MoveAsync(source, target, amount, cancellationToken);
+  await _stockTransferService.TransferAsync(sourceStock, targetStock, quantity, cancellationToken);
   ```
 
 - The command's transaction covers what the service saves. The service starts and commits nothing.

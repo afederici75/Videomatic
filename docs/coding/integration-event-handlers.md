@@ -3,31 +3,32 @@
 A handler reacts to an [integration event](integration-events.md) from another system or bounded context.
 
 ```csharp
-internal sealed class OpenInvoiceHandler(IRepository<Invoice> invoices, ILogger<OpenInvoiceHandler> logger)
-    : IIntegrationEventHandler<OrderConfirmedIntegrationEvent>
+internal sealed class CancelPendingOrdersHandler(IRepository<Order> orders)
+    : IIntegrationEventHandler<CustomerDisabledIntegrationEvent>
 {
-    private readonly IRepository<Invoice> _invoices = invoices ?? throw new ArgumentNullException(nameof(invoices));
+    private const string Reason = "The customer was disabled.";
 
-    private readonly ILogger<OpenInvoiceHandler> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    private readonly IRepository<Order> _orders = orders ?? throw new ArgumentNullException(nameof(orders));
 
-    public async Task Handle(OrderConfirmedIntegrationEvent integrationEvent, CancellationToken cancellationToken)
+    public async Task Handle(CustomerDisabledIntegrationEvent integrationEvent, CancellationToken cancellationToken)
     {
-        var specification = new InvoiceByOrderSpecification(integrationEvent.OrderId);
-        if (await _invoices.AnyAsync(specification, cancellationToken))
+        var customerId = new CustomerId(integrationEvent.CustomerId);
+        var specification = new PendingOrdersByCustomerSpecification(customerId);
+        foreach (var order in await _orders.ListAsync(specification, cancellationToken))
         {
-            _logger.LogAlreadyInvoiced(integrationEvent.OrderId);
-            return;
+            order.Cancelled(Reason);
+            await _orders.UpdateAsync(order, cancellationToken);
         }
-
-        await _invoices.AddAsync(Invoice.Create(integrationEvent.OrderId), cancellationToken);
     }
 }
 ```
+
+A repeat finds no pending Order, so it does nothing.
 
 ## Rules
 
 - The rules for [domain event handlers](domain-event-handlers.md) hold here too: shape, never sending a command, and safe to run twice.
 - Implements `IIntegrationEventHandler<TEvent>`.
-- Lives with the aggregate it changes.
+- Goes in the folder of the aggregate it changes: this one is in `Application/Orders/EventHandlers/`.
 - Uses only the plain values in the event, never the sender's domain types.
 - A message may arrive more than once. A repeat returns normally: throwing would only bring it back.

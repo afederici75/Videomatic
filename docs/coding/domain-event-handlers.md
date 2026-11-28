@@ -7,11 +7,9 @@ internal sealed class ReserveStockHandler(
     IRepository<Reservation> reservations, ILogger<ReserveStockHandler> logger)
     : IDomainEventHandler<OrderConfirmedEvent>
 {
-    private readonly IRepository<Reservation> _reservations =
-        reservations ?? throw new ArgumentNullException(nameof(reservations));
+    private readonly IRepository<Reservation> _reservations = reservations ?? throw new ArgumentNullException(nameof(reservations));
 
-    private readonly ILogger<ReserveStockHandler> _logger =
-        logger ?? throw new ArgumentNullException(nameof(logger));
+    private readonly ILogger<ReserveStockHandler> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     public async Task Handle(OrderConfirmedEvent domainEvent, CancellationToken cancellationToken)
     {
@@ -39,7 +37,7 @@ internal sealed class ReserveStockHandler(
 - Works through aggregates, repositories and services.
 - Never sends a command. A service it calls must not just forward to a command in the same app.
 - Never raises or publishes a domain event itself.
-- Runs after the command, possibly in a transaction of its own, so it cannot keep two aggregates in step at once. For that, see [commands](commands.md).
+- Runs after the command's changes are saved, in a transaction of its own, so it cannot keep two aggregates in step at once. For that, see [commands](commands.md).
 
 ## Safe to run twice
 

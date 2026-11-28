@@ -5,10 +5,6 @@ An aggregate is saved and loaded as one, and is the only way to change what is i
 ```csharp
 public sealed class Order : Entity<OrderId>, IAggregateRoot
 {
-    private Order()
-    {
-    }
-
     public CustomerId CustomerId { get; private set; }
 
     public ShippingAddress ShippingAddress { get; private set; } = null!;
@@ -73,13 +69,18 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
 
         Status = target;
     }
+
+    // Required by Entity Framework.
+    private Order()
+    {
+    }
 }
 ```
 
 ## Shape
 
 - Inherits `Entity<TId>` with a [typed ID](typed-ids.md), and implements `IAggregateRoot`.
-- One constructor, private, that takes nothing.
+- One constructor, private, that takes nothing. It goes at the end of the class, with a one-line comment that Entity Framework requires it.
 - A static `Create` factory makes a new one.
 - Setters are private. A collection is exposed as `IReadOnlyList<T>` over a private field.
 - Refers to other aggregates by typed ID only.

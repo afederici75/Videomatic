@@ -7,10 +7,6 @@ Use one only when the child means nothing without its parent, is always loaded w
 ```csharp
 public sealed class OrderLine : Entity<OrderLineId>
 {
-    private OrderLine()
-    {
-    }
-
     public ProductId ProductId { get; private set; }
 
     public int Quantity { get; private set; }
@@ -23,6 +19,11 @@ public sealed class OrderLine : Entity<OrderLineId>
         }
 
         return new OrderLine { ProductId = productId, Quantity = quantity };
+    }
+
+    // Required by Entity Framework.
+    private OrderLine()
+    {
     }
 }
 ```
@@ -45,7 +46,7 @@ public void LineAdded(ProductId productId, int quantity)
 ## Rules
 
 - Inherits `Entity<TId>`, and does not implement `IAggregateRoot`.
-- One constructor, private, that takes nothing.
+- One constructor, private, that takes nothing, placed and commented as in [aggregates](aggregates.md).
 - `Create` and every method that changes it are `internal`, and only its aggregate calls them.
 - Setters are private.
 - Checks its own arguments.

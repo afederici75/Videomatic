@@ -54,6 +54,34 @@ public bool Equals(Product? other) => other is not null && Code == other.Code;
 public override int GetHashCode() => Code.GetHashCode();
 ```
 
+With a list:
+
+```csharp
+public sealed record OrderTags
+{
+    public OrderTags(IEnumerable<string> values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        Values = [.. values];
+    }
+
+    public IReadOnlyList<string> Values { get; }
+
+    public bool Equals(OrderTags? other) => other is not null && Values.SequenceEqual(other.Values);
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var value in Values)
+        {
+            hash.Add(value);
+        }
+
+        return hash.ToHashCode();
+    }
+}
+```
+
 ## Methods
 
 Keep the type to its basics: the constructor, equality, parsing, and operations such as `Money.Add`.
@@ -79,7 +107,7 @@ public static bool TryParse(string? text, [NotNullWhen(true)] out OrderNumber? n
 
 public static OrderNumber Parse(string? text) => TryParse(text, out var number)
     ? number
-    : throw new FormatException("The text is no order number.");
+    : throw new DomainException("The text is no order number.");
 ```
 
 How one is saved is in [persistence](persistence.md).

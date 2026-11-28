@@ -16,7 +16,7 @@ These hold for every type. Each kind of type also has its own guide:
 - One type per file. A nested `Validator` or `Handler` stays with its command or query.
 - Classes and records are `sealed` by default.
 - Give each type and member the least visibility that works. Never use `InternalsVisibleTo`: test internal code through what is public, such as by sending a command or query.
-- Primary constructors, with each dependency copied into a read-only field that refuses null:
+- Primary constructors, with each dependency copied into a read-only field that refuses null, declared on one line:
 
   ```csharp
   private readonly IRepository<Order> _orders = orders ?? throw new ArgumentNullException(nameof(orders));
