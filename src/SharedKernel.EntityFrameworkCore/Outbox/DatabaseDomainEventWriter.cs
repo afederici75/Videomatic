@@ -10,7 +10,8 @@ internal sealed class DatabaseDomainEventWriter<TDbContext>(IServiceProvider ser
 
     public async Task WriteAsync(IEnumerable<IDomainEvent> events, CancellationToken cancellationToken)
     {
-        // Asked for only now: the context needs its interceptors to be made, and one of them needs this.
+        // Not a constructor parameter: the context needs its interceptors, one of them needs this writer,
+        // and so asking for the context there hangs the app at startup.
         var database = _services.GetRequiredService<TDbContext>();
         database.AddRange(events.Select(OutboxMessage.Create));
         await database.SaveChangesAsync(cancellationToken);
