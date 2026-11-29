@@ -9,7 +9,8 @@ Entity Framework stays in `Infrastructure`.
 - So in a command, load what you will change through `IRepository`.
 - A repository saves as it adds, updates or deletes.
 - `UpdateAsync` writes only what changed of what the repository loaded, so that saving one value does not put the others back as they were. One that is not tracked is refused.
-- `UpdateAsync` also writes the aggregate's own row, even when only a child changed, so that its [version](#versions) is checked and the row says who last changed the aggregate.
+- A [value object](value-objects.md) that changed in part is written whole, so that no value saved meanwhile is left inside it.
+- For an aggregate with a [version](#versions), `UpdateAsync` also writes its own row, even when only a child changed, so that the version is checked and the row says who last changed the aggregate.
 - Saving what may be saved only once throws `DuplicateException`, and detaches the entity so that a later save does not try it again.
 
 The library tracks by default, so the read repository turns it off in three places:
@@ -51,7 +52,7 @@ internal sealed class EfReadRepository<T>(AppDbContext database)
 
 - An aggregate that more than one may change at once has a version, which the [aggregate](aggregates.md#versions) raises.
 - It is mapped as a concurrency token, so the database refuses to save an aggregate whose version changed since it was loaded.
-- Save such a change through `UpdateAsync`. Saving by another method does not check the version of an aggregate whose own row is unchanged.
+- Save a change to one through `UpdateAsync` only, as the other ways of saving do not keep these rules.
 - Nothing retries a refused save. It throws `DbUpdateConcurrencyException`, unless a unique index refuses it first.
 
 ## Who and when

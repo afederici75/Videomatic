@@ -28,8 +28,8 @@ internal sealed class EfRepository<T>(VideomaticDbContext database)
 
     /// <summary>
     /// Writes only what changed of what was loaded here, so that saving one Job's progress or lease does
-    /// not put the rest of its Video back as it was. The aggregate's own row is written too, whatever
-    /// changed, so that the database checks its version and refuses one saved since it was loaded.
+    /// not put the rest of its Video back as it was. A versioned aggregate's own row is written whatever
+    /// changed, so that the database checks the version and refuses one saved since it was loaded.
     /// </summary>
     /// <exception cref="InvalidOperationException">The aggregate is not tracked.</exception>
     /// <exception cref="DbUpdateConcurrencyException">The aggregate was saved since it was loaded.</exception>
@@ -47,6 +47,19 @@ internal sealed class EfRepository<T>(VideomaticDbContext database)
             version.IsModified = true;
         }
 
+        WriteChangedValuesWhole();
         return SaveChangesAsync(cancellationToken);
+    }
+
+    // A value object is one value. Progress saved since this one was loaded must not leave its percentage
+    // under the message written now.
+    private void WriteChangedValuesWhole()
+    {
+        foreach (var value in _database.ChangeTracker.Entries()
+                     .SelectMany(entry => entry.ComplexProperties)
+                     .Where(value => value.IsModified))
+        {
+            value.IsModified = true;
+        }
     }
 }

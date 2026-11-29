@@ -186,7 +186,7 @@ The details command creates the note and the transcription command adds the Tran
 
 - Our own outbox and Job table. No queue library or broker.
 - An event handler does no slow work and never sends a command. The worker claims a Job through its Video and sends the command for its kind. A Video and its Jobs are saved in one transaction, which writes only what changed, and always the Video's row.
-- The database refuses to save a Video whose version changed since it was loaded, progress and lease renewals included. A second Delete or new submission is refused too, as it adds a Job of a kind the Video already has. Nothing retries a refused save:
+- The database refuses to save a Video whose version changed since it was loaded, also when only progress or a lease is being saved. A progress report or lease renewal raises no version, so a claim or a Delete loaded before one is still saved over it. Nothing retries a refused save:
 
   | Whose save is refused | What happens |
   |---|---|

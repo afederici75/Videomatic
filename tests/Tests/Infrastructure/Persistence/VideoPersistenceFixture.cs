@@ -200,7 +200,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
         var claimed = (await ReadAsync(id)).UpdatedOn;
 
-        await ChangeAsync(id, video => Report(video, renewal: false));
+        await ChangeAsync(id, video => ReportOrRenew(video, renewal: false));
 
         Assert.True((await ReadAsync(id)).UpdatedOn > claimed);
     }
@@ -288,17 +288,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         var id = await AddAsync(Video.Create(ProviderId, _clock));
         await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
         await using var worker = await LoadAsync(id);
-        await ChangeAsync(id, video =>
-        {
-            if (delete)
-            {
-                video.Deleting(_clock);
-            }
-            else
-            {
-                video.Submitted(_clock);
-            }
-        });
+        await ChangeAsync(id, video => DeleteOrSubmit(video, delete));
 
         worker.Video.DetailsFetched(Note, _clock);
 
@@ -345,26 +335,14 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     {
         var id = await AddAsync(Video.Create(ProviderId, _clock));
         await using var second = await LoadAsync(id);
-        await ChangeAsync(id, Change);
+        await ChangeAsync(id, video => DeleteOrSubmit(video, delete));
         var saved = await SavedJobIdsAsync(id);
 
-        Change(second.Video);
+        DeleteOrSubmit(second.Video, delete);
 
         // Its new Jobs are refused as second ones of their kinds, before the version is looked at.
         await Assert.ThrowsAsync<DbUpdateException>(second.SaveAsync);
         Assert.Equal(saved, await SavedJobIdsAsync(id));
-
-        void Change(Video video)
-        {
-            if (delete)
-            {
-                video.Deleting(_clock);
-            }
-            else
-            {
-                video.Submitted(_clock);
-            }
-        }
     }
 
     [Fact]
@@ -392,7 +370,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         // So that a renewal has a new time to save.
         _clock.Advance(TimeSpan.FromSeconds(10));
 
-        Report(worker.Video, renewal);
+        ReportOrRenew(worker.Video, renewal);
 
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(worker.SaveAsync);
         var job = await ReadJobAsync(id, JobKind.Details);
@@ -415,7 +393,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         var claimed = _clock.Now;
         _clock.Advance(TimeSpan.FromSeconds(10));
 
-        Report(first.Video, renewal);
+        ReportOrRenew(first.Video, renewal);
 
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(first.SaveAsync);
         var job = await ReadJobAsync(id, JobKind.Details);
@@ -433,12 +411,26 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
         await using var worker = await LoadAsync(id);
         _clock.Advance(TimeSpan.FromSeconds(10));
-        await ChangeAsync(id, video => Report(video, renewal));
+        await ChangeAsync(id, video => ReportOrRenew(video, renewal));
 
         worker.Video.DetailsFetched(Note, _clock);
         await worker.SaveAsync();
 
         Assert.Equal(VideoState.DetailsFetched, (await ReadAsync(id)).State);
+    }
+
+    [Fact]
+    public async Task A_failed_attempt_saved_over_later_progress_keeps_none_of_it()
+    {
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
+        await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
+        await using var worker = await LoadAsync(id);
+        await ChangeAsync(id, video => ReportOrRenew(video, renewal: false));
+
+        worker.Video.JobAttemptFailed(JobKind.Details, Error, _clock);
+        await worker.SaveAsync();
+
+        Assert.Equal(new JobProgress(0, "Waiting"), (await ReadJobAsync(id, JobKind.Details)).Progress);
     }
 
     [Theory]
@@ -450,13 +442,16 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
         await using var delete = await LoadAsync(id);
         _clock.Advance(TimeSpan.FromSeconds(10));
-        await ChangeAsync(id, video => Report(video, renewal));
+        await ChangeAsync(id, video => ReportOrRenew(video, renewal));
 
         delete.Video.Deleting(_clock);
         await delete.SaveAsync();
 
         var job = await ReadJobAsync(id, JobKind.Details);
-        Assert.Equal((JobState.Stopped, (DateTimeOffset?)null), (job.State, job.LeaseUntil));
+        // The percentage is the one the Delete loaded, not one saved since.
+        Assert.Equal(
+            (JobState.Stopped, (DateTimeOffset?)null, new JobProgress(0, "Stopped")),
+            (job.State, job.LeaseUntil, job.Progress));
     }
 
     [Fact]
@@ -467,10 +462,10 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
 
         worker.Video.JobClaimed(JobKind.Details, _clock);
         await worker.SaveAsync();
-        Report(worker.Video, renewal: false);
+        ReportOrRenew(worker.Video, renewal: false);
         await worker.SaveAsync();
         _clock.Advance(TimeSpan.FromSeconds(10));
-        Report(worker.Video, renewal: true);
+        ReportOrRenew(worker.Video, renewal: true);
         await worker.SaveAsync();
         worker.Video.DetailsFetched(Note, _clock);
         await worker.SaveAsync();
@@ -549,8 +544,20 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         return new Loaded(scope, videos, (await videos.GetByIdAsync(id, Cancellation))!);
     }
 
+    private void DeleteOrSubmit(Video video, bool delete)
+    {
+        if (delete)
+        {
+            video.Deleting(_clock);
+        }
+        else
+        {
+            video.Submitted(_clock);
+        }
+    }
+
     // The two changes that leave the version as it is.
-    private void Report(Video video, bool renewal)
+    private void ReportOrRenew(Video video, bool renewal)
     {
         if (renewal)
         {

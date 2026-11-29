@@ -104,7 +104,7 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
   2. does nothing, and raises nothing, if a value is already what it is being set to,
   3. checks through one private guard that the change is allowed, even when the status stays the same,
   4. sets the fields,
-  5. raises its [domain event](domain-events.md) with `RegisterDomainEvent`.
+  5. raises its [domain event](domain-events.md) with `RegisterDomainEvent`, or through `Changed` in an aggregate with a [version](#versions).
 - A change that is not allowed throws a `DomainException`. It never does nothing quietly.
 - A method that changes no state checks the state it needs.
 - `Create` and every change raise an event. An exception, such as a progress number, is agreed first.
