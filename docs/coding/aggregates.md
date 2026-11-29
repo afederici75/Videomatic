@@ -5,13 +5,6 @@ An aggregate is saved and loaded as one, and is the only way to change what is i
 ```csharp
 public sealed class Order : Entity<OrderId>, IAggregateRoot
 {
-    // Each status, and the statuses it can be entered from.
-    private static readonly Dictionary<OrderStatus, OrderStatus[]> AllowedFrom = new()
-    {
-        [OrderStatus.Pending] = [OrderStatus.Pending],
-        [OrderStatus.Shipped] = [OrderStatus.Confirmed],
-    };
-
     public CustomerId CustomerId { get; private set; }
 
     public ShippingAddress ShippingAddress { get; private set; } = null!;
@@ -69,7 +62,13 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
 
     private void ChangeStatus(OrderStatus target)
     {
-        if (!AllowedFrom[target].Contains(Status))
+        // Each status, and the statuses it can be entered from.
+        var allowedFrom = new Dictionary<OrderStatus, OrderStatus[]>
+        {
+            [OrderStatus.Pending] = [OrderStatus.Pending],
+            [OrderStatus.Shipped] = [OrderStatus.Confirmed],
+        };
+        if (!allowedFrom[target].Contains(Status))
         {
             throw new DomainException($"An Order cannot go from {Status} to {target}.");
         }
@@ -96,7 +95,7 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
 
 ## Changing state
 
-- One dictionary lists, for each status, the statuses it can be entered from. Only the private guard reads it.
+- A dictionary inside the private guard lists, for each status, the statuses it can be entered from.
 - Methods are named in the past tense, after the event they raise: `Shipped`, not `Ship`.
 - Each method, in this order:
   1. checks its arguments,

@@ -6,33 +6,6 @@ namespace Videomatic.Domain.Videos;
 [DebuggerDisplay("{ProviderVideoId.Value,nq} {State}")]
 public sealed class Video : Entity<VideoId>, IAggregateRoot
 {
-    // Each state, and the states it can be entered from.
-    private static readonly Dictionary<VideoState, VideoState[]> AllowedFrom = new()
-    {
-        [VideoState.Submitted] =
-        [
-            VideoState.Submitted,
-            VideoState.DetailsFetched,
-            VideoState.AudioDownloaded,
-            VideoState.Ready,
-            VideoState.Failed,
-            VideoState.Deleted,
-        ],
-        [VideoState.DetailsFetched] = [VideoState.Submitted],
-        [VideoState.AudioDownloaded] = [VideoState.DetailsFetched],
-        [VideoState.Ready] = [VideoState.AudioDownloaded],
-        [VideoState.Failed] = [VideoState.Submitted, VideoState.DetailsFetched, VideoState.AudioDownloaded],
-        [VideoState.Deleting] =
-        [
-            VideoState.Submitted,
-            VideoState.DetailsFetched,
-            VideoState.AudioDownloaded,
-            VideoState.Ready,
-            VideoState.Failed,
-        ],
-        [VideoState.Deleted] = [VideoState.Deleting],
-    };
-
     public ProviderVideoId ProviderVideoId { get; private set; } = null!;
 
     public VideoState State { get; private set; }
@@ -130,12 +103,38 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     {
         ChangeState(VideoState.Deleted);
         NoteLocation = null;
-        RegisterDomainEvent(new VideoDeletedEvent(Id));
+        RegisterDomainEvent(new VideoDeletedEvent(this));
     }
 
     private void ChangeState(VideoState target)
     {
-        if (!AllowedFrom[target].Contains(State))
+        // Each state, and the states it can be entered from.
+        var allowedFrom = new Dictionary<VideoState, VideoState[]>
+        {
+            [VideoState.Submitted] =
+            [
+                VideoState.Submitted,
+                VideoState.DetailsFetched,
+                VideoState.AudioDownloaded,
+                VideoState.Ready,
+                VideoState.Failed,
+                VideoState.Deleted,
+            ],
+            [VideoState.DetailsFetched] = [VideoState.Submitted],
+            [VideoState.AudioDownloaded] = [VideoState.DetailsFetched],
+            [VideoState.Ready] = [VideoState.AudioDownloaded],
+            [VideoState.Failed] = [VideoState.Submitted, VideoState.DetailsFetched, VideoState.AudioDownloaded],
+            [VideoState.Deleting] =
+            [
+                VideoState.Submitted,
+                VideoState.DetailsFetched,
+                VideoState.AudioDownloaded,
+                VideoState.Ready,
+                VideoState.Failed,
+            ],
+            [VideoState.Deleted] = [VideoState.Deleting],
+        };
+        if (!allowedFrom[target].Contains(State))
         {
             throw new DomainException($"A Video cannot go from {State} to {target}.");
         }

@@ -140,7 +140,7 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 
 `Video` and `Job` aggregates, with typed IDs `VideoId` and `JobId`. The Provider's ID is a value object, `ProviderVideoId(Provider, Value)`, printed like `youtube:BaOAjmj1Sdk`. A Job holds its command (class name and data), lane, attempts, delay and progress. Rules on attempts and failing live on `Job`.
 
-A Video changes only through these. Any other change throws. `VideoCreatedEvent` carries the `Video`, as a new one has no ID until it is saved; the other events carry only the `VideoId`.
+A Video changes only through these. Any other change throws. `VideoCreatedEvent` carries the `Video`, as a new one has no ID until it is saved, and `VideoDeletedEvent` carries it to say what was deleted; the other events carry only the `VideoId`.
 
 | `Video` | Allowed from | State afterwards | Event | Keeps or forgets |
 |---|---|---|---|---|

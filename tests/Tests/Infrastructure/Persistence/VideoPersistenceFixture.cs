@@ -83,7 +83,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
                     new VideoSubmittedEvent(id),
                     new VideoFailedEvent(id),
                     new VideoDeletingEvent(id),
-                    new VideoDeletedEvent(id),
+                    new VideoDeletedEvent(video),
                 ],
                 ((IHasDomainEvents)video).DomainEvents);
         });

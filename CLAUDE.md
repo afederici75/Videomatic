@@ -14,7 +14,7 @@ New and changed code follows the guides; some older code does not yet. Their exa
 
 ## How we build
 
-- Work in vertical slices. Add no type, event or abstraction until a working slice uses it.
+- Work in vertical slices. Domain classes come first and complete, with their events. Elsewhere, add no type or abstraction until a working slice uses it.
 - Write the test first.
 - Start from an empty solution. Copy older code file by file, only when needed.
 
