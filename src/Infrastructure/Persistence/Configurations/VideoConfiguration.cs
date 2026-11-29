@@ -16,6 +16,8 @@ internal sealed class VideoConfiguration : IEntityTypeConfiguration<Video>
             id.Property(x => x.Value);
         });
         builder.Property(video => video.State).HasConversion<string>().HasMaxLength(EnumNameLength);
+        builder.ComplexProperty(video => video.NoteLocation, location => location.Property(x => x.Value));
+        builder.Property(video => video.FailureReason);
 
         // The database itself refuses to keep one Video twice.
         builder.HasIndex(video => new { video.ProviderVideoId.Provider, video.ProviderVideoId.Value }).IsUnique();

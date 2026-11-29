@@ -138,7 +138,20 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 
 ### Domain
 
-`Video` and `Job` aggregates, with typed IDs `VideoId` and `JobId`. The Provider's ID is a value object, `ProviderVideoId(Provider, Value)`, printed like `youtube:BaOAjmj1Sdk`. A Job holds its command (class name and data), lane, attempts, delay and progress. Rules on attempts and failing live on `Job`. Submitting a Failed or Deleted Video returns the same record to Submitted and raises `VideoSubmittedEvent` again.
+`Video` and `Job` aggregates, with typed IDs `VideoId` and `JobId`. The Provider's ID is a value object, `ProviderVideoId(Provider, Value)`, printed like `youtube:BaOAjmj1Sdk`. A Job holds its command (class name and data), lane, attempts, delay and progress. Rules on attempts and failing live on `Job`.
+
+A Video changes only through these. Any other change throws. Each event carries only the `VideoId`.
+
+| `Video` | Allowed from | State afterwards | Event | Keeps or forgets |
+|---|---|---|---|---|
+| `Create(providerVideoId)` | new | Submitted | `VideoSubmittedEvent` | keeps the Provider's ID |
+| `Submitted()` | any state but Deleting | Submitted | `VideoSubmittedEvent` | forgets the note location and reason |
+| `DetailsFetched(noteLocation)` | Submitted | Details fetched | `VideoDetailsFetchedEvent` | keeps the note location |
+| `AudioDownloaded()` | Details fetched | Audio downloaded | `AudioDownloadedEvent` | |
+| `Transcribed()` | Audio downloaded | Ready | `VideoTranscribedEvent` | |
+| `Failed(reason)` | Submitted, Details fetched, Audio downloaded | Failed | `VideoFailedEvent` | keeps the reason, forgets the note location |
+| `Deleting()` | Submitted, Details fetched, Audio downloaded, Ready, Failed | Deleting | `VideoDeletingEvent` | forgets the reason |
+| `Deleted()` | Deleting | Deleted | `VideoDeletedEvent` | forgets the note location |
 
 Commands from the person: `SubmitVideoCommand`, `DeleteVideoCommand`; those of the check are named in step 6. Sent by the worker: `FetchDetailsCommand`, `DownloadAudioCommand`, `TranscribeVideoCommand`, `FinishDeleteCommand`.
 
@@ -150,6 +163,8 @@ Commands from the person: `SubmitVideoCommand`, `DeleteVideoCommand`; those of t
 | `VideoTranscribedEvent` | delete the audio |
 | `JobGaveUpEvent` | remove the note and the audio, then mark the Video Failed |
 | `VideoDeletingEvent` | queue the delete Job |
+| `VideoFailedEvent` | only logged, for now |
+| `VideoDeletedEvent` | only logged, for now |
 
 The details command creates the note and the transcription command adds the Transcript. The database keeps the Video's ID, Provider's ID, state, reason, note location and Jobs, with who made and changed each row; details and Transcript live only in the note. The address is not kept: it is built from the Provider's ID.
 

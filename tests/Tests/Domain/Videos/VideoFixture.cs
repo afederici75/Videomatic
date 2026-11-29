@@ -1,13 +1,18 @@
 using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.Enumerations;
+using Videomatic.Domain.Videos.Events;
 using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.SharedKernel;
+using Videomatic.SharedKernel.Events;
 
 namespace Videomatic.Tests.Domain.Videos;
 
 public sealed class VideoFixture
 {
+    private const string Reason = "The download was refused.";
+
     private static readonly ProviderVideoId Id = new(Provider.YouTube, "BaOAjmj1Sdk");
+    private static readonly NoteLocation Note = new("Videomatic/Videos/Tides.md");
 
     [Fact]
     public void A_new_video_is_submitted()
@@ -16,11 +21,236 @@ public sealed class VideoFixture
 
         Assert.Equal(VideoState.Submitted, video.State);
         Assert.Equal(Id, video.ProviderVideoId);
+        Assert.Null(video.NoteLocation);
+        Assert.Null(video.FailureReason);
+    }
+
+    [Fact]
+    public void A_new_video_files_that_it_was_submitted()
+    {
+        var video = Video.Create(Id);
+
+        Assert.Equal(new VideoSubmittedEvent(video.Id), Assert.Single(EventsOf(video)));
     }
 
     [Fact]
     public void A_video_needs_the_providers_id()
     {
         Assert.Throws<DomainException>(() => Video.Create(null!));
+    }
+
+    [Fact]
+    public void Fetched_details_remember_where_the_note_is()
+    {
+        var video = AssertAllowed(
+            VideoState.Submitted,
+            video => video.DetailsFetched(Note),
+            VideoState.DetailsFetched,
+            new VideoDetailsFetchedEvent(default));
+
+        Assert.Equal(Note, video.NoteLocation);
+    }
+
+    [Theory]
+    [InlineData(VideoState.DetailsFetched)]
+    [InlineData(VideoState.AudioDownloaded)]
+    [InlineData(VideoState.Ready)]
+    [InlineData(VideoState.Failed)]
+    [InlineData(VideoState.Deleting)]
+    [InlineData(VideoState.Deleted)]
+    public void Details_are_fetched_only_for_a_submitted_video(VideoState from) =>
+        AssertRefused(from, video => video.DetailsFetched(Note));
+
+    [Fact]
+    public void Fetched_details_need_the_notes_location() =>
+        AssertRefused(VideoState.Submitted, video => video.DetailsFetched(null!));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void A_note_location_needs_a_path(string? path)
+    {
+        Assert.Throws<DomainException>(() => new NoteLocation(path!));
+    }
+
+    [Fact]
+    public void Downloaded_audio_keeps_the_note_location()
+    {
+        var video = AssertAllowed(
+            VideoState.DetailsFetched,
+            video => video.AudioDownloaded(),
+            VideoState.AudioDownloaded,
+            new AudioDownloadedEvent(default));
+
+        Assert.Equal(Note, video.NoteLocation);
+    }
+
+    [Theory]
+    [InlineData(VideoState.Submitted)]
+    [InlineData(VideoState.AudioDownloaded)]
+    [InlineData(VideoState.Ready)]
+    [InlineData(VideoState.Failed)]
+    [InlineData(VideoState.Deleting)]
+    [InlineData(VideoState.Deleted)]
+    public void Audio_is_downloaded_only_after_the_details(VideoState from) =>
+        AssertRefused(from, video => video.AudioDownloaded());
+
+    [Fact]
+    public void A_transcribed_video_is_ready()
+    {
+        var video = AssertAllowed(
+            VideoState.AudioDownloaded,
+            video => video.Transcribed(),
+            VideoState.Ready,
+            new VideoTranscribedEvent(default));
+
+        Assert.Equal(Note, video.NoteLocation);
+    }
+
+    [Theory]
+    [InlineData(VideoState.Submitted)]
+    [InlineData(VideoState.DetailsFetched)]
+    [InlineData(VideoState.Ready)]
+    [InlineData(VideoState.Failed)]
+    [InlineData(VideoState.Deleting)]
+    [InlineData(VideoState.Deleted)]
+    public void A_video_is_transcribed_only_after_its_audio_is_downloaded(VideoState from) =>
+        AssertRefused(from, video => video.Transcribed());
+
+    [Theory]
+    [InlineData(VideoState.Submitted)]
+    [InlineData(VideoState.DetailsFetched)]
+    [InlineData(VideoState.AudioDownloaded)]
+    public void A_failed_video_keeps_the_reason_and_forgets_its_note(VideoState from)
+    {
+        var video = AssertAllowed(
+            from, video => video.Failed(Reason), VideoState.Failed, new VideoFailedEvent(default));
+
+        Assert.Equal(Reason, video.FailureReason);
+        Assert.Null(video.NoteLocation);
+    }
+
+    [Theory]
+    [InlineData(VideoState.Ready)]
+    [InlineData(VideoState.Failed)]
+    [InlineData(VideoState.Deleting)]
+    [InlineData(VideoState.Deleted)]
+    public void A_video_fails_only_while_it_is_imported(VideoState from) =>
+        AssertRefused(from, video => video.Failed(Reason));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void A_failure_needs_a_reason(string? reason) =>
+        AssertRefused(VideoState.Submitted, video => video.Failed(reason!));
+
+    [Theory]
+    [InlineData(VideoState.Submitted)]
+    [InlineData(VideoState.DetailsFetched)]
+    [InlineData(VideoState.AudioDownloaded)]
+    [InlineData(VideoState.Ready)]
+    [InlineData(VideoState.Failed)]
+    public void Deleting_a_video_clears_why_it_failed_and_keeps_its_note_location(VideoState from)
+    {
+        var before = In(from).NoteLocation;
+
+        var video = AssertAllowed(
+            from, video => video.Deleting(), VideoState.Deleting, new VideoDeletingEvent(default));
+
+        Assert.Null(video.FailureReason);
+        // The Delete still has the note to remove.
+        Assert.Equal(before, video.NoteLocation);
+    }
+
+    [Theory]
+    [InlineData(VideoState.Deleting)]
+    [InlineData(VideoState.Deleted)]
+    public void A_delete_under_way_or_finished_is_not_started_again(VideoState from) =>
+        AssertRefused(from, video => video.Deleting());
+
+    [Fact]
+    public void A_deleted_video_forgets_its_note()
+    {
+        var video = AssertAllowed(
+            VideoState.Deleting, video => video.Deleted(), VideoState.Deleted, new VideoDeletedEvent(default));
+
+        Assert.Null(video.NoteLocation);
+    }
+
+    [Theory]
+    [InlineData(VideoState.Submitted)]
+    [InlineData(VideoState.DetailsFetched)]
+    [InlineData(VideoState.AudioDownloaded)]
+    [InlineData(VideoState.Ready)]
+    [InlineData(VideoState.Failed)]
+    [InlineData(VideoState.Deleted)]
+    public void A_video_is_deleted_only_while_it_is_deleting(VideoState from) =>
+        AssertRefused(from, video => video.Deleted());
+
+    [Theory]
+    [InlineData(VideoState.Submitted)]
+    [InlineData(VideoState.DetailsFetched)]
+    [InlineData(VideoState.AudioDownloaded)]
+    [InlineData(VideoState.Ready)]
+    [InlineData(VideoState.Failed)]
+    [InlineData(VideoState.Deleted)]
+    public void Submitting_a_video_again_starts_it_over(VideoState from)
+    {
+        var video = AssertAllowed(
+            from, video => video.Submitted(), VideoState.Submitted, new VideoSubmittedEvent(default));
+
+        Assert.Null(video.NoteLocation);
+        Assert.Null(video.FailureReason);
+    }
+
+    [Fact]
+    public void A_deleting_video_cannot_be_submitted_again() =>
+        AssertRefused(VideoState.Deleting, video => video.Submitted());
+
+    private static IReadOnlyList<IDomainEvent> EventsOf(Video video) => ((IHasDomainEvents)video).DomainEvents;
+
+    // A Video brought to the state by the changes that lead there.
+    private static Video In(VideoState state) => state switch
+    {
+        VideoState.Submitted => Video.Create(Id),
+        VideoState.DetailsFetched => After(VideoState.Submitted, video => video.DetailsFetched(Note)),
+        VideoState.AudioDownloaded => After(VideoState.DetailsFetched, video => video.AudioDownloaded()),
+        VideoState.Ready => After(VideoState.AudioDownloaded, video => video.Transcribed()),
+        VideoState.Failed => After(VideoState.Submitted, video => video.Failed(Reason)),
+        VideoState.Deleting => After(VideoState.Ready, video => video.Deleting()),
+        VideoState.Deleted => After(VideoState.Deleting, video => video.Deleted()),
+        _ => throw new ArgumentOutOfRangeException(nameof(state)),
+    };
+
+    private static Video After(VideoState from, Action<Video> change)
+    {
+        var video = In(from);
+        change(video);
+        return video;
+    }
+
+    // The change moves the Video on and files that one event.
+    private static Video AssertAllowed(VideoState from, Action<Video> change, VideoState to, IDomainEvent filed)
+    {
+        var video = In(from);
+        var before = EventsOf(video).Count;
+
+        change(video);
+
+        Assert.Equal(to, video.State);
+        Assert.Equal(filed, Assert.Single(EventsOf(video).Skip(before)));
+        return video;
+    }
+
+    private static void AssertRefused(VideoState from, Action<Video> change)
+    {
+        var video = In(from);
+        var before = (video.State, video.NoteLocation, video.FailureReason, EventsOf(video).Count);
+
+        Assert.Throws<DomainException>(() => change(video));
+
+        Assert.Equal(before, (video.State, video.NoteLocation, video.FailureReason, EventsOf(video).Count));
     }
 }

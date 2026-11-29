@@ -10,6 +10,12 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
 
     public VideoState State { get; private set; }
 
+    /// <summary>Where the Video note is, once the Video has one to lose.</summary>
+    public NoteLocation? NoteLocation { get; private set; }
+
+    /// <summary>Why the Import failed.</summary>
+    public string? FailureReason { get; private set; }
+
     /// <exception cref="DomainException">The Provider's ID is missing.</exception>
     public static Video Create(ProviderVideoId providerVideoId)
     {
@@ -18,11 +24,115 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
             throw new DomainException("A Video needs its Provider's ID.");
         }
 
-        return new Video
+        var video = new Video
         {
             ProviderVideoId = providerVideoId,
             State = VideoState.Submitted,
         };
+        video.RegisterDomainEvent(new VideoSubmittedEvent(video.Id));
+        return video;
+    }
+
+    /// <summary>The person submitted the video again, so its Import starts from the beginning.</summary>
+    /// <exception cref="DomainException">The Video is Deleting.</exception>
+    public void Submitted()
+    {
+        ChangeState(
+            VideoState.Submitted,
+            [
+                VideoState.Submitted,
+                VideoState.DetailsFetched,
+                VideoState.AudioDownloaded,
+                VideoState.Ready,
+                VideoState.Failed,
+                VideoState.Deleted,
+            ]);
+        NoteLocation = null;
+        FailureReason = null;
+        RegisterDomainEvent(new VideoSubmittedEvent(Id));
+    }
+
+    /// <summary>The details are in the Video note.</summary>
+    /// <exception cref="DomainException">The location is missing, or the Video is not Submitted.</exception>
+    public void DetailsFetched(NoteLocation noteLocation)
+    {
+        if (noteLocation is null)
+        {
+            throw new DomainException("A Video's details are kept in its note.");
+        }
+
+        ChangeState(VideoState.DetailsFetched, [VideoState.Submitted]);
+        NoteLocation = noteLocation;
+        RegisterDomainEvent(new VideoDetailsFetchedEvent(Id));
+    }
+
+    /// <summary>The audio is on disk.</summary>
+    /// <exception cref="DomainException">The details have not just been fetched.</exception>
+    public void AudioDownloaded()
+    {
+        ChangeState(VideoState.AudioDownloaded, [VideoState.DetailsFetched]);
+        RegisterDomainEvent(new AudioDownloadedEvent(Id));
+    }
+
+    /// <summary>The Transcript is in the Video note, which finishes the Import.</summary>
+    /// <exception cref="DomainException">The audio has not just been downloaded.</exception>
+    public void Transcribed()
+    {
+        ChangeState(VideoState.Ready, [VideoState.AudioDownloaded]);
+        RegisterDomainEvent(new VideoTranscribedEvent(Id));
+    }
+
+    /// <summary>The Import has stopped on its own.</summary>
+    /// <exception cref="DomainException">There is no reason, or no Import is under way.</exception>
+    public void Failed(string reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw new DomainException("A Failed Video needs a reason.");
+        }
+
+        ChangeState(
+            VideoState.Failed,
+            [VideoState.Submitted, VideoState.DetailsFetched, VideoState.AudioDownloaded]);
+        FailureReason = reason;
+        NoteLocation = null;
+        RegisterDomainEvent(new VideoFailedEvent(Id));
+    }
+
+    /// <summary>A Delete is under way. The note location stays, as the Delete has the note to remove.</summary>
+    /// <exception cref="DomainException">The Video is already Deleting or Deleted.</exception>
+    public void Deleting()
+    {
+        ChangeState(
+            VideoState.Deleting,
+            [
+                VideoState.Submitted,
+                VideoState.DetailsFetched,
+                VideoState.AudioDownloaded,
+                VideoState.Ready,
+                VideoState.Failed,
+            ]);
+        FailureReason = null;
+        RegisterDomainEvent(new VideoDeletingEvent(Id));
+    }
+
+    /// <summary>The Delete has finished.</summary>
+    /// <exception cref="DomainException">The Video is not Deleting.</exception>
+    public void Deleted()
+    {
+        ChangeState(VideoState.Deleted, [VideoState.Deleting]);
+        NoteLocation = null;
+        RegisterDomainEvent(new VideoDeletedEvent(Id));
+    }
+
+    private void ChangeState(VideoState target, VideoState[] allowedFrom)
+    {
+        if (!allowedFrom.Contains(State))
+        {
+            throw new DomainException($"A Video cannot go from {State} to {target}.");
+        }
+
+        State = target;
     }
 
     // Required by Entity Framework.
