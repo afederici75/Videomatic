@@ -10,7 +10,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
 
     public VideoState State { get; private set; }
 
-    /// <summary>Where the Video note is, once the Video has one to lose.</summary>
+    /// <summary>Where the Video note is, once the Video has one to lose. A Deleted Video keeps where it was.</summary>
     public NoteLocation? NoteLocation { get; private set; }
 
     /// <summary>Why the Import failed.</summary>
@@ -102,39 +102,39 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     public void Deleted()
     {
         ChangeState(VideoState.Deleted);
-        NoteLocation = null;
         RegisterDomainEvent(new VideoDeletedEvent(this));
     }
 
+    // Each state, and the states it can be entered from. Only ChangeState reads it.
+    private static readonly Dictionary<VideoState, VideoState[]> AllowedFrom = new()
+    {
+        [VideoState.Submitted] =
+        [
+            VideoState.Submitted,
+            VideoState.DetailsFetched,
+            VideoState.AudioDownloaded,
+            VideoState.Ready,
+            VideoState.Failed,
+            VideoState.Deleted,
+        ],
+        [VideoState.DetailsFetched] = [VideoState.Submitted],
+        [VideoState.AudioDownloaded] = [VideoState.DetailsFetched],
+        [VideoState.Ready] = [VideoState.AudioDownloaded],
+        [VideoState.Failed] = [VideoState.Submitted, VideoState.DetailsFetched, VideoState.AudioDownloaded],
+        [VideoState.Deleting] =
+        [
+            VideoState.Submitted,
+            VideoState.DetailsFetched,
+            VideoState.AudioDownloaded,
+            VideoState.Ready,
+            VideoState.Failed,
+        ],
+        [VideoState.Deleted] = [VideoState.Deleting],
+    };
+
     private void ChangeState(VideoState target)
     {
-        // Each state, and the states it can be entered from.
-        var allowedFrom = new Dictionary<VideoState, VideoState[]>
-        {
-            [VideoState.Submitted] =
-            [
-                VideoState.Submitted,
-                VideoState.DetailsFetched,
-                VideoState.AudioDownloaded,
-                VideoState.Ready,
-                VideoState.Failed,
-                VideoState.Deleted,
-            ],
-            [VideoState.DetailsFetched] = [VideoState.Submitted],
-            [VideoState.AudioDownloaded] = [VideoState.DetailsFetched],
-            [VideoState.Ready] = [VideoState.AudioDownloaded],
-            [VideoState.Failed] = [VideoState.Submitted, VideoState.DetailsFetched, VideoState.AudioDownloaded],
-            [VideoState.Deleting] =
-            [
-                VideoState.Submitted,
-                VideoState.DetailsFetched,
-                VideoState.AudioDownloaded,
-                VideoState.Ready,
-                VideoState.Failed,
-            ],
-            [VideoState.Deleted] = [VideoState.Deleting],
-        };
-        if (!allowedFrom[target].Contains(State))
+        if (!AllowedFrom[target].Contains(State))
         {
             throw new DomainException($"A Video cannot go from {State} to {target}.");
         }

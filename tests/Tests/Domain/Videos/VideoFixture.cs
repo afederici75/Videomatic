@@ -187,7 +187,7 @@ public sealed class VideoFixture
         AssertRefused(from, video => video.Deleting());
 
     [Fact]
-    public void A_deleted_video_forgets_its_note_and_files_itself_as_deleted()
+    public void A_deleted_video_keeps_where_its_note_was_and_files_itself_as_deleted()
     {
         var video = In(VideoState.Deleting);
         var before = EventsOf(video).Count;
@@ -195,7 +195,7 @@ public sealed class VideoFixture
         video.Deleted();
 
         Assert.Equal(VideoState.Deleted, video.State);
-        Assert.Null(video.NoteLocation);
+        Assert.Equal(Note, video.NoteLocation);
         Assert.Equal(new VideoDeletedEvent(video), Assert.Single(EventsOf(video).Skip(before)));
     }
 

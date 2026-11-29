@@ -60,15 +60,16 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
         RegisterDomainEvent(new OrderShippedEvent(Id));
     }
 
+    // Each status, and the statuses it can be entered from. Only ChangeStatus reads it.
+    private static readonly Dictionary<OrderStatus, OrderStatus[]> AllowedFrom = new()
+    {
+        [OrderStatus.Pending] = [OrderStatus.Pending],
+        [OrderStatus.Shipped] = [OrderStatus.Confirmed],
+    };
+
     private void ChangeStatus(OrderStatus target)
     {
-        // Each status, and the statuses it can be entered from.
-        var allowedFrom = new Dictionary<OrderStatus, OrderStatus[]>
-        {
-            [OrderStatus.Pending] = [OrderStatus.Pending],
-            [OrderStatus.Shipped] = [OrderStatus.Confirmed],
-        };
-        if (!allowedFrom[target].Contains(Status))
+        if (!AllowedFrom[target].Contains(Status))
         {
             throw new DomainException($"An Order cannot go from {Status} to {target}.");
         }
@@ -95,7 +96,7 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
 
 ## Changing state
 
-- A dictionary inside the private guard lists, for each status, the statuses it can be entered from.
+- A static dictionary, declared just above the private guard that alone reads it, lists for each status the statuses it can be entered from.
 - Methods are named in the past tense, after the event they raise: `Shipped`, not `Ship`.
 - Each method, in this order:
   1. checks its arguments,

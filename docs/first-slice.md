@@ -29,7 +29,7 @@ Why: [domain model](https://github.com/afederici75/Videomatic/issues/9), [what t
 - Otherwise the Video is saved as Deleting, and its Job stops the running Import Job, removes the note and the audio, and then marks the Video Deleted. What is already gone counts as removed.
 - A part that fails is run again, with no limit on attempts and also after a restart, until the Delete has finished. Nothing is put back, and the person never has to ask again. Meanwhile the Video shows Deleting and why.
 - The note is removed for good: the app keeps no copy and moves it to no trash. Links to it are left alone.
-- A Deleted Video keeps only its record: the Provider's ID, the state, and who changed it and when. Nothing brings it back unless the person submits it again.
+- A Deleted Video keeps only its record: the Provider's ID, the state, where its note was, and who changed it and when. Nothing brings it back unless the person submits it again.
 
 Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32), [why the database changes first and last](adr/0004-deletes-finish-by-themselves.md).
 
@@ -151,7 +151,7 @@ A Video changes only through these. Any other change throws. `VideoCreatedEvent`
 | `Transcribed()` | Audio downloaded | Ready | `VideoTranscribedEvent` | |
 | `Failed(reason)` | Submitted, Details fetched, Audio downloaded | Failed | `VideoFailedEvent` | keeps the reason, forgets the note location |
 | `Deleting()` | Submitted, Details fetched, Audio downloaded, Ready, Failed | Deleting | `VideoDeletingEvent` | forgets the reason |
-| `Deleted()` | Deleting | Deleted | `VideoDeletedEvent` | forgets the note location |
+| `Deleted()` | Deleting | Deleted | `VideoDeletedEvent` | keeps the note location |
 
 Commands from the person: `SubmitVideoCommand`, `DeleteVideoCommand`; those of the check are named in step 6. Sent by the worker: `FetchDetailsCommand`, `DownloadAudioCommand`, `TranscribeVideoCommand`, `FinishDeleteCommand`.
 
