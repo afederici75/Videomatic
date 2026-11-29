@@ -49,7 +49,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     }
 
     [Fact]
-    public async Task A_new_videos_event_takes_the_id_the_database_gave()
+    public async Task A_new_videos_event_reads_the_id_the_database_gave()
     {
         var video = Video.Create(ProviderId);
         var id = await AddAsync(video);
@@ -57,7 +57,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         var filed = Assert.IsType<VideoSubmittedEvent>(Assert.Single(((IHasDomainEvents)video).DomainEvents));
 
         Assert.NotEqual(default, id);
-        Assert.Equal(new VideoSubmittedEvent(id), filed.RehydrateFromEntity(video));
+        Assert.Equal(id, filed.Video.Id);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
                     new VideoDetailsFetchedEvent(id),
                     new AudioDownloadedEvent(id),
                     new VideoTranscribedEvent(id),
-                    new VideoSubmittedEvent(id),
+                    new VideoSubmittedEvent(video),
                     new VideoFailedEvent(id),
                     new VideoDeletingEvent(id),
                     new VideoDeletedEvent(id),
