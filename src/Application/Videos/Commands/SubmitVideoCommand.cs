@@ -11,16 +11,17 @@ public sealed record SubmitVideoCommand(string Address) : ICommand<Result<Submit
         public Validator() => RuleFor(command => command.Address).NamesAVideo();
     }
 
-    internal sealed class Handler(IRepository<Video> videos)
+    internal sealed class Handler(IRepository<Video> videos, TimeProvider timeProvider)
         : ICommandHandler<SubmitVideoCommand, Result<SubmitVideoResponse>>
     {
         private readonly IRepository<Video> _videos = videos ?? throw new ArgumentNullException(nameof(videos));
+        private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
 
         public async Task<Result<SubmitVideoResponse>> Handle(
             SubmitVideoCommand command, CancellationToken cancellationToken)
         {
             var providerVideoId = ProviderVideoId.Parse(command.Address);
-            var video = Video.Create(providerVideoId);
+            var video = Video.Create(providerVideoId, _timeProvider);
             // Saves at once, which is when the database gives the Video its ID.
             await _videos.AddAsync(video, cancellationToken);
             return Result.Created(SubmitVideoResponse.From(video));

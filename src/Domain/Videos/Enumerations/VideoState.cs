@@ -4,23 +4,23 @@ namespace Videomatic.Domain.Videos.Enumerations;
 public enum VideoState
 {
     /// <summary>The Import has not yet fetched the details.</summary>
-    Submitted = 1,
+    Submitted = 0,
 
     /// <summary>The details are in the Video note, and the audio is not yet downloaded.</summary>
-    DetailsFetched = 2,
+    DetailsFetched = 1,
 
     /// <summary>The audio is downloaded and not yet transcribed.</summary>
-    AudioDownloaded = 3,
+    AudioDownloaded = 2,
 
     /// <summary>The Transcript is in the Video note.</summary>
-    Ready = 4,
+    Ready = 3,
 
     /// <summary>The Import stopped on its own because a Job gave up.</summary>
-    Failed = 5,
+    Failed = 4,
 
     /// <summary>The Delete is still under way.</summary>
-    Deleting = 6,
+    Deleting = 5,
 
     /// <summary>The Delete has finished. Only that fact is remembered.</summary>
-    Deleted = 7,
+    Deleted = 6,
 }

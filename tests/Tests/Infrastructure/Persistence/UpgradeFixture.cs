@@ -1,8 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+using Videomatic.Domain.Videos;
+using Videomatic.Domain.Videos.Enumerations;
+using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.Infrastructure.Configuration;
 using Videomatic.Infrastructure.Persistence;
+using Videomatic.SharedKernel.CQRS;
 
 namespace Videomatic.Tests.Infrastructure.Persistence;
 
@@ -41,5 +46,50 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
         Assert.Equal(
             ("BaOAjmj1Sdk", "https://www.youtube.com/watch?v=BaOAjmj1Sdk", "Submitted"),
             (video.ProviderVideoId, video.Address, video.State));
+    }
+
+    [Fact]
+    public async Task A_video_added_by_an_earlier_build_gets_its_three_import_jobs()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        var connectionString = _postgres.NewDatabaseConnectionString();
+        var options = new DbContextOptionsBuilder<VideomaticDbContext>().UseNpgsql(connectionString).Options;
+        await using (var database = new VideomaticDbContext(options))
+        {
+            await database.GetService<IMigrator>()
+                .MigrateAsync("20261129142444_AddVideoNoteLocationAndFailureReason", cancellation);
+            await database.Database.ExecuteSqlRawAsync(
+                """
+                INSERT INTO "Videos"
+                    ("State", "ProviderVideoId_Provider", "ProviderVideoId_Value", "CreatedBy", "CreatedOn")
+                VALUES ('Submitted', 'YouTube', 'BaOAjmj1Sdk', 'owner', now()),
+                       ('Submitted', 'YouTube', 'dQw4w9WgXcQ', 'owner', now())
+                """,
+                cancellation);
+        }
+
+        using var config = new TemporaryFolder();
+        await using var app = RunningApp.Start(connectionString, config, new RecordedLogs(), new RecordedTraces());
+        await using var scope = app.Services.CreateAsyncScope();
+        var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
+
+        var added = await videos.ListAsync(cancellation);
+
+        Assert.Equal(2, added.Count);
+        Assert.All(added, video =>
+        {
+            Assert.Equal(
+                [
+                    (JobKind.Details, JobState.Waiting, 0, "owner"),
+                    (JobKind.Download, JobState.Waiting, 0, "owner"),
+                    (JobKind.Transcription, JobState.Waiting, 0, "owner"),
+                ],
+                video.Jobs.OrderBy(job => job.Kind)
+                    .Select(job => (job.Kind, job.State, job.Attempts, job.CreatedBy)));
+            Assert.All(video.Jobs, job => Assert.Equal(new JobProgress(0, "Waiting"), job.Progress));
+        });
+        // Due at once.
+        added[0].JobClaimed(JobKind.Details, TimeProvider.System);
+        await videos.UpdateAsync(added[0], cancellation);
     }
 }

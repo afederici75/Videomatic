@@ -5,8 +5,6 @@ A value object has no identity: two with the same values are the same. Make one 
 ```csharp
 public sealed record Money
 {
-    private const int CurrencyCodeLength = 3;
-
     public Money(decimal amount, string currency)
     {
         if (amount < 0)
@@ -31,6 +29,8 @@ public sealed record Money
     public Money Add(Money other) => other.Currency == Currency
         ? new Money(Amount + other.Amount, Currency)
         : throw new DomainException("The amounts given to Add are in different currencies.");
+
+    private const int CurrencyCodeLength = 3;
 }
 ```
 

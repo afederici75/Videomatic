@@ -17,7 +17,7 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129142444_AddVideoNoteLocationAndFailureReason";
+    public override string LastMigrationId => "20261129195329_AddJobs";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,82 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Videomatic.Domain.Videos.Job", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<TimeSpan?>("Duration")
+                    .HasColumnType("interval");
+
+                b.Property<DateTimeOffset>("EarliestStart")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("LastError")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("LeaseUntil")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("StartedOn")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("UpdatedBy")
+                    .HasColumnType("text");
+
+                b.Property<DateTime?>("UpdatedOn")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("VideoId")
+                    .HasColumnType("integer");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Progress", "Videomatic.Domain.Videos.Job.Progress#JobProgress", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Message")
+                            .IsRequired()
+                            .HasColumnType("text");
+
+                        b1.Property<int>("Percent")
+                            .HasColumnType("integer");
+                    });
+
+                b.HasKey("Id");
+
+                b.HasIndex("Kind")
+                    .IsUnique()
+                    .HasFilter("\"State\" = 'Running'");
+
+                b.HasIndex("VideoId", "Kind")
+                    .IsUnique();
+
+                b.ToTable("Jobs");
+            });
 
         modelBuilder.Entity("Videomatic.Domain.Videos.Video", b =>
             {
@@ -84,6 +160,20 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Videos");
+            });
+
+        modelBuilder.Entity("Videomatic.Domain.Videos.Job", b =>
+            {
+                b.HasOne("Videomatic.Domain.Videos.Video", null)
+                    .WithMany("Jobs")
+                    .HasForeignKey("VideoId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Videomatic.Domain.Videos.Video", b =>
+            {
+                b.Navigation("Jobs");
             });
 #pragma warning restore 612, 618
     }

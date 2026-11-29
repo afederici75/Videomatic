@@ -4,20 +4,23 @@ using Videomatic.Domain.Videos.Events;
 using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.SharedKernel;
 using Videomatic.SharedKernel.Events;
+using static Videomatic.Tests.Support.VideoAssert;
 
 namespace Videomatic.Tests.Domain.Videos;
 
 public sealed class VideoFixture
 {
-    private const string Reason = "The download was refused.";
+    private const string Error = "The download was refused.";
 
     private static readonly ProviderVideoId Id = new(Provider.YouTube, "BaOAjmj1Sdk");
     private static readonly NoteLocation Note = new("Videomatic/Videos/Tides.md");
 
+    private readonly StoppedClock _clock = new();
+
     [Fact]
     public void A_new_video_is_submitted()
     {
-        var video = Video.Create(Id);
+        var video = Video.Create(Id, _clock);
 
         Assert.Equal(VideoState.Submitted, video.State);
         Assert.Equal(Id, video.ProviderVideoId);
@@ -28,7 +31,7 @@ public sealed class VideoFixture
     [Fact]
     public void A_new_video_files_that_it_was_created()
     {
-        var video = Video.Create(Id);
+        var video = Video.Create(Id, _clock);
 
         Assert.Equal(new VideoCreatedEvent(video), Assert.Single(EventsOf(video)));
     }
@@ -36,15 +39,15 @@ public sealed class VideoFixture
     [Fact]
     public void A_video_needs_the_providers_id()
     {
-        Assert.Throws<DomainException>(() => Video.Create(null!));
+        Assert.Throws<DomainException>(() => Video.Create(null!, _clock));
     }
 
     [Fact]
     public void Fetched_details_remember_where_the_note_is()
     {
         var video = AssertAllowed(
-            VideoState.Submitted,
-            video => video.DetailsFetched(Note),
+            Working(VideoState.Submitted),
+            video => video.DetailsFetched(Note, _clock),
             VideoState.DetailsFetched,
             new VideoDetailsFetchedEvent(default));
 
@@ -59,11 +62,11 @@ public sealed class VideoFixture
     [InlineData(VideoState.Deleting)]
     [InlineData(VideoState.Deleted)]
     public void Details_are_fetched_only_for_a_submitted_video(VideoState from) =>
-        AssertRefused(from, video => video.DetailsFetched(Note));
+        AssertRefused(In(from), video => video.DetailsFetched(Note, _clock));
 
     [Fact]
     public void Fetched_details_need_the_notes_location() =>
-        AssertRefused(VideoState.Submitted, video => video.DetailsFetched(null!));
+        AssertRefused(Working(VideoState.Submitted), video => video.DetailsFetched(null!, _clock));
 
     [Theory]
     [InlineData(null)]
@@ -94,8 +97,8 @@ public sealed class VideoFixture
     public void Downloaded_audio_keeps_the_note_location()
     {
         var video = AssertAllowed(
-            VideoState.DetailsFetched,
-            video => video.AudioDownloaded(),
+            Working(VideoState.DetailsFetched),
+            video => video.AudioDownloaded(_clock),
             VideoState.AudioDownloaded,
             new AudioDownloadedEvent(default));
 
@@ -110,14 +113,14 @@ public sealed class VideoFixture
     [InlineData(VideoState.Deleting)]
     [InlineData(VideoState.Deleted)]
     public void Audio_is_downloaded_only_after_the_details(VideoState from) =>
-        AssertRefused(from, video => video.AudioDownloaded());
+        AssertRefused(In(from), video => video.AudioDownloaded(_clock));
 
     [Fact]
     public void A_transcribed_video_is_ready()
     {
         var video = AssertAllowed(
-            VideoState.AudioDownloaded,
-            video => video.Transcribed(),
+            Working(VideoState.AudioDownloaded),
+            video => video.Transcribed(_clock),
             VideoState.Ready,
             new VideoTranscribedEvent(default));
 
@@ -132,35 +135,65 @@ public sealed class VideoFixture
     [InlineData(VideoState.Deleting)]
     [InlineData(VideoState.Deleted)]
     public void A_video_is_transcribed_only_after_its_audio_is_downloaded(VideoState from) =>
-        AssertRefused(from, video => video.Transcribed());
+        AssertRefused(In(from), video => video.Transcribed(_clock));
 
     [Theory]
     [InlineData(VideoState.Submitted)]
     [InlineData(VideoState.DetailsFetched)]
     [InlineData(VideoState.AudioDownloaded)]
-    public void A_failed_video_keeps_the_reason_and_forgets_its_note(VideoState from)
+    public void A_failed_video_takes_the_jobs_error_as_its_reason_and_forgets_its_note(VideoState from)
     {
         var video = AssertAllowed(
-            from, video => video.Failed(Reason), VideoState.Failed, new VideoFailedEvent(default));
+            GivenUp(from), video => video.Failed(), VideoState.Failed, new VideoFailedEvent(default));
 
-        Assert.Equal(Reason, video.FailureReason);
+        Assert.Equal(Error, video.FailureReason);
         Assert.Null(video.NoteLocation);
     }
 
+    [Fact]
+    public void A_failed_video_stops_the_jobs_still_waiting()
+    {
+        var video = GivenUp(VideoState.DetailsFetched);
+
+        video.Failed();
+
+        Assert.Equal(
+            [
+                (JobKind.Details, JobState.Succeeded),
+                (JobKind.Download, JobState.Failed),
+                (JobKind.Transcription, JobState.Stopped),
+            ],
+            JobsOf(video));
+    }
+
     [Theory]
+    [InlineData(VideoState.Submitted)]
+    [InlineData(VideoState.DetailsFetched)]
+    [InlineData(VideoState.AudioDownloaded)]
     [InlineData(VideoState.Ready)]
     [InlineData(VideoState.Failed)]
     [InlineData(VideoState.Deleting)]
     [InlineData(VideoState.Deleted)]
-    public void A_video_fails_only_while_it_is_imported(VideoState from) =>
-        AssertRefused(from, video => video.Failed(Reason));
+    public void A_video_is_not_failed_unless_a_job_has_just_given_up(VideoState from) =>
+        AssertRefused(In(from), video => video.Failed());
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("  ")]
-    public void A_failure_needs_a_reason(string? reason) =>
-        AssertRefused(VideoState.Submitted, video => video.Failed(reason!));
+    [Fact]
+    public void A_video_is_not_failed_while_its_job_has_attempts_left()
+    {
+        var video = Working(VideoState.Submitted);
+        video.JobAttemptFailed(JobKind.Details, Error, _clock);
+
+        AssertRefused(video, video => video.Failed());
+    }
+
+    [Fact]
+    public void A_video_being_deleted_is_not_failed_though_a_job_gave_up()
+    {
+        var video = GivenUp(VideoState.Submitted);
+        video.Deleting(_clock);
+
+        AssertRefused(video, video => video.Failed());
+    }
 
     [Theory]
     [InlineData(VideoState.Submitted)]
@@ -170,10 +203,11 @@ public sealed class VideoFixture
     [InlineData(VideoState.Failed)]
     public void Deleting_a_video_clears_why_it_failed_and_keeps_its_note_location(VideoState from)
     {
-        var before = In(from).NoteLocation;
+        var subject = In(from);
+        var before = subject.NoteLocation;
 
         var video = AssertAllowed(
-            from, video => video.Deleting(), VideoState.Deleting, new VideoDeletingEvent(default));
+            subject, video => video.Deleting(_clock), VideoState.Deleting, new VideoDeletingEvent(default));
 
         Assert.Null(video.FailureReason);
         // The Delete still has the note to remove.
@@ -184,12 +218,12 @@ public sealed class VideoFixture
     [InlineData(VideoState.Deleting)]
     [InlineData(VideoState.Deleted)]
     public void A_delete_under_way_or_finished_is_not_started_again(VideoState from) =>
-        AssertRefused(from, video => video.Deleting());
+        AssertRefused(In(from), video => video.Deleting(_clock));
 
     [Fact]
     public void A_deleted_video_keeps_where_its_note_was_and_files_itself_as_deleted()
     {
-        var video = In(VideoState.Deleting);
+        var video = Working(VideoState.Deleting);
         var before = EventsOf(video).Count;
 
         video.Deleted();
@@ -207,7 +241,7 @@ public sealed class VideoFixture
     [InlineData(VideoState.Failed)]
     [InlineData(VideoState.Deleted)]
     public void A_video_is_deleted_only_while_it_is_deleting(VideoState from) =>
-        AssertRefused(from, video => video.Deleted());
+        AssertRefused(In(from), video => video.Deleted());
 
     [Theory]
     [InlineData(VideoState.Submitted)]
@@ -219,7 +253,7 @@ public sealed class VideoFixture
     public void Submitting_a_video_again_starts_it_over(VideoState from)
     {
         var video = AssertAllowed(
-            from, video => video.Submitted(), VideoState.Submitted, new VideoSubmittedEvent(default));
+            In(from), video => video.Submitted(_clock), VideoState.Submitted, new VideoSubmittedEvent(default));
 
         Assert.Null(video.NoteLocation);
         Assert.Null(video.FailureReason);
@@ -227,34 +261,236 @@ public sealed class VideoFixture
 
     [Fact]
     public void A_deleting_video_cannot_be_submitted_again() =>
-        AssertRefused(VideoState.Deleting, video => video.Submitted());
+        AssertRefused(In(VideoState.Deleting), video => video.Submitted(_clock));
 
-    private static IReadOnlyList<IDomainEvent> EventsOf(Video video) => ((IHasDomainEvents)video).DomainEvents;
+    [Theory]
+    [InlineData(VideoState.Submitted, JobKind.Details)]
+    [InlineData(VideoState.DetailsFetched, JobKind.Download)]
+    [InlineData(VideoState.AudioDownloaded, JobKind.Transcription)]
+    public void A_video_does_not_move_on_until_its_job_is_running(VideoState from, JobKind kind)
+    {
+        var video = In(from);
+
+        AssertRefused(video, video => MoveOn(video));
+
+        video.JobClaimed(kind, _clock);
+        MoveOn(video);
+        Assert.Equal(JobState.Succeeded, JobOf(video, kind).State);
+    }
+
+    [Theory]
+    [InlineData(VideoState.Submitted, JobKind.Details)]
+    [InlineData(VideoState.DetailsFetched, JobKind.Download)]
+    [InlineData(VideoState.AudioDownloaded, JobKind.Transcription)]
+    public void Moving_on_keeps_how_long_the_job_took_and_clears_its_last_error(VideoState from, JobKind kind)
+    {
+        var video = Working(from);
+        video.JobAttemptFailed(kind, Error, _clock);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        video.JobClaimed(kind, _clock);
+        video.JobProgressReported(kind, new JobProgress(90, "Nearly there."));
+        _clock.Advance(TimeSpan.FromSeconds(3));
+
+        MoveOn(video);
+
+        var job = JobOf(video, kind);
+        Assert.Equal((JobState.Succeeded, TimeSpan.FromSeconds(3)), (job.State, job.Duration));
+        Assert.Null(job.LastError);
+        Assert.Null(job.LeaseUntil);
+        Assert.Equal(new JobProgress(100, "Done"), job.Progress);
+    }
+
+    [Theory]
+    [InlineData(VideoState.Submitted, JobKind.Download)]
+    [InlineData(VideoState.DetailsFetched, JobKind.Transcription)]
+    public void The_next_jobs_waiting_time_counts_from_when_it_becomes_next(VideoState from, JobKind next)
+    {
+        var video = Working(from);
+        _clock.Advance(TimeSpan.FromMinutes(10));
+
+        MoveOn(video);
+
+        Assert.Equal(_clock.Now, JobOf(video, next).EarliestStart);
+    }
+
+    [Theory]
+    [InlineData(
+        VideoState.Submitted, JobState.Stopped, JobState.Stopped, JobState.Stopped)]
+    [InlineData(
+        VideoState.DetailsFetched, JobState.Succeeded, JobState.Stopped, JobState.Stopped)]
+    [InlineData(
+        VideoState.Ready, JobState.Succeeded, JobState.Succeeded, JobState.Succeeded)]
+    [InlineData(
+        VideoState.Failed, JobState.Failed, JobState.Stopped, JobState.Stopped)]
+    public void Deleting_stops_the_import_jobs_still_to_finish_and_adds_the_delete_job(
+        VideoState from, JobState details, JobState download, JobState transcription)
+    {
+        var video = In(from);
+        _clock.Advance(TimeSpan.FromMinutes(10));
+
+        video.Deleting(_clock);
+
+        Assert.Equal(
+            [
+                (JobKind.Details, details),
+                (JobKind.Download, download),
+                (JobKind.Transcription, transcription),
+                (JobKind.Delete, JobState.Waiting),
+            ],
+            JobsOf(video));
+        Assert.Equal(_clock.Now, JobOf(video, JobKind.Delete).EarliestStart);
+    }
+
+    [Fact]
+    public void Deleting_stops_a_running_job_which_can_then_save_nothing()
+    {
+        var video = Working(VideoState.DetailsFetched);
+        video.JobProgressReported(JobKind.Download, new JobProgress(40, "Downloading."));
+
+        video.Deleting(_clock);
+
+        var job = JobOf(video, JobKind.Download);
+        Assert.Equal(JobState.Stopped, job.State);
+        Assert.Null(job.LeaseUntil);
+        Assert.Equal(new JobProgress(40, "Stopped"), job.Progress);
+        AssertRefused(video, video => video.AudioDownloaded(_clock));
+        AssertRefused(video, video => video.JobLeaseRenewed(JobKind.Download, _clock));
+        AssertRefused(video, video => video.JobProgressReported(JobKind.Download, new JobProgress(50, "Downloading.")));
+        AssertRefused(video, video => video.JobAttemptFailed(JobKind.Download, Error, _clock));
+    }
+
+    [Fact]
+    public void A_video_is_not_deleted_until_its_delete_job_is_running() =>
+        AssertRefused(In(VideoState.Deleting), video => video.Deleted());
+
+    [Fact]
+    public void A_deleted_video_has_no_jobs()
+    {
+        Assert.Empty(In(VideoState.Deleted).Jobs);
+    }
+
+    [Theory]
+    [InlineData(VideoState.Submitted)]
+    [InlineData(VideoState.Ready)]
+    [InlineData(VideoState.Failed)]
+    [InlineData(VideoState.Deleted)]
+    public void Submitting_again_replaces_the_jobs_with_three_fresh_ones(VideoState from)
+    {
+        var video = In(from);
+        var old = video.Jobs.ToList();
+        _clock.Advance(TimeSpan.FromMinutes(10));
+
+        video.Submitted(_clock);
+
+        Assert.Equal(
+            [
+                (JobKind.Details, JobState.Waiting, 0, _clock.Now),
+                (JobKind.Download, JobState.Waiting, 0, _clock.Now),
+                (JobKind.Transcription, JobState.Waiting, 0, _clock.Now),
+            ],
+            video.Jobs.Select(job => (job.Kind, job.State, job.Attempts, job.EarliestStart)));
+        Assert.Empty(video.Jobs.Intersect(old));
+    }
+
+    [Fact]
+    public void A_run_from_before_a_new_submission_can_save_nothing()
+    {
+        var video = Working(VideoState.Submitted);
+
+        video.Submitted(_clock);
+
+        AssertRefused(video, video => video.DetailsFetched(Note, _clock));
+    }
+
+    [Fact]
+    public void The_delete_job_has_no_last_attempt()
+    {
+        var video = In(VideoState.Deleting);
+        var waits = new List<TimeSpan>();
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            video.JobClaimed(JobKind.Delete, _clock);
+            video.JobAttemptFailed(JobKind.Delete, Error, _clock);
+            var wait = JobOf(video, JobKind.Delete).EarliestStart - _clock.Now;
+            waits.Add(wait);
+            _clock.Advance(wait);
+        }
+
+        Assert.Equal([.. new[] { 1, 5, 5, 5, 5 }.Select(minutes => TimeSpan.FromMinutes(minutes))], waits);
+        Assert.Equal((JobState.Waiting, 5), (JobOf(video, JobKind.Delete).State, JobOf(video, JobKind.Delete).Attempts));
+    }
+
+    [Fact]
+    public void A_delete_job_that_never_finished_is_always_claimed_again()
+    {
+        var video = In(VideoState.Deleting);
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            video.JobClaimed(JobKind.Delete, _clock);
+            _clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        Assert.Equal(5, JobOf(video, JobKind.Delete).Attempts);
+    }
+
+    [Fact]
+    public void The_delete_job_is_never_given_up() =>
+        AssertRefused(Working(VideoState.Deleting), video => video.JobGaveUp(JobKind.Delete, Error, _clock));
+
+    private static IEnumerable<(JobKind, JobState)> JobsOf(Video video) =>
+        video.Jobs.Select(job => (job.Kind, job.State));
 
     // A Video brought to the state by the changes that lead there.
-    private static Video In(VideoState state) => state switch
+    private Video In(VideoState state) => state switch
     {
-        VideoState.Submitted => Video.Create(Id),
-        VideoState.DetailsFetched => After(VideoState.Submitted, video => video.DetailsFetched(Note)),
-        VideoState.AudioDownloaded => After(VideoState.DetailsFetched, video => video.AudioDownloaded()),
-        VideoState.Ready => After(VideoState.AudioDownloaded, video => video.Transcribed()),
-        VideoState.Failed => After(VideoState.Submitted, video => video.Failed(Reason)),
-        VideoState.Deleting => After(VideoState.Ready, video => video.Deleting()),
-        VideoState.Deleted => After(VideoState.Deleting, video => video.Deleted()),
+        VideoState.Submitted => Video.Create(Id, _clock),
+        VideoState.DetailsFetched => MoveOn(Working(VideoState.Submitted)),
+        VideoState.AudioDownloaded => MoveOn(Working(VideoState.DetailsFetched)),
+        VideoState.Ready => MoveOn(Working(VideoState.AudioDownloaded)),
+        VideoState.Failed => After(GivenUp(VideoState.Submitted), video => video.Failed()),
+        VideoState.Deleting => After(In(VideoState.Ready), video => video.Deleting(_clock)),
+        VideoState.Deleted => After(Working(VideoState.Deleting), video => video.Deleted()),
         _ => throw new ArgumentOutOfRangeException(nameof(state)),
     };
 
-    private static Video After(VideoState from, Action<Video> change)
+    // The same, with the Job that state calls for under way.
+    private Video Working(VideoState state) => After(In(state), video => video.JobClaimed(KindFor(state), _clock));
+
+    // The same again, that Job having then given up.
+    private Video GivenUp(VideoState state) =>
+        After(Working(state), video => video.JobGaveUp(KindFor(state), Error, _clock));
+
+    // The change a successful import Job brings.
+    private Video MoveOn(Video video)
     {
-        var video = In(from);
+        Action<Video> change = video.State switch
+        {
+            VideoState.Submitted => video => video.DetailsFetched(Note, _clock),
+            VideoState.DetailsFetched => video => video.AudioDownloaded(_clock),
+            VideoState.AudioDownloaded => video => video.Transcribed(_clock),
+            _ => throw new ArgumentOutOfRangeException(nameof(video)),
+        };
+        return After(video, change);
+    }
+
+    private static JobKind KindFor(VideoState state) => state switch
+    {
+        VideoState.Submitted => JobKind.Details,
+        VideoState.DetailsFetched => JobKind.Download,
+        VideoState.AudioDownloaded => JobKind.Transcription,
+        VideoState.Deleting => JobKind.Delete,
+        _ => throw new ArgumentOutOfRangeException(nameof(state)),
+    };
+
+    private static Video After(Video video, Action<Video> change)
+    {
         change(video);
         return video;
     }
 
     // The change moves the Video on and files that one event.
-    private static Video AssertAllowed(VideoState from, Action<Video> change, VideoState to, IDomainEvent filed)
+    private static Video AssertAllowed(Video video, Action<Video> change, VideoState to, IDomainEvent filed)
     {
-        var video = In(from);
         var before = EventsOf(video).Count;
 
         change(video);
@@ -262,15 +498,5 @@ public sealed class VideoFixture
         Assert.Equal(to, video.State);
         Assert.Equal(filed, Assert.Single(EventsOf(video).Skip(before)));
         return video;
-    }
-
-    private static void AssertRefused(VideoState from, Action<Video> change)
-    {
-        var video = In(from);
-        var before = (video.State, video.NoteLocation, video.FailureReason, EventsOf(video).Count);
-
-        Assert.Throws<DomainException>(() => change(video));
-
-        Assert.Equal(before, (video.State, video.NoteLocation, video.FailureReason, EventsOf(video).Count));
     }
 }
