@@ -60,7 +60,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
             ProviderVideoId = providerVideoId,
             State = VideoState.Submitted,
         };
-        video.RegisterDomainEvent(new VideoSubmittedEvent(video));
+        video.RegisterDomainEvent(new VideoCreatedEvent(video));
         return video;
     }
 
@@ -74,7 +74,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         ChangeState(VideoChange.Submitted);
         NoteLocation = null;
         FailureReason = null;
-        RegisterDomainEvent(new VideoSubmittedEvent(this));
+        RegisterDomainEvent(new VideoSubmittedEvent(Id));
     }
 
     /// <summary>The details are in the Video note.</summary>

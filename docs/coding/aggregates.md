@@ -32,7 +32,7 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
             ShippingAddress = shippingAddress,
             Status = OrderStatus.Pending,
         };
-        order.RegisterDomainEvent(new OrderCreatedEvent(order.Id, customerId));
+        order.RegisterDomainEvent(new OrderCreatedEvent(order));
         return order;
     }
 

@@ -26,11 +26,11 @@ public sealed class VideoFixture
     }
 
     [Fact]
-    public void A_new_video_files_that_it_was_submitted()
+    public void A_new_video_files_that_it_was_created()
     {
         var video = Video.Create(Id);
 
-        Assert.Equal(new VideoSubmittedEvent(video), Assert.Single(EventsOf(video)));
+        Assert.Equal(new VideoCreatedEvent(video), Assert.Single(EventsOf(video)));
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public sealed class VideoFixture
     public void Submitting_a_video_again_starts_it_over(VideoState from)
     {
         var video = AssertAllowed(
-            from, VideoChange.Submitted, VideoState.Submitted, video => new VideoSubmittedEvent(video));
+            from, VideoChange.Submitted, VideoState.Submitted, _ => new VideoSubmittedEvent(default));
 
         Assert.Null(video.NoteLocation);
         Assert.Null(video.FailureReason);
