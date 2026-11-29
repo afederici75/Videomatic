@@ -30,8 +30,9 @@ internal sealed class EfRepository<T>(VideomaticDbContext database)
     /// Writes only what changed of what was loaded here, so that saving one Job's progress or lease does
     /// not put the rest of its Video back as it was.
     /// </summary>
+    /// <exception cref="InvalidOperationException">The aggregate is not tracked.</exception>
     public override Task<int> UpdateAsync(T entity, CancellationToken cancellationToken = default) =>
         _database.Entry(entity).State == EntityState.Detached
-            ? base.UpdateAsync(entity, cancellationToken)
+            ? throw new InvalidOperationException("The aggregate given to update was not loaded for changing.")
             : SaveChangesAsync(cancellationToken);
 }

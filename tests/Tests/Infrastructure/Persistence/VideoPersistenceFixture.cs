@@ -271,6 +271,20 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     }
 
     [Fact]
+    public async Task Saving_a_video_that_is_not_tracked_is_refused()
+    {
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
+        var untracked = await ReadAsync(id);
+        untracked.Deleting(_clock);
+        await using var scope = App.Services.CreateAsyncScope();
+        var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => videos.UpdateAsync(untracked, Cancellation));
+
+        Assert.Equal(VideoState.Submitted, (await ReadAsync(id)).State);
+    }
+
+    [Fact]
     public async Task The_database_refuses_a_second_running_job_of_one_kind()
     {
         var first = await AddAsync(Video.Create(ProviderId, _clock));
