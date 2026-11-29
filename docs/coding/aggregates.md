@@ -106,6 +106,7 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
   4. sets the fields,
   5. raises its [domain event](domain-events.md) with `RegisterDomainEvent`.
 - A change that is not allowed throws a `DomainException`. It never does nothing quietly.
+- A method that changes no state checks the state it needs.
 - `Create` and every change raise an event. An exception, such as a progress number, is agreed first.
 - An aggregate has no validator. It checks its own input.
 - A method that needs the time takes a `TimeProvider`, which is required, and reads it once.

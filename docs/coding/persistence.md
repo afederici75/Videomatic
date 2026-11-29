@@ -8,6 +8,7 @@ Entity Framework stays in `Infrastructure`.
 - `IReadRepository<T>` only reads. Nothing it loads is tracked.
 - So in a command, load what you will change through `IRepository`.
 - A repository saves as it adds, updates or deletes.
+- An update writes only what changed of what the repository loaded, so that saving one value does not put the others back as they were.
 - Saving what may be saved only once throws `DuplicateException`, and detaches the entity so that a later save does not try it again.
 
 The library tracks by default, so the read repository turns it off in three places:
@@ -40,6 +41,7 @@ internal sealed class EfReadRepository<T>(AppDbContext database)
 - One `IEntityTypeConfiguration<T>` for each aggregate and entity, in `Persistence/Configurations/`, found from the assembly.
 - [Typed IDs](typed-ids.md) are converted by a convention for the whole model. Never convert one property by property.
 - The database assigns keys.
+- A child [entity](entities.md) is included automatically, so that it is always loaded with its aggregate.
 - A [value object](value-objects.md) is a complex property, with each of its properties named.
 - An enumeration is saved as its name.
 - A unique index guards whatever must be unique.

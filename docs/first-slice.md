@@ -12,12 +12,13 @@ This page says what is true now. Where an older ticket says otherwise, this page
 - A Video exists from the moment its address is submitted. It is Submitted, then Details fetched once they are in its note, then Audio downloaded, then Ready; or its Import stops and it is Failed. A Delete takes it through Deleting to Deleted.
 - Submitting a new, Failed or Deleted Video starts its Import from the beginning. A known one keeps its record. Submitting one whose Import is under way, or that is Ready, by its ID or in any link style, is refused as a duplicate and changes nothing, unless its note is gone (below). Submitting a Deleting one is always refused.
 - Three Jobs import a Video, in order: details, audio download, transcription. A fourth kind Deletes it. Each kind has its own lane, running one at a time.
-- A Job is Waiting, Running, Succeeded or Failed. An Import Job has 3 attempts with growing delays, so a short loss of the connection fails nothing. Private, removed and still-live videos fail at once.
+- A Video gets its three import Jobs when it is submitted, and has at most one Job of each kind. Only the one its state calls for runs.
+- A Job is Waiting, Running, Succeeded, Failed or Stopped. An Import Job has 3 attempts with growing delays, so a short loss of the connection fails nothing. Private, removed and still-live videos fail at once.
 - A crash uses an attempt. A normal shutdown does not: the Job carries on at the next start.
 - A Job succeeds only once its result is saved, including any Video note write. One that runs again uses the note already there.
 - A Video is Ready once the Transcript is in its note, even with no speech (the note says so). The audio is then deleted.
 - When a Job gives up, the app removes the note, with anything written in it, and the audio, and only then marks the Video Failed. What stays is the record and the reason. Submitting the Video again is the one way to try again.
-- Progress is a number overwritten on the Job, with no event or history. A Job also keeps how long it took.
+- Progress is a number overwritten on the Job, with a message saying what it is doing or why it waits, and no event or history. A Job also keeps how long it took.
 
 Why: [domain model](https://github.com/afederici75/Videomatic/issues/9), [what the database keeps](https://github.com/afederici75/Videomatic/issues/16), [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32).
 
@@ -26,7 +27,7 @@ Why: [domain model](https://github.com/afederici75/Videomatic/issues/9), [what t
 - Asked for by `videomatic delete`, by the Delete or Abort button, or by removing the note. It works while the Import is under way, and while the Video is Ready or Failed.
 - The typed command and the Delete button ask first. Abort acts at once.
 - A Delete that cannot reach the Vault or the media folder is refused and changes nothing.
-- Otherwise the Video is saved as Deleting, and its Job stops the running Import Job, removes the note and the audio, and then marks the Video Deleted. What is already gone counts as removed.
+- Otherwise the Video is saved as Deleting, which stops its Import Jobs. Its delete Job then stops any work still running, removes the note and the audio, and marks the Video Deleted. What is already gone counts as removed.
 - A part that fails is run again, with no limit on attempts and also after a restart, until the Delete has finished. Nothing is put back, and the person never has to ask again. Meanwhile the Video shows Deleting and why.
 - The note is removed for good: the app keeps no copy and moves it to no trash. Links to it are left alone.
 - A Deleted Video keeps only its record: the Provider's ID, the state, where its note was, and who changed it and when. Nothing brings it back unless the person submits it again.
@@ -138,44 +139,54 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 
 ### Domain
 
-`Video` and `Job` aggregates, with typed IDs `VideoId` and `JobId`. The Provider's ID is a value object, `ProviderVideoId(Provider, Value)`, printed like `youtube:BaOAjmj1Sdk`. A Job holds its command (class name and data), lane, attempts, delay and progress. Rules on attempts and failing live on `Job`.
+One aggregate, `Video`, whose Jobs are child entities, with typed IDs `VideoId` and `JobId`. The Provider's ID is a value object, `ProviderVideoId(Provider, Value)`, printed like `youtube:BaOAjmj1Sdk`.
 
-A Video changes only through these. Any other change throws. `VideoCreatedEvent` carries the `Video`, as a new one has no ID until it is saved, and `VideoDeletedEvent` carries it to say what was deleted; the other events carry only the `VideoId`.
+A Video changes only through these. Any other change throws. `VideoCreatedEvent` carries the `Video`, as a new one has no ID until it is saved, and `VideoDeletedEvent` carries it to say what was deleted; the other events carry the `VideoId`.
 
-| `Video` | Allowed from | State afterwards | Event | Keeps or forgets |
-|---|---|---|---|---|
-| `Create(providerVideoId)` | new | Submitted | `VideoCreatedEvent` | keeps the Provider's ID |
-| `Submitted()` | any state but Deleting | Submitted | `VideoSubmittedEvent` | forgets the note location and reason |
-| `DetailsFetched(noteLocation)` | Submitted | Details fetched | `VideoDetailsFetchedEvent` | keeps the note location |
-| `AudioDownloaded()` | Details fetched | Audio downloaded | `AudioDownloadedEvent` | |
-| `Transcribed()` | Audio downloaded | Ready | `VideoTranscribedEvent` | |
-| `Failed(reason)` | Submitted, Details fetched, Audio downloaded | Failed | `VideoFailedEvent` | keeps the reason, forgets the note location |
-| `Deleting()` | Submitted, Details fetched, Audio downloaded, Ready, Failed | Deleting | `VideoDeletingEvent` | forgets the reason |
-| `Deleted()` | Deleting | Deleted | `VideoDeletedEvent` | keeps the note location |
+| `Video` | Allowed from | State afterwards | Event | Keeps or forgets | Jobs |
+|---|---|---|---|---|---|
+| `Create(providerVideoId)` | new | Submitted | `VideoCreatedEvent` | keeps the Provider's ID | adds the three import Jobs |
+| `Submitted()` | any state but Deleting | Submitted | `VideoSubmittedEvent` | forgets the note location and reason | replaces them with three new ones |
+| `DetailsFetched(noteLocation)` | Submitted, with the details Job Running | Details fetched | `VideoDetailsFetchedEvent` | keeps the note location | details succeeds |
+| `AudioDownloaded()` | Details fetched, with the download Job Running | Audio downloaded | `AudioDownloadedEvent` | | download succeeds |
+| `Transcribed()` | Audio downloaded, with the transcription Job Running | Ready | `VideoTranscribedEvent` | | transcription succeeds |
+| `Failed()` | Submitted, Details fetched, Audio downloaded, with a Failed Job | Failed | `VideoFailedEvent` | keeps that Job's error as the reason, forgets the note location | stops the Waiting ones |
+| `Deleting()` | Submitted, Details fetched, Audio downloaded, Ready, Failed | Deleting | `VideoDeletingEvent` | forgets the reason | stops the Waiting and Running ones, adds the delete Job |
+| `Deleted()` | Deleting, with the delete Job Running | Deleted | `VideoDeletedEvent` | keeps the note location | drops them all |
+
+A Job holds its kind (details, download, transcription or Delete), state, attempts, earliest next start, lease, start time, duration, progress, message and last error. The kind is its lane, and the app picks the command from it. Only its `Video` changes it, and only these ways:
+
+| `Video` | The Job goes | Event |
+|---|---|---|
+| `JobClaimed(kind)` | to Running, using an attempt: from Waiting and due, or from Running with an expired lease and attempts left | `JobClaimedEvent` |
+| `JobLeaseRenewed(kind)` | stays Running | none |
+| `JobProgressReported(kind, progress, message)` | stays Running | none |
+| `JobAttemptFailed(kind, error)` | from Running to Waiting, or to Failed on the last attempt | `JobAttemptFailedEvent`, or only `JobGaveUpEvent` on the last attempt |
+| `JobGaveUp(kind, error)`, refused for the delete Job | from Running to Failed | `JobGaveUpEvent` |
+| `JobReleased(kind, message)` | from Running to Waiting, due at once, with the attempt given back | `JobReleasedEvent` |
+
+- A Job is claimed only in the state that calls for it: details when Submitted, download when Details fetched, transcription when Audio downloaded, delete when Deleting.
+- An import Job has 3 attempts, waiting 1 minute and then 5. The delete Job has no last attempt: it waits 1 minute, then 5 each time. A lease lasts 1 minute. The delays were picked, not measured.
+- A Job's waiting time counts from when it becomes the next one.
+- Job events carry the `VideoId` and the kind. A Job being added, succeeding or stopping files no event of its own.
 
 Commands from the person: `SubmitVideoCommand`, `DeleteVideoCommand`; those of the check are named in step 6. Sent by the worker: `FetchDetailsCommand`, `DownloadAudioCommand`, `TranscribeVideoCommand`, `FinishDeleteCommand`.
 
 | Event | What happens next |
 |---|---|
-| `VideoCreatedEvent` | queue the details Job |
-| `VideoSubmittedEvent` | queue the details Job |
-| `VideoDetailsFetchedEvent` | queue the download Job |
-| `AudioDownloadedEvent` | queue the transcription Job |
 | `VideoTranscribedEvent` | delete the audio |
 | `JobGaveUpEvent` | remove the note and the audio, then mark the Video Failed |
-| `VideoDeletingEvent` | queue the delete Job |
-| `VideoFailedEvent` | only logged, for now |
-| `VideoDeletedEvent` | only logged, for now |
+| every other event | only logged, for now: the `Video` adds and moves its own Jobs |
 
 The details command creates the note and the transcription command adds the Transcript. The database keeps the Video's ID, Provider's ID, state, reason, note location and Jobs, with who made and changed each row; details and Transcript live only in the note. The address is not kept: it is built from the Provider's ID.
 
 ### Queue and events
 
 - Our own outbox and Job table. No queue library or broker.
-- An event handler does no slow work and never sends a command. The worker claims a Job row, rebuilds the command and sends it. The Video and Job are saved in one transaction.
+- An event handler does no slow work and never sends a command. The worker claims a Job through its Video and sends the command for its kind. A Video and its Jobs are saved in one transaction, which writes only what changed.
 - Outbox rows are written with the state change, delivered right after saving with a check every few seconds, and deleted after 7 days. A handler's changes and "delivered" are saved together.
-- A claim is a lease of about 1 minute, renewed while the work runs. The lease token is a concurrency token, and a unique index allows one Running Job per lane.
-- The worker marks a Job Failed if its lease expired on the last attempt. The delete Job has no last attempt.
+- A claim is a lease of about 1 minute, renewed while the work runs. A unique index allows one Running Job per lane.
+- The worker gives up a Job whose lease expired on the last attempt. The delete Job has no last attempt.
 - Keep retrying the save of a finished Job while the database is away.
 - The database record exists before anything is made elsewhere, and says Deleting before anything is removed, and Deleted only afterwards ([decision](adr/0004-deletes-finish-by-themselves.md)).
 - Repeats are harmless through, in order: state checks, unique keys, and files written under a temporary name then renamed.

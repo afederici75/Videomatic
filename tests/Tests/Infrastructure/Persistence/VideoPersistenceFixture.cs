@@ -1,8 +1,10 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.Enumerations;
 using Videomatic.Domain.Videos.Events;
 using Videomatic.Domain.Videos.ValueObjects;
+using Videomatic.SharedKernel;
 using Videomatic.SharedKernel.CQRS;
 using Videomatic.SharedKernel.Events;
 
@@ -11,13 +13,18 @@ namespace Videomatic.Tests.Infrastructure.Persistence;
 /// <summary>What a Video remembers is still there when it is read again.</summary>
 public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTest(postgres)
 {
+    private const string Error = "The download was refused.";
+
     private static readonly ProviderVideoId ProviderId = new(Provider.YouTube, "BaOAjmj1Sdk");
+    private static readonly ProviderVideoId OtherProviderId = new(Provider.YouTube, "dQw4w9WgXcQ");
     private static readonly NoteLocation Note = new("Videomatic/Videos/Tides.md");
+
+    private readonly StoppedClock _clock = new();
 
     [Fact]
     public async Task A_new_video_is_read_back_with_no_note_location()
     {
-        var id = await AddAsync(Video.Create(ProviderId));
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
 
         var video = await ReadAsync(id);
 
@@ -28,9 +35,9 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     [Fact]
     public async Task A_note_location_is_read_back()
     {
-        var id = await AddAsync(Video.Create(ProviderId));
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
 
-        await ChangeAsync(id, video => video.DetailsFetched(Note));
+        await ChangeAsync(id, FetchDetails);
 
         Assert.Equal(Note, (await ReadAsync(id)).NoteLocation);
     }
@@ -38,20 +45,25 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     [Fact]
     public async Task A_failure_keeps_the_reason_and_clears_the_note_location()
     {
-        var id = await AddAsync(Video.Create(ProviderId));
-        await ChangeAsync(id, video => video.DetailsFetched(Note));
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
+        await ChangeAsync(id, FetchDetails);
 
-        await ChangeAsync(id, video => video.Failed("The download was refused."));
+        await ChangeAsync(id, video =>
+        {
+            video.JobClaimed(JobKind.Download, _clock);
+            video.JobGaveUp(JobKind.Download, Error, _clock);
+            video.Failed();
+        });
 
         var video = await ReadAsync(id);
-        Assert.Equal((VideoState.Failed, "The download was refused."), (video.State, video.FailureReason));
+        Assert.Equal((VideoState.Failed, Error), (video.State, video.FailureReason));
         Assert.Null(video.NoteLocation);
     }
 
     [Fact]
     public async Task A_new_videos_event_reads_the_id_the_database_gave()
     {
-        var video = Video.Create(ProviderId);
+        var video = Video.Create(ProviderId, _clock);
         var id = await AddAsync(video);
 
         var filed = Assert.IsType<VideoCreatedEvent>(Assert.Single(((IHasDomainEvents)video).DomainEvents));
@@ -63,30 +75,199 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     [Fact]
     public async Task A_saved_videos_events_carry_its_id()
     {
-        var id = await AddAsync(Video.Create(ProviderId));
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
 
         await ChangeAsync(id, video =>
         {
-            video.DetailsFetched(Note);
-            video.AudioDownloaded();
-            video.Transcribed();
-            video.Submitted();
-            video.Failed("The download was refused.");
-            video.Deleting();
+            FetchDetails(video);
+            video.JobClaimed(JobKind.Download, _clock);
+            video.AudioDownloaded(_clock);
+            video.JobClaimed(JobKind.Transcription, _clock);
+            video.Transcribed(_clock);
+            video.Submitted(_clock);
+            video.JobClaimed(JobKind.Details, _clock);
+            video.JobReleased(JobKind.Details, null, _clock);
+            video.JobClaimed(JobKind.Details, _clock);
+            video.JobAttemptFailed(JobKind.Details, Error, _clock);
+            _clock.Advance(TimeSpan.FromMinutes(1));
+            video.JobClaimed(JobKind.Details, _clock);
+            video.JobGaveUp(JobKind.Details, Error, _clock);
+            video.Failed();
+            video.Deleting(_clock);
+            video.JobClaimed(JobKind.Delete, _clock);
             video.Deleted();
 
             Assert.Equal(
                 [
+                    new JobClaimedEvent(id, JobKind.Details),
                     new VideoDetailsFetchedEvent(id),
+                    new JobClaimedEvent(id, JobKind.Download),
                     new AudioDownloadedEvent(id),
+                    new JobClaimedEvent(id, JobKind.Transcription),
                     new VideoTranscribedEvent(id),
                     new VideoSubmittedEvent(id),
+                    new JobClaimedEvent(id, JobKind.Details),
+                    new JobReleasedEvent(id, JobKind.Details),
+                    new JobClaimedEvent(id, JobKind.Details),
+                    new JobAttemptFailedEvent(id, JobKind.Details),
+                    new JobClaimedEvent(id, JobKind.Details),
+                    new JobGaveUpEvent(id, JobKind.Details),
                     new VideoFailedEvent(id),
                     new VideoDeletingEvent(id),
+                    new JobClaimedEvent(id, JobKind.Delete),
                     new VideoDeletedEvent(video),
                 ],
                 ((IHasDomainEvents)video).DomainEvents);
         });
+    }
+
+    [Fact]
+    public async Task A_new_videos_jobs_are_saved_with_it()
+    {
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
+
+        var video = await ReadAsync(id);
+
+        Assert.Equal(
+            [
+                (JobKind.Details, JobState.Waiting, _clock.Now),
+                (JobKind.Download, JobState.Waiting, _clock.Now),
+                (JobKind.Transcription, JobState.Waiting, _clock.Now),
+            ],
+            video.Jobs.OrderBy(job => job.Kind).Select(job => (job.Kind, job.State, job.EarliestStart)));
+        Assert.All(video.Jobs, job => Assert.NotEqual(default, job.Id));
+    }
+
+    [Fact]
+    public async Task All_a_running_job_holds_is_read_back()
+    {
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
+        await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
+        var started = _clock.Now;
+        _clock.Advance(TimeSpan.FromSeconds(10));
+
+        await ChangeAsync(id, video =>
+        {
+            video.JobLeaseRenewed(JobKind.Details, _clock);
+            video.JobProgressReported(JobKind.Details, new JobProgress(40), "Asking YouTube.");
+        });
+
+        var job = await ReadJobAsync(id, JobKind.Details);
+        Assert.Equal(
+            (JobState.Running, 1, started, _clock.Now.AddMinutes(1), new JobProgress(40), "Asking YouTube."),
+            (job.State, job.Attempts, job.StartedOn, job.LeaseUntil, job.Progress, job.Message));
+        Assert.NotNull(job.UpdatedBy);
+    }
+
+    [Fact]
+    public async Task How_a_failed_attempt_went_is_read_back()
+    {
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
+        await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
+        _clock.Advance(TimeSpan.FromSeconds(3));
+
+        await ChangeAsync(id, video => video.JobAttemptFailed(JobKind.Details, Error, _clock));
+
+        var job = await ReadJobAsync(id, JobKind.Details);
+        Assert.Equal(
+            (JobState.Waiting, _clock.Now.AddMinutes(1), TimeSpan.FromSeconds(3), Error),
+            (job.State, job.EarliestStart, job.Duration, job.LastError));
+        Assert.Null(job.LeaseUntil);
+        Assert.Null(job.Progress);
+    }
+
+    [Fact]
+    public async Task Submitting_again_replaces_the_saved_jobs()
+    {
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
+        var old = (await ReadAsync(id)).Jobs.Select(job => job.Id).ToList();
+
+        await ChangeAsync(id, video => video.Submitted(_clock));
+
+        var jobs = (await ReadAsync(id)).Jobs;
+        Assert.Equal(3, jobs.Count);
+        Assert.Empty(jobs.Select(job => job.Id).Intersect(old));
+    }
+
+    [Fact]
+    public async Task A_delete_adds_its_job_and_a_finished_one_leaves_none()
+    {
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
+
+        await ChangeAsync(id, video => video.Deleting(_clock));
+        Assert.Equal(4, (await ReadAsync(id)).Jobs.Count);
+        await ChangeAsync(id, video =>
+        {
+            video.JobClaimed(JobKind.Delete, _clock);
+            video.Deleted();
+        });
+
+        Assert.Empty((await ReadAsync(id)).Jobs);
+    }
+
+    [Fact]
+    public async Task A_listed_video_comes_with_its_jobs()
+    {
+        await AddAsync(Video.Create(ProviderId, _clock));
+
+        await using var scope = App.Services.CreateAsyncScope();
+        var videos = scope.ServiceProvider.GetRequiredService<IReadRepository<Video>>();
+
+        Assert.Equal(3, Assert.Single(await videos.ListAsync(Cancellation)).Jobs.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Saving_a_jobs_progress_or_lease_does_not_put_back_what_changed_meanwhile(bool renewal)
+    {
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
+        await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
+        await using var scope = App.Services.CreateAsyncScope();
+        var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
+        var loadedBefore = (await videos.GetByIdAsync(id, Cancellation))!;
+        await ChangeAsync(id, video => video.Deleting(_clock));
+
+        if (renewal)
+        {
+            loadedBefore.JobLeaseRenewed(JobKind.Details, _clock);
+        }
+        else
+        {
+            loadedBefore.JobProgressReported(JobKind.Details, new JobProgress(40), null);
+        }
+
+        await videos.UpdateAsync(loadedBefore, Cancellation);
+
+        var video = await ReadAsync(id);
+        Assert.Equal(VideoState.Deleting, video.State);
+        Assert.Equal(JobState.Stopped, video.Jobs.Single(job => job.Kind == JobKind.Details).State);
+        Assert.Equal(4, video.Jobs.Count);
+    }
+
+    [Fact]
+    public async Task The_database_refuses_a_second_running_job_of_one_kind()
+    {
+        var first = await AddAsync(Video.Create(ProviderId, _clock));
+        var second = await AddAsync(Video.Create(OtherProviderId, _clock));
+        await ChangeAsync(first, video => video.JobClaimed(JobKind.Details, _clock));
+
+        await Assert.ThrowsAsync<DbUpdateException>(
+            () => ChangeAsync(second, video => video.JobClaimed(JobKind.Details, _clock)));
+    }
+
+    [Fact]
+    public async Task A_refused_duplicate_leaves_nothing_behind_for_a_later_save()
+    {
+        await using var scope = App.Services.CreateAsyncScope();
+        var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
+        await AddAsync(Video.Create(ProviderId, _clock));
+        await Assert.ThrowsAsync<DuplicateException>(
+            () => videos.AddAsync(Video.Create(ProviderId, _clock), Cancellation));
+
+        await videos.AddAsync(Video.Create(OtherProviderId, _clock), Cancellation);
+
+        Assert.Equal(2, await videos.CountAsync(Cancellation));
     }
 
     private async Task<VideoId> AddAsync(Video video)
@@ -106,6 +287,15 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         change(video);
         await videos.UpdateAsync(video, Cancellation);
     }
+
+    private void FetchDetails(Video video)
+    {
+        video.JobClaimed(JobKind.Details, _clock);
+        video.DetailsFetched(Note, _clock);
+    }
+
+    private async Task<Job> ReadJobAsync(VideoId id, JobKind kind) =>
+        (await ReadAsync(id)).Jobs.Single(job => job.Kind == kind);
 
     private async Task<Video> ReadAsync(VideoId id)
     {

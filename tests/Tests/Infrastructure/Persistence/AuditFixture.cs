@@ -22,5 +22,6 @@ public sealed class AuditFixture(PostgresContainer postgres) : ApiTest(postgres)
         Assert.InRange(video.CreatedOn, before, TimeProvider.System.GetUtcNow().UtcDateTime);
         Assert.Null(video.UpdatedBy);
         Assert.Null(video.UpdatedOn);
+        Assert.All(video.Jobs, job => Assert.Equal("owner", job.CreatedBy));
     }
 }
