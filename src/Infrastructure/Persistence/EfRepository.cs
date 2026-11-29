@@ -28,11 +28,11 @@ internal sealed class EfRepository<T>(VideomaticDbContext database)
 
     /// <summary>
     /// Writes only what changed of what was loaded here, so that saving one Job's progress or lease does
-    /// not put the rest of its Video back as it was. A versioned aggregate's own row is written whatever
-    /// changed, so that the database checks the version and refuses one saved since it was loaded.
+    /// not put the rest of its Video back as it was. A concurrency token, such as a Video's state, is written
+    /// even when unchanged, so that the database refuses the save if it has changed since it was loaded.
     /// </summary>
     /// <exception cref="InvalidOperationException">The aggregate is not tracked.</exception>
-    /// <exception cref="DbUpdateConcurrencyException">The aggregate was saved since it was loaded.</exception>
+    /// <exception cref="DbUpdateConcurrencyException">What was loaded has since changed or gone.</exception>
     public override Task<int> UpdateAsync(T entity, CancellationToken cancellationToken = default)
     {
         var entry = _database.Entry(entity);
@@ -41,10 +41,10 @@ internal sealed class EfRepository<T>(VideomaticDbContext database)
             throw new InvalidOperationException("The aggregate given to update was not loaded for changing.");
         }
 
-        // A version is checked only when its row is written, which a change to a child alone would not do.
-        foreach (var version in entry.Properties.Where(property => property.Metadata.IsConcurrencyToken))
+        // A token is checked only when its row is written, which a change to a child alone would not do.
+        foreach (var token in entry.Properties.Where(property => property.Metadata.IsConcurrencyToken))
         {
-            version.IsModified = true;
+            token.IsModified = true;
         }
 
         WriteChangedValuesWhole();

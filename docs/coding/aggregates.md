@@ -104,26 +104,9 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
   2. does nothing, and raises nothing, if a value is already what it is being set to,
   3. checks through one private guard that the change is allowed, even when the status stays the same,
   4. sets the fields,
-  5. raises its [domain event](domain-events.md) with `RegisterDomainEvent`, or through `Changed` in an aggregate with a [version](#versions).
+  5. raises its [domain event](domain-events.md) with `RegisterDomainEvent`.
 - A change that is not allowed throws a `DomainException`. It never does nothing quietly.
 - A method that changes no state checks the state it needs.
 - `Create` and every change raise an event. An exception, such as a progress number, is agreed first.
 - An aggregate has no validator. It checks its own input.
 - A method that needs the time takes a `TimeProvider`, which is required, and reads it once.
-
-## Versions
-
-An aggregate that more than one may change at once counts its changes, so that [one saved meanwhile](persistence.md#versions) is not saved over:
-
-```csharp
-public int Version { get; private set; }
-
-private void Changed(IDomainEvent domainEvent)
-{
-    Version++;
-    RegisterDomainEvent(domainEvent);
-}
-```
-
-- Every change after `Create` ends in `Changed`, in place of `RegisterDomainEvent`.
-- A change that must never make another be refused, such as a progress number, is agreed first and leaves the version as it is.

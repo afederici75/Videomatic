@@ -34,17 +34,6 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     }
 
     [Fact]
-    public async Task A_version_is_read_back()
-    {
-        var id = await AddAsync(Video.Create(ProviderId, _clock));
-
-        await ChangeAsync(id, FetchDetails);
-
-        // The claim, then the details.
-        Assert.Equal(2, (await ReadAsync(id)).Version);
-    }
-
-    [Fact]
     public async Task A_note_location_is_read_back()
     {
         var id = await AddAsync(Video.Create(ProviderId, _clock));
@@ -312,22 +301,6 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         Assert.Equal(JobState.Stopped, (await ReadJobAsync(id, JobKind.Details)).State);
     }
 
-    [Fact]
-    public async Task A_second_claim_of_one_job_is_refused()
-    {
-        var id = await AddAsync(Video.Create(ProviderId, _clock));
-        await using var second = await LoadAsync(id);
-        await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
-        var claimed = _clock.Now;
-        _clock.Advance(TimeSpan.FromSeconds(10));
-
-        second.Video.JobClaimed(JobKind.Details, _clock);
-
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(second.SaveAsync);
-        var job = await ReadJobAsync(id, JobKind.Details);
-        Assert.Equal((1, (DateTimeOffset?)claimed), (job.Attempts, job.StartedOn));
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -340,7 +313,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
 
         DeleteOrSubmit(second.Video, delete);
 
-        // Its new Jobs are refused as second ones of their kinds, before the version is looked at.
+        // Its new Jobs are refused as second ones of their kinds, before the state is looked at.
         await Assert.ThrowsAsync<DbUpdateException>(second.SaveAsync);
         Assert.Equal(saved, await SavedJobIdsAsync(id));
     }
@@ -377,29 +350,6 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         Assert.Equal(
             (JobState.Stopped, (DateTimeOffset?)null, new JobProgress(0, "Stopped")),
             (job.State, job.LeaseUntil, job.Progress));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_jobs_progress_or_lease_loaded_before_another_claim_is_refused(bool renewal)
-    {
-        var id = await AddAsync(Video.Create(ProviderId, _clock));
-        await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
-        await using var first = await LoadAsync(id);
-        // Its lease runs out, so another takes the Job over.
-        _clock.Advance(TimeSpan.FromMinutes(2));
-        await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
-        var claimed = _clock.Now;
-        _clock.Advance(TimeSpan.FromSeconds(10));
-
-        ReportOrRenew(first.Video, renewal);
-
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(first.SaveAsync);
-        var job = await ReadJobAsync(id, JobKind.Details);
-        Assert.Equal(
-            (2, (DateTimeOffset?)claimed.AddMinutes(1), new JobProgress(0, "Starting")),
-            (job.Attempts, job.LeaseUntil, job.Progress));
     }
 
     [Theory]
@@ -556,7 +506,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         }
     }
 
-    // The two changes that leave the version as it is.
+    // The two changes made while a Job runs, which leave the state as it is.
     private void ReportOrRenew(Video video, bool renewal)
     {
         if (renewal)
