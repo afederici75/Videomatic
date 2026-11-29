@@ -26,6 +26,7 @@ public static class VideoAssert
     private static object?[] Everything(Video video) =>
     [
         video.State,
+        video.Version,
         video.NoteLocation,
         video.FailureReason,
         EventsOf(video).Count,

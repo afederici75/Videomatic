@@ -168,6 +168,7 @@ A Job holds its kind (details, download, transcription or Delete), state, attemp
 - A Job is claimed only in the state that calls for it: details when Submitted, download when Details fetched, transcription when Audio downloaded, delete when Deleting.
 - An import Job has 3 attempts, waiting 1 minute and then 5. The delete Job has no last attempt: it waits 1 minute, then 5 each time. A lease lasts 1 minute. The delays were picked, not measured.
 - A Job's waiting time counts from when it becomes the next one.
+- A Video has a version, raised by every change but a progress report and a lease renewal.
 - A Job's progress is a percentage with a message, and it always has one: 0 and "Waiting" when added or waiting for another attempt, 0 and "Starting" when claimed, 100 and "Done" when it succeeds. A released Job says why it waits. One that gives up or is stopped keeps the percentage it reached.
 - Job events carry the `VideoId` and the `JobId`. A Job being added, succeeding or stopping files no event of its own.
 
@@ -184,7 +185,15 @@ The details command creates the note and the transcription command adds the Tran
 ### Queue and events
 
 - Our own outbox and Job table. No queue library or broker.
-- An event handler does no slow work and never sends a command. The worker claims a Job through its Video and sends the command for its kind. A Video and its Jobs are saved in one transaction, which writes only what changed.
+- An event handler does no slow work and never sends a command. The worker claims a Job through its Video and sends the command for its kind. A Video and its Jobs are saved in one transaction, which writes only what changed, and always the Video's row.
+- The database refuses to save a Video whose version changed since it was loaded, progress and lease renewals included. A second Delete or new submission is refused too, as it adds a Job of a kind the Video already has. Nothing retries a refused save:
+
+  | Whose save is refused | What happens |
+  |---|---|
+  | Worker saving a result, progress or a lease | dropped |
+  | Worker claiming a Job | it looks again shortly |
+  | Event handler | the event is delivered again |
+  | `delete` or `add` | "The Video changed meanwhile. Try again." (should be rare, not measured) |
 - Outbox rows are written with the state change, delivered right after saving with a check every few seconds, and deleted after 7 days. A handler's changes and "delivered" are saved together.
 - A claim is a lease of about 1 minute, renewed while the work runs. A unique index allows one Running Job per lane.
 - The worker gives up a Job whose lease expired on the last attempt. The delete Job has no last attempt.

@@ -110,3 +110,20 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
 - `Create` and every change raise an event. An exception, such as a progress number, is agreed first.
 - An aggregate has no validator. It checks its own input.
 - A method that needs the time takes a `TimeProvider`, which is required, and reads it once.
+
+## Versions
+
+An aggregate that more than one may change at once counts its changes, so that [one saved meanwhile](persistence.md#versions) is not saved over:
+
+```csharp
+public int Version { get; private set; }
+
+private void Changed(IDomainEvent domainEvent)
+{
+    Version++;
+    RegisterDomainEvent(domainEvent);
+}
+```
+
+- Every change after `Create` ends in `Changed`, in place of `RegisterDomainEvent`.
+- A change that must never make another be refused, such as a progress number, is agreed first and leaves the version as it is.

@@ -18,6 +18,8 @@ internal sealed class VideoConfiguration : IEntityTypeConfiguration<Video>
         builder.Property(video => video.State).HasConversion<string>().HasMaxLength(EnumNameLength);
         builder.ComplexProperty(video => video.NoteLocation, location => location.Property(x => x.Value));
         builder.Property(video => video.FailureReason);
+        // A save is refused if the version in the database is not the one loaded.
+        builder.Property(video => video.Version).IsConcurrencyToken();
         // A Job goes with its Video: loaded with it, and removed once the Video drops it.
         builder.HasMany(video => video.Jobs).WithOne().HasForeignKey(JobConfiguration.VideoIdProperty).IsRequired();
         builder.Navigation(video => video.Jobs).AutoInclude();

@@ -17,7 +17,7 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129195329_AddJobs";
+    public override string LastMigrationId => "20261129201350_AddVideoVersion";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -132,6 +132,10 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime?>("UpdatedOn")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer");
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "NoteLocation", "Videomatic.Domain.Videos.Video.NoteLocation#NoteLocation", b1 =>
                     {

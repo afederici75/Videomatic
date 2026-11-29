@@ -37,6 +37,54 @@ public sealed class VideoFixture
     }
 
     [Fact]
+    public void Every_change_but_progress_and_lease_renewal_raises_the_version()
+    {
+        var video = Video.Create(Id, _clock);
+        Assert.Equal(0, video.Version);
+
+        Raises(() => video.JobClaimed(JobKind.Details, _clock));
+        Raises(() => video.JobReleased(JobKind.Details, null, _clock));
+        Raises(() => video.JobClaimed(JobKind.Details, _clock));
+        Raises(() => video.JobAttemptFailed(JobKind.Details, Error, _clock));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        Raises(() => video.JobClaimed(JobKind.Details, _clock));
+        Raises(() => video.DetailsFetched(Note, _clock));
+        Raises(() => video.JobClaimed(JobKind.Download, _clock));
+        Raises(() => video.AudioDownloaded(_clock));
+        Raises(() => video.JobClaimed(JobKind.Transcription, _clock));
+        Raises(() => video.Transcribed(_clock));
+        Raises(() => video.Submitted(_clock));
+        // Nothing but its Jobs differs, yet it is a change.
+        Raises(() => video.Submitted(_clock));
+        Raises(() => video.JobClaimed(JobKind.Details, _clock));
+        Raises(() => video.JobGaveUp(JobKind.Details, Error, _clock));
+        Raises(video.Failed);
+        Raises(() => video.Deleting(_clock));
+        Raises(() => video.JobClaimed(JobKind.Delete, _clock));
+        Raises(video.Deleted);
+
+        void Raises(Action change)
+        {
+            var before = video.Version;
+            change();
+            Assert.Equal(before + 1, video.Version);
+        }
+    }
+
+    [Fact]
+    public void Progress_and_lease_renewal_leave_the_version_as_it_is()
+    {
+        var video = Video.Create(Id, _clock);
+        video.JobClaimed(JobKind.Details, _clock);
+        var claimed = video.Version;
+
+        video.JobLeaseRenewed(JobKind.Details, _clock);
+        video.JobProgressReported(JobKind.Details, new JobProgress(40, "Asking YouTube."));
+
+        Assert.Equal(claimed, video.Version);
+    }
+
+    [Fact]
     public void A_video_needs_the_providers_id()
     {
         Assert.Throws<DomainException>(() => Video.Create(null!, _clock));

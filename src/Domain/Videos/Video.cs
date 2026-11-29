@@ -16,6 +16,12 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     /// <summary>Why the Import failed.</summary>
     public string? FailureReason { get; private set; }
 
+    /// <summary>
+    /// How many times the Video has changed, progress and lease renewals aside. The database refuses to save
+    /// a Video whose version is no longer the one it was loaded with.
+    /// </summary>
+    public int Version { get; private set; }
+
     private readonly List<Job> _jobs = [];
 
     /// <summary>The work on the Video, at most one Job of each kind. A Deleted Video has none.</summary>
@@ -49,7 +55,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         FailureReason = null;
         _jobs.Clear();
         AddImportJobs(now);
-        RegisterDomainEvent(new VideoSubmittedEvent(Id));
+        Changed(new VideoSubmittedEvent(Id));
     }
 
     /// <summary>The details are in the Video note.</summary>
@@ -67,7 +73,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         NoteLocation = noteLocation;
         job.Succeeded(now);
         JobOfKind(JobKind.Download).BecameNext(now);
-        RegisterDomainEvent(new VideoDetailsFetchedEvent(Id));
+        Changed(new VideoDetailsFetchedEvent(Id));
     }
 
     /// <summary>The audio is on disk.</summary>
@@ -79,7 +85,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         ChangeState(VideoState.AudioDownloaded);
         job.Succeeded(now);
         JobOfKind(JobKind.Transcription).BecameNext(now);
-        RegisterDomainEvent(new AudioDownloadedEvent(Id));
+        Changed(new AudioDownloadedEvent(Id));
     }
 
     /// <summary>The Transcript is in the Video note, which finishes the Import.</summary>
@@ -90,7 +96,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         var job = RunningJob(JobKind.Transcription);
         ChangeState(VideoState.Ready);
         job.Succeeded(now);
-        RegisterDomainEvent(new VideoTranscribedEvent(Id));
+        Changed(new VideoTranscribedEvent(Id));
     }
 
     /// <summary>The Import has stopped on its own, for the reason its Failed Job gives.</summary>
@@ -103,7 +109,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         FailureReason = failed.LastError;
         NoteLocation = null;
         StopUnfinishedJobs();
-        RegisterDomainEvent(new VideoFailedEvent(Id));
+        Changed(new VideoFailedEvent(Id));
     }
 
     /// <summary>A Delete is under way. The note location stays, as the Delete has the note to remove.</summary>
@@ -115,7 +121,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         FailureReason = null;
         StopUnfinishedJobs();
         _jobs.Add(Job.Create(JobKind.Delete, now));
-        RegisterDomainEvent(new VideoDeletingEvent(Id));
+        Changed(new VideoDeletingEvent(Id));
     }
 
     /// <summary>The Delete has finished.</summary>
@@ -125,7 +131,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         RunningJob(JobKind.Delete);
         ChangeState(VideoState.Deleted);
         _jobs.Clear();
-        RegisterDomainEvent(new VideoDeletedEvent(this));
+        Changed(new VideoDeletedEvent(this));
     }
 
     /// <summary>A worker starts an attempt at the Job the Video's state calls for.</summary>
@@ -140,7 +146,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         }
 
         job.Claimed(now);
-        RegisterDomainEvent(new JobClaimedEvent(Id, job.Id));
+        Changed(new JobClaimedEvent(Id, job.Id));
     }
 
     /// <summary>The worker is still at it. It files no event.</summary>
@@ -160,7 +166,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         var job = JobOfKind(kind);
         job.AttemptFailed(error, timeProvider.GetUtcNow());
         // A Job that gave up files only that.
-        RegisterDomainEvent(job.State == JobState.Failed
+        Changed(job.State == JobState.Failed
             ? new JobGaveUpEvent(Id, job.Id)
             : new JobAttemptFailedEvent(Id, job.Id));
     }
@@ -171,7 +177,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     {
         var job = JobOfKind(kind);
         job.GaveUp(error, timeProvider.GetUtcNow());
-        RegisterDomainEvent(new JobGaveUpEvent(Id, job.Id));
+        Changed(new JobGaveUpEvent(Id, job.Id));
     }
 
     /// <summary>The attempt is handed back unused, as when the app shuts down.</summary>
@@ -183,7 +189,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     {
         var job = JobOfKind(kind);
         job.Released(message, timeProvider.GetUtcNow());
-        RegisterDomainEvent(new JobReleasedEvent(Id, job.Id));
+        Changed(new JobReleasedEvent(Id, job.Id));
     }
 
     private static readonly IReadOnlyList<JobKind> ImportKinds =
@@ -235,6 +241,14 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         }
 
         State = target;
+    }
+
+    // How every change after Create ends, so that none can be saved over one made meanwhile. A progress
+    // report and a lease renewal do not come here: they must never make a result or a Delete be refused.
+    private void Changed(IDomainEvent domainEvent)
+    {
+        Version++;
+        RegisterDomainEvent(domainEvent);
     }
 
     private Job JobOfKind(JobKind kind) => _jobs.SingleOrDefault(job => job.Kind == kind)
