@@ -45,7 +45,7 @@ public sealed class UnitOfWorkFixture(PostgresContainer postgres) : ApiTest(post
             async cancellationToken =>
             {
                 var id = new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk");
-                await videos.AddAsync(Video.Create(id, "https://youtu.be/BaOAjmj1Sdk"), cancellationToken);
+                await videos.AddAsync(Video.Create(id), cancellationToken);
                 return end();
             },
             Cancellation);

@@ -17,7 +17,7 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261127162524_AddVideos";
+    public override string LastMigrationId => "20261128165543_RemoveVideoAddress";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -35,10 +35,6 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer");
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
-
-                b.Property<string>("Address")
-                    .IsRequired()
-                    .HasColumnType("text");
 
                 b.Property<string>("CreatedBy")
                     .IsRequired()

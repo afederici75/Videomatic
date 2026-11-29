@@ -3,7 +3,7 @@
 One person's library of videos and their transcripts, read in Obsidian.
 What it does and how it is being built: [the first slice](docs/first-slice.md).
 
-So far the app takes a YouTube address and lists the video as Importing. Nothing is imported yet.
+So far the app takes a YouTube address and lists the video as Submitted. Nothing is imported yet.
 
 ## Needs
 

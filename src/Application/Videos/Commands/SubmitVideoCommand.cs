@@ -20,7 +20,7 @@ public sealed record SubmitVideoCommand(string Address) : ICommand<Result<Submit
             SubmitVideoCommand command, CancellationToken cancellationToken)
         {
             var providerVideoId = ProviderVideoId.Parse(command.Address);
-            var video = Video.Create(providerVideoId, providerVideoId.ToAddress());
+            var video = Video.Create(providerVideoId);
             // Saves at once, which is when the database gives the Video its ID.
             await _videos.AddAsync(video, cancellationToken);
             return Result.Created(SubmitVideoResponse.From(video));

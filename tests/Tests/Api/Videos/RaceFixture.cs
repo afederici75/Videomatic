@@ -15,8 +15,8 @@ public sealed class RaceFixture(PostgresContainer postgres) : ApiTest(postgres)
         await using (var insert = new NpgsqlCommand(
             """
             INSERT INTO "Videos"
-                ("Address", "State", "ProviderVideoId_Provider", "ProviderVideoId_Value", "CreatedBy", "CreatedOn")
-            VALUES ('https://www.youtube.com/watch?v=BaOAjmj1Sdk', 'Importing', 'YouTube', 'BaOAjmj1Sdk', 'other', now())
+                ("State", "ProviderVideoId_Provider", "ProviderVideoId_Value", "CreatedBy", "CreatedOn")
+            VALUES ('Submitted', 'YouTube', 'BaOAjmj1Sdk', 'other', now())
             """,
             other,
             transaction))
