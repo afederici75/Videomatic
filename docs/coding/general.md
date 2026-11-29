@@ -27,6 +27,7 @@ These hold for every type. Each kind of type also has its own guide:
 - Time comes from `TimeProvider`. A point in time is a `DateTimeOffset` in UTC.
 - Log through source-generated methods.
 - No magic strings or numbers.
+- An enumeration numbers its members from 0, leaving none out, and writes each number.
 - What is not meant to change is typed read-only, such as `IReadOnlyList<T>` or `IReadOnlyDictionary<TKey, TValue>`, its values too.
 - Private constants, static tables, properties and methods go below the public and internal members, so a class opens with what it does. Only a constructor that Entity Framework requires comes after them. A dependency's field, and the field behind a property, stay at the top or beside that property.
 - Use `[DebuggerDisplay]` to help debugging. Only [typed IDs](typed-ids.md) override `ToString()`.

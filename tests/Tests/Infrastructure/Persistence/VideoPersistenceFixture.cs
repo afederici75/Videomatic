@@ -7,6 +7,7 @@ using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.SharedKernel;
 using Videomatic.SharedKernel.CQRS;
 using Videomatic.SharedKernel.Events;
+using static Videomatic.Tests.Support.VideoAssert;
 
 namespace Videomatic.Tests.Infrastructure.Persistence;
 
@@ -79,12 +80,35 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
 
         await ChangeAsync(id, video =>
         {
+            var (details, download, transcription) = (
+                SavedIdOf(video, JobKind.Details),
+                SavedIdOf(video, JobKind.Download),
+                SavedIdOf(video, JobKind.Transcription));
+
             FetchDetails(video);
             video.JobClaimed(JobKind.Download, _clock);
             video.AudioDownloaded(_clock);
             video.JobClaimed(JobKind.Transcription, _clock);
             video.Transcribed(_clock);
             video.Submitted(_clock);
+
+            Assert.Equal(
+                [
+                    new JobClaimedEvent(id, details),
+                    new VideoDetailsFetchedEvent(id),
+                    new JobClaimedEvent(id, download),
+                    new AudioDownloadedEvent(id),
+                    new JobClaimedEvent(id, transcription),
+                    new VideoTranscribedEvent(id),
+                    new VideoSubmittedEvent(id),
+                ],
+                EventsOf(video));
+        });
+
+        await ChangeAsync(id, video =>
+        {
+            var details = SavedIdOf(video, JobKind.Details);
+
             video.JobClaimed(JobKind.Details, _clock);
             video.JobReleased(JobKind.Details, null, _clock);
             video.JobClaimed(JobKind.Details, _clock);
@@ -94,30 +118,29 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
             video.JobGaveUp(JobKind.Details, Error, _clock);
             video.Failed();
             video.Deleting(_clock);
-            video.JobClaimed(JobKind.Delete, _clock);
-            video.Deleted();
 
             Assert.Equal(
                 [
-                    new JobClaimedEvent(id, JobKind.Details),
-                    new VideoDetailsFetchedEvent(id),
-                    new JobClaimedEvent(id, JobKind.Download),
-                    new AudioDownloadedEvent(id),
-                    new JobClaimedEvent(id, JobKind.Transcription),
-                    new VideoTranscribedEvent(id),
-                    new VideoSubmittedEvent(id),
-                    new JobClaimedEvent(id, JobKind.Details),
-                    new JobReleasedEvent(id, JobKind.Details),
-                    new JobClaimedEvent(id, JobKind.Details),
-                    new JobAttemptFailedEvent(id, JobKind.Details),
-                    new JobClaimedEvent(id, JobKind.Details),
-                    new JobGaveUpEvent(id, JobKind.Details),
+                    new JobClaimedEvent(id, details),
+                    new JobReleasedEvent(id, details),
+                    new JobClaimedEvent(id, details),
+                    new JobAttemptFailedEvent(id, details),
+                    new JobClaimedEvent(id, details),
+                    new JobGaveUpEvent(id, details),
                     new VideoFailedEvent(id),
                     new VideoDeletingEvent(id),
-                    new JobClaimedEvent(id, JobKind.Delete),
-                    new VideoDeletedEvent(video),
                 ],
-                ((IHasDomainEvents)video).DomainEvents);
+                EventsOf(video));
+        });
+
+        await ChangeAsync(id, video =>
+        {
+            var delete = SavedIdOf(video, JobKind.Delete);
+
+            video.JobClaimed(JobKind.Delete, _clock);
+            video.Deleted();
+
+            Assert.Equal([new JobClaimedEvent(id, delete), new VideoDeletedEvent(video)], EventsOf(video));
         });
     }
 
@@ -149,13 +172,13 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         await ChangeAsync(id, video =>
         {
             video.JobLeaseRenewed(JobKind.Details, _clock);
-            video.JobProgressReported(JobKind.Details, new JobProgress(40), "Asking YouTube.");
+            video.JobProgressReported(JobKind.Details, new JobProgress(40, "Asking YouTube."));
         });
 
         var job = await ReadJobAsync(id, JobKind.Details);
         Assert.Equal(
-            (JobState.Running, 1, started, _clock.Now.AddMinutes(1), new JobProgress(40), "Asking YouTube."),
-            (job.State, job.Attempts, job.StartedOn, job.LeaseUntil, job.Progress, job.Message));
+            (JobState.Running, 1, started, _clock.Now.AddMinutes(1), new JobProgress(40, "Asking YouTube.")),
+            (job.State, job.Attempts, job.StartedOn, job.LeaseUntil, job.Progress));
         Assert.NotNull(job.UpdatedBy);
     }
 
@@ -173,7 +196,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
             (JobState.Waiting, _clock.Now.AddMinutes(1), TimeSpan.FromSeconds(3), Error),
             (job.State, job.EarliestStart, job.Duration, job.LastError));
         Assert.Null(job.LeaseUntil);
-        Assert.Null(job.Progress);
+        Assert.Equal(new JobProgress(0, "Waiting"), job.Progress);
     }
 
     [Fact]
@@ -236,7 +259,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         }
         else
         {
-            loadedBefore.JobProgressReported(JobKind.Details, new JobProgress(40), null);
+            loadedBefore.JobProgressReported(JobKind.Details, new JobProgress(40, "Asking YouTube."));
         }
 
         await videos.UpdateAsync(loadedBefore, Cancellation);
@@ -270,6 +293,13 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         await videos.AddAsync(Video.Create(OtherProviderId, _clock), Cancellation);
 
         Assert.Equal(2, await videos.CountAsync(Cancellation));
+    }
+
+    private static JobId SavedIdOf(Video video, JobKind kind)
+    {
+        var id = JobOf(video, kind).Id;
+        Assert.NotEqual(default, id);
+        return id;
     }
 
     private async Task<VideoId> AddAsync(Video video)

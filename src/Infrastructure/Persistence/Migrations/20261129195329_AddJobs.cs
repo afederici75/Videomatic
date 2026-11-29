@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Videomatic.Infrastructure.Persistence.Migrations;
 
 /// <inheritdoc />
-public partial class _20261129164924_AddJobs : Migration
+public partial class _20261129195329_AddJobs : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -25,10 +25,10 @@ public partial class _20261129164924_AddJobs : Migration
                 LeaseUntil = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 StartedOn = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 Duration = table.Column<TimeSpan>(type: "interval", nullable: true),
-                Message = table.Column<string>(type: "text", nullable: true),
                 LastError = table.Column<string>(type: "text", nullable: true),
                 VideoId = table.Column<int>(type: "integer", nullable: false),
-                Progress_Percent = table.Column<int>(type: "integer", nullable: true),
+                Progress_Message = table.Column<string>(type: "text", nullable: false),
+                Progress_Percent = table.Column<int>(type: "integer", nullable: false),
                 CreatedBy = table.Column<string>(type: "text", nullable: false),
                 CreatedOn = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                 UpdatedBy = table.Column<string>(type: "text", nullable: true),
@@ -61,8 +61,10 @@ public partial class _20261129164924_AddJobs : Migration
         // Videos added before there were Jobs get the three an Import needs.
         migrationBuilder.Sql(
             """
-            INSERT INTO "Jobs" ("VideoId", "Kind", "State", "Attempts", "EarliestStart", "CreatedBy", "CreatedOn")
-            SELECT "Videos"."Id", kinds.kind, 'Waiting', 0, now(), "Videos"."CreatedBy", now()
+            INSERT INTO "Jobs" ("VideoId", "Kind", "State", "Attempts", "EarliestStart", "Progress_Percent",
+                "Progress_Message", "CreatedBy", "CreatedOn")
+            SELECT "Videos"."Id", kinds.kind, 'Waiting', 0, now(), 0,
+                'Waiting', "Videos"."CreatedBy", now()
             FROM "Videos"
             CROSS JOIN (VALUES (1, 'Details'), (2, 'Download'), (3, 'Transcription')) AS kinds (position, kind)
             WHERE "Videos"."State" = 'Submitted'

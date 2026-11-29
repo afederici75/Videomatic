@@ -154,13 +154,13 @@ A Video changes only through these. Any other change throws. `VideoCreatedEvent`
 | `Deleting()` | Submitted, Details fetched, Audio downloaded, Ready, Failed | Deleting | `VideoDeletingEvent` | forgets the reason | stops the Waiting and Running ones, adds the delete Job |
 | `Deleted()` | Deleting, with the delete Job Running | Deleted | `VideoDeletedEvent` | keeps the note location | drops them all |
 
-A Job holds its kind (details, download, transcription or Delete), state, attempts, earliest next start, lease, start time, duration, progress, message and last error. The kind is its lane, and the app picks the command from it. Only its `Video` changes it, and only these ways:
+A Job holds its kind (details, download, transcription or Delete), state, attempts, earliest next start, lease, start time, duration, progress and last error. The kind is its lane, and the app picks the command from it. Only its `Video` changes it, and only these ways:
 
 | `Video` | The Job goes | Event |
 |---|---|---|
 | `JobClaimed(kind)` | to Running, using an attempt: from Waiting and due, or from Running with an expired lease and attempts left | `JobClaimedEvent` |
 | `JobLeaseRenewed(kind)` | stays Running | none |
-| `JobProgressReported(kind, progress, message)` | stays Running | none |
+| `JobProgressReported(kind, progress)` | stays Running | none |
 | `JobAttemptFailed(kind, error)` | from Running to Waiting, or to Failed on the last attempt | `JobAttemptFailedEvent`, or only `JobGaveUpEvent` on the last attempt |
 | `JobGaveUp(kind, error)`, refused for the delete Job | from Running to Failed | `JobGaveUpEvent` |
 | `JobReleased(kind, message)` | from Running to Waiting, due at once, with the attempt given back | `JobReleasedEvent` |
@@ -168,7 +168,8 @@ A Job holds its kind (details, download, transcription or Delete), state, attemp
 - A Job is claimed only in the state that calls for it: details when Submitted, download when Details fetched, transcription when Audio downloaded, delete when Deleting.
 - An import Job has 3 attempts, waiting 1 minute and then 5. The delete Job has no last attempt: it waits 1 minute, then 5 each time. A lease lasts 1 minute. The delays were picked, not measured.
 - A Job's waiting time counts from when it becomes the next one.
-- Job events carry the `VideoId` and the kind. A Job being added, succeeding or stopping files no event of its own.
+- A Job's progress is a percentage with a message, and it always has one: 0 and "Waiting" when added or waiting for another attempt, 0 and "Starting" when claimed, 100 and "Done" when it succeeds. A released Job says why it waits. One that gives up or is stopped keeps the percentage it reached.
+- Job events carry the `VideoId` and the `JobId`. A Job being added, succeeding or stopping files no event of its own.
 
 Commands from the person: `SubmitVideoCommand`, `DeleteVideoCommand`; those of the check are named in step 6. Sent by the worker: `FetchDetailsCommand`, `DownloadAudioCommand`, `TranscribeVideoCommand`, `FinishDeleteCommand`.
 

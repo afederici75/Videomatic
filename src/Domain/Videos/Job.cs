@@ -28,23 +28,21 @@ public sealed class Job : Entity<JobId>
     /// <summary>How long the latest finished attempt took.</summary>
     public TimeSpan? Duration { get; private set; }
 
-    /// <summary>How far the attempt under way has got, if it can tell.</summary>
-    public JobProgress? Progress { get; private set; }
-
-    /// <summary>What the Job is doing, or why it waits.</summary>
-    public string? Message { get; private set; }
+    /// <summary>How far the latest attempt got, and what the Job is doing or why it waits.</summary>
+    public JobProgress Progress { get; private set; } = null!;
 
     /// <summary>Why the last attempt failed.</summary>
     public string? LastError { get; private set; }
 
     internal static Job Create(JobKind kind, DateTimeOffset now)
     {
-        if (!Enum.IsDefined(kind))
+        return new Job
         {
-            throw new DomainException("A Job cannot be created without a kind, and the one given is not one.");
-        }
-
-        return new Job { Kind = kind, State = JobState.Waiting, EarliestStart = now };
+            Kind = kind,
+            State = JobState.Waiting,
+            EarliestStart = now,
+            Progress = new JobProgress(JobProgress.Nothing, WaitingMessage),
+        };
     }
 
     internal void BecameNext(DateTimeOffset now)
@@ -79,8 +77,7 @@ public sealed class Job : Entity<JobId>
         StartedOn = now;
         LeaseUntil = now + LeaseDuration;
         Duration = null;
-        Progress = null;
-        Message = null;
+        Progress = new JobProgress(JobProgress.Nothing, StartingMessage);
     }
 
     internal void LeaseRenewed(DateTimeOffset now)
@@ -89,22 +86,22 @@ public sealed class Job : Entity<JobId>
         LeaseUntil = now + LeaseDuration;
     }
 
-    internal void ProgressReported(JobProgress progress, string? message)
+    internal void ProgressReported(JobProgress progress)
     {
         if (progress is null)
         {
-            throw new DomainException("A progress report requires how far the Job is, and none was given.");
+            throw new DomainException("A progress report requires the Job's progress, and none was given.");
         }
 
         MustBeRunning();
         Progress = progress;
-        Message = message;
     }
 
     internal void Succeeded(DateTimeOffset now)
     {
         ChangeState(JobState.Succeeded);
         EndAttempt(now);
+        Progress = new JobProgress(JobProgress.Everything, DoneMessage);
         LastError = null;
     }
 
@@ -121,6 +118,7 @@ public sealed class Job : Entity<JobId>
         ChangeState(JobState.Waiting);
         EndAttempt(now);
         EarliestStart = now + RetryDelays[Math.Min(Attempts, RetryDelays.Count) - 1];
+        Progress = new JobProgress(JobProgress.Nothing, WaitingMessage);
         LastError = error;
     }
 
@@ -134,6 +132,7 @@ public sealed class Job : Entity<JobId>
 
         ChangeState(JobState.Failed);
         EndAttempt(now);
+        Progress = new JobProgress(Progress.Percent, GaveUpMessage);
         LastError = error;
     }
 
@@ -142,15 +141,17 @@ public sealed class Job : Entity<JobId>
         ChangeState(JobState.Waiting);
         Attempts--;
         EarliestStart = now;
-        DropClaim();
-        Message = message;
+        LeaseUntil = null;
+        Progress = new JobProgress(
+            JobProgress.Nothing, string.IsNullOrWhiteSpace(message) ? WaitingMessage : message);
     }
 
     /// <summary>The work is no longer wanted, so an attempt under way is left unfinished.</summary>
     internal void Stopped()
     {
         ChangeState(JobState.Stopped);
-        DropClaim();
+        LeaseUntil = null;
+        Progress = new JobProgress(Progress.Percent, StoppedMessage);
     }
 
     // For what leaves the state as it is, which the table cannot check, and for what the Video checks first.
@@ -163,6 +164,12 @@ public sealed class Job : Entity<JobId>
     }
 
     private const int ImportAttempts = 3;
+
+    private const string WaitingMessage = "Waiting";
+    private const string StartingMessage = "Starting";
+    private const string DoneMessage = "Done";
+    private const string GaveUpMessage = "Gave up";
+    private const string StoppedMessage = "Stopped";
 
     // How long a claim holds unless it is renewed.
     private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(1);
@@ -206,15 +213,7 @@ public sealed class Job : Entity<JobId>
     private void EndAttempt(DateTimeOffset now)
     {
         Duration = now - StartedOn;
-        DropClaim();
-    }
-
-    // What holds only while an attempt is claimed, or says why one waits.
-    private void DropClaim()
-    {
         LeaseUntil = null;
-        Progress = null;
-        Message = null;
     }
 
     // Required by Entity Framework.

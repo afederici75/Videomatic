@@ -13,8 +13,8 @@ using Videomatic.Infrastructure.Persistence;
 namespace Videomatic.Infrastructure.Persistence.Migrations;
 
 [DbContext(typeof(VideomaticDbContext))]
-[Migration("20261129164924_AddJobs")]
-partial class _20261129164924_AddJobs
+[Migration("20261129195329_AddJobs")]
+partial class _20261129195329_AddJobs
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -61,9 +61,6 @@ partial class _20261129164924_AddJobs
                 b.Property<DateTimeOffset?>("LeaseUntil")
                     .HasColumnType("timestamp with time zone");
 
-                b.Property<string>("Message")
-                    .HasColumnType("text");
-
                 b.Property<DateTimeOffset?>("StartedOn")
                     .HasColumnType("timestamp with time zone");
 
@@ -83,6 +80,12 @@ partial class _20261129164924_AddJobs
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Progress", "Videomatic.Domain.Videos.Job.Progress#JobProgress", b1 =>
                     {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Message")
+                            .IsRequired()
+                            .HasColumnType("text");
+
                         b1.Property<int>("Percent")
                             .HasColumnType("integer");
                     });

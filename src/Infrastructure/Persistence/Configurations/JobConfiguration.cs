@@ -24,8 +24,11 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
         builder.Property(job => job.LeaseUntil);
         builder.Property(job => job.StartedOn);
         builder.Property(job => job.Duration);
-        builder.ComplexProperty(job => job.Progress, progress => progress.Property(x => x.Percent));
-        builder.Property(job => job.Message);
+        builder.ComplexProperty(job => job.Progress, progress =>
+        {
+            progress.Property(x => x.Percent);
+            progress.Property(x => x.Message);
+        });
         builder.Property(job => job.LastError);
 
         // A Video has at most one Job of each kind.

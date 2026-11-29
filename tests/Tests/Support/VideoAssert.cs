@@ -31,6 +31,6 @@ public static class VideoAssert
         EventsOf(video).Count,
         .. video.Jobs.Select(job => (object)(
             job.Kind, job.State, job.Attempts, job.EarliestStart, job.LeaseUntil, job.StartedOn, job.Duration,
-            job.Progress, job.Message, job.LastError)),
+            job.Progress, job.LastError)),
     ];
 }

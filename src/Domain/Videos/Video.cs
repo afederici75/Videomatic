@@ -140,7 +140,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         }
 
         job.Claimed(now);
-        RegisterDomainEvent(new JobClaimedEvent(Id, kind));
+        RegisterDomainEvent(new JobClaimedEvent(Id, job.Id));
     }
 
     /// <summary>The worker is still at it. It files no event.</summary>
@@ -150,8 +150,8 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
 
     /// <summary>How far the attempt has got. It files no event.</summary>
     /// <exception cref="DomainException">The progress is missing, or the Job is not Running.</exception>
-    public void JobProgressReported(JobKind kind, JobProgress progress, string? message) =>
-        JobOfKind(kind).ProgressReported(progress, message);
+    public void JobProgressReported(JobKind kind, JobProgress progress) =>
+        JobOfKind(kind).ProgressReported(progress);
 
     /// <summary>The attempt failed. The Job waits for another, or gives up if this was the last.</summary>
     /// <exception cref="DomainException">The error is missing, or the Job is not Running.</exception>
@@ -161,16 +161,17 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         job.AttemptFailed(error, timeProvider.GetUtcNow());
         // A Job that gave up files only that.
         RegisterDomainEvent(job.State == JobState.Failed
-            ? new JobGaveUpEvent(Id, kind)
-            : new JobAttemptFailedEvent(Id, kind));
+            ? new JobGaveUpEvent(Id, job.Id)
+            : new JobAttemptFailedEvent(Id, job.Id));
     }
 
     /// <summary>The Job will not be tried again, whatever attempts are left.</summary>
     /// <exception cref="DomainException">The error is missing, or the Job is not Running or is the Delete.</exception>
     public void JobGaveUp(JobKind kind, string error, TimeProvider timeProvider)
     {
-        JobOfKind(kind).GaveUp(error, timeProvider.GetUtcNow());
-        RegisterDomainEvent(new JobGaveUpEvent(Id, kind));
+        var job = JobOfKind(kind);
+        job.GaveUp(error, timeProvider.GetUtcNow());
+        RegisterDomainEvent(new JobGaveUpEvent(Id, job.Id));
     }
 
     /// <summary>The attempt is handed back unused, as when the app shuts down.</summary>
@@ -180,8 +181,9 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     /// <exception cref="DomainException">The Job is not Running.</exception>
     public void JobReleased(JobKind kind, string? message, TimeProvider timeProvider)
     {
-        JobOfKind(kind).Released(message, timeProvider.GetUtcNow());
-        RegisterDomainEvent(new JobReleasedEvent(Id, kind));
+        var job = JobOfKind(kind);
+        job.Released(message, timeProvider.GetUtcNow());
+        RegisterDomainEvent(new JobReleasedEvent(Id, job.Id));
     }
 
     private static readonly IReadOnlyList<JobKind> ImportKinds =

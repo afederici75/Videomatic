@@ -4,17 +4,17 @@ namespace Videomatic.Domain.Videos.Enumerations;
 public enum JobState
 {
     /// <summary>No attempt is under way, and one may still come.</summary>
-    Waiting = 1,
+    Waiting = 0,
 
     /// <summary>An attempt is under way.</summary>
-    Running = 2,
+    Running = 1,
 
     /// <summary>The work is done.</summary>
-    Succeeded = 3,
+    Succeeded = 2,
 
     /// <summary>The Job gave up.</summary>
-    Failed = 4,
+    Failed = 3,
 
     /// <summary>The work is no longer wanted.</summary>
-    Stopped = 5,
+    Stopped = 4,
 }

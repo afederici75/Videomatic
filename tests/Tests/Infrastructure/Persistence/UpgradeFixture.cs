@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.Enumerations;
+using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.Infrastructure.Configuration;
 using Videomatic.Infrastructure.Persistence;
 using Videomatic.SharedKernel.CQRS;
@@ -85,6 +86,7 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
                 ],
                 video.Jobs.OrderBy(job => job.Kind)
                     .Select(job => (job.Kind, job.State, job.Attempts, job.CreatedBy)));
+            Assert.All(video.Jobs, job => Assert.Equal(new JobProgress(0, "Waiting"), job.Progress));
         });
         // Due at once.
         added[0].JobClaimed(JobKind.Details, TimeProvider.System);

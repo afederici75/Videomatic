@@ -288,7 +288,7 @@ public sealed class VideoFixture
         video.JobAttemptFailed(kind, Error, _clock);
         _clock.Advance(TimeSpan.FromMinutes(1));
         video.JobClaimed(kind, _clock);
-        video.JobProgressReported(kind, new JobProgress(90), "Nearly there.");
+        video.JobProgressReported(kind, new JobProgress(90, "Nearly there."));
         _clock.Advance(TimeSpan.FromSeconds(3));
 
         MoveOn(video);
@@ -297,8 +297,7 @@ public sealed class VideoFixture
         Assert.Equal((JobState.Succeeded, TimeSpan.FromSeconds(3)), (job.State, job.Duration));
         Assert.Null(job.LastError);
         Assert.Null(job.LeaseUntil);
-        Assert.Null(job.Progress);
-        Assert.Null(job.Message);
+        Assert.Equal(new JobProgress(100, "Done"), job.Progress);
     }
 
     [Theory]
@@ -346,18 +345,17 @@ public sealed class VideoFixture
     public void Deleting_stops_a_running_job_which_can_then_save_nothing()
     {
         var video = Working(VideoState.DetailsFetched);
-        video.JobProgressReported(JobKind.Download, new JobProgress(40), "Downloading.");
+        video.JobProgressReported(JobKind.Download, new JobProgress(40, "Downloading."));
 
         video.Deleting(_clock);
 
         var job = JobOf(video, JobKind.Download);
         Assert.Equal(JobState.Stopped, job.State);
         Assert.Null(job.LeaseUntil);
-        Assert.Null(job.Progress);
-        Assert.Null(job.Message);
+        Assert.Equal(new JobProgress(40, "Stopped"), job.Progress);
         AssertRefused(video, video => video.AudioDownloaded(_clock));
         AssertRefused(video, video => video.JobLeaseRenewed(JobKind.Download, _clock));
-        AssertRefused(video, video => video.JobProgressReported(JobKind.Download, new JobProgress(50), null));
+        AssertRefused(video, video => video.JobProgressReported(JobKind.Download, new JobProgress(50, "Downloading.")));
         AssertRefused(video, video => video.JobAttemptFailed(JobKind.Download, Error, _clock));
     }
 
