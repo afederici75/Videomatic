@@ -458,24 +458,6 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         return id;
     }
 
-    private async Task<VideoId> AddAsync(Video video)
-    {
-        await using var scope = App.Services.CreateAsyncScope();
-        var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
-        await videos.AddAsync(video, Cancellation);
-        return video.Id;
-    }
-
-    // Each in a scope of its own, so that nothing comes from what an earlier one tracked.
-    private async Task ChangeAsync(VideoId id, Action<Video> change)
-    {
-        await using var scope = App.Services.CreateAsyncScope();
-        var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
-        var video = (await videos.GetByIdAsync(id, Cancellation))!;
-        change(video);
-        await videos.UpdateAsync(video, Cancellation);
-    }
-
     private async Task<Loaded> LoadAsync(VideoId id)
     {
         var scope = App.Services.CreateAsyncScope();

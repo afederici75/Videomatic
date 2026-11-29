@@ -5,8 +5,6 @@ namespace Videomatic.Infrastructure.Persistence.Configurations;
 
 internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage>
 {
-    private const string TableName = "OutboxMessages";
-
     public void Configure(EntityTypeBuilder<OutboxMessage> builder)
     {
         builder.ToTable(TableName);
@@ -15,4 +13,6 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
         builder.Property(message => message.Type);
         builder.Property(message => message.Data);
     }
+
+    private const string TableName = "OutboxMessages";
 }

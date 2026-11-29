@@ -12,8 +12,6 @@ namespace Videomatic.Tests.Infrastructure.Outbox;
 /// <summary>The events a change raised are in the database with it, for the app to publish.</summary>
 public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(postgres)
 {
-    private static readonly ProviderVideoId ProviderId = new(Provider.YouTube, "BaOAjmj1Sdk");
-
     private readonly StoppedClock _clock = new();
 
     [Fact]
@@ -98,29 +96,12 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
         Assert.Single(await SavedEventsAsync());
     }
 
-    private async Task ChangeAsync(VideoId id, Action<Video> change)
-    {
-        await using var scope = App.Services.CreateAsyncScope();
-        var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
-        var video = (await videos.GetByIdAsync(id, Cancellation))!;
-        change(video);
-        await videos.UpdateAsync(video, Cancellation);
-    }
-
     private async Task RunSqlAsync(string sql)
     {
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync(Cancellation);
         await using var command = new NpgsqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync(Cancellation);
-    }
-
-    private async Task<VideoId> AddAsync(Video video)
-    {
-        await using var scope = App.Services.CreateAsyncScope();
-        var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
-        await videos.AddAsync(video, Cancellation);
-        return video.Id;
     }
 
     // The table is all there is to look at, as nothing in the app reads it yet.
@@ -139,4 +120,6 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
 
         return events;
     }
+
+    private static readonly ProviderVideoId ProviderId = new(Provider.YouTube, "BaOAjmj1Sdk");
 }

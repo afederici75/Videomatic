@@ -9,6 +9,10 @@ public sealed class StronglyTypedIdJsonConverterFactory : JsonConverterFactory
     public override bool CanConvert(Type typeToConvert) =>
         typeToConvert.IsValueType && typeToConvert.IsAssignableTo(typeof(IStronglyTypedId<int>));
 
-    public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options) =>
-        (JsonConverter)Activator.CreateInstance(typeof(StronglyTypedIdJsonConverter<>).MakeGenericType(typeToConvert))!;
+    public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
+    {
+        var converter = typeof(StronglyTypedIdJsonConverter<>).MakeGenericType(typeToConvert);
+        return Activator.CreateInstance(converter) as JsonConverter
+            ?? throw new InvalidOperationException($"No converter could be made for {typeToConvert.Name}.");
+    }
 }
