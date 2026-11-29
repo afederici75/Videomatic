@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Videomatic.Infrastructure.Outbox;
 
-namespace Videomatic.Infrastructure.Persistence.Configurations;
+namespace Videomatic.SharedKernel.EntityFrameworkCore.Outbox;
 
 internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage>
 {

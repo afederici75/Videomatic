@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Videomatic.Domain.Videos;
@@ -7,7 +6,7 @@ using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.SharedKernel;
 using Videomatic.SharedKernel.CQRS;
 
-namespace Videomatic.Tests.Infrastructure.Outbox;
+namespace Videomatic.Tests.SharedKernel.EntityFrameworkCore;
 
 /// <summary>The events a change raised are in the database with it, for the app to publish.</summary>
 public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(postgres)
@@ -69,18 +68,19 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
             await SavedEventsAsync());
     }
 
-    // Saved outside any command, so nothing but the save itself keeps the two together.
     [Fact]
-    public async Task A_video_whose_event_cannot_be_saved_is_not_saved_either()
+    public async Task A_submission_whose_event_cannot_be_saved_saves_no_video()
     {
         await RunSqlAsync(
             """
             CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE 'refused'; END $$;
             CREATE TRIGGER refuse_events BEFORE INSERT ON "OutboxMessages" EXECUTE FUNCTION refuse();
             """);
+        using var client = App.CreateClient(AccessToken);
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => AddAsync(Video.Create(ProviderId, _clock)));
+        var response = await client.PostAsJsonAsync("/videos", new { address = ProviderId.ToAddress() }, Cancellation);
 
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         await using var scope = App.Services.CreateAsyncScope();
         var videos = scope.ServiceProvider.GetRequiredService<IReadRepository<Video>>();
         Assert.Equal(0, await videos.CountAsync(Cancellation));

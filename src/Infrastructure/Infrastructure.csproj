@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Application/Application.csproj" />
+    <ProjectReference Include="../SharedKernel.EntityFrameworkCore/SharedKernel.EntityFrameworkCore.csproj" />
   </ItemGroup>
 
   <ItemGroup>

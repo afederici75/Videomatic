@@ -128,7 +128,7 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 
 ### Projects and packages
 
-- Projects: `SharedKernel`, `Domain`, `Application`, `Infrastructure`, `Api`, a command line, tests, and Aspire's `AppHost` and `ServiceDefaults`.
+- Projects: `SharedKernel`, `SharedKernel.EntityFrameworkCore`, `Domain`, `Application`, `Infrastructure`, `Api`, a command line, tests, and Aspire's `AppHost` and `ServiceDefaults`.
 - .NET 11, Aspire 17, PostgreSQL 18, EF Core 11 with `Npgsql.EntityFrameworkCore.PostgreSQL`, `MediatR` 12.5.0, FluentValidation, and the `Ardalis.Result` and `Ardalis.Specification` packages.
 - Only stable MIT or Apache 2.0 packages. Aspire's PostgreSQL client package is a preview, so health checks and tracing are wired by hand.
 - `Domain` and `Application` use only `SharedKernel`'s names for messages, whose interfaces descend from `MediatR`'s.
