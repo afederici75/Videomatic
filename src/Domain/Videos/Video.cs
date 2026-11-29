@@ -242,9 +242,8 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     private Job RunningJob(JobKind kind)
     {
         var job = JobOfKind(kind);
-        return job.State == JobState.Running
-            ? job
-            : throw new DomainException($"The result given is of the {kind} Job, which is {job.State}, not Running.");
+        job.MustBeRunning();
+        return job;
     }
 
     private void StopUnfinishedJobs()

@@ -8,7 +8,7 @@ Entity Framework stays in `Infrastructure`.
 - `IReadRepository<T>` only reads. Nothing it loads is tracked.
 - So in a command, load what you will change through `IRepository`.
 - A repository saves as it adds, updates or deletes.
-- An update writes only what changed of what the repository loaded, so that saving one value does not put the others back as they were.
+- `UpdateAsync` writes only what changed of what the repository loaded, so that saving one value does not put the others back as they were.
 - Saving what may be saved only once throws `DuplicateException`, and detaches the entity so that a later save does not try it again.
 
 The library tracks by default, so the read repository turns it off in three places:

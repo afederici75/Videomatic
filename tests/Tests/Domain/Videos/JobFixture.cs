@@ -4,6 +4,7 @@ using Videomatic.Domain.Videos.Events;
 using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.SharedKernel;
 using Videomatic.SharedKernel.Events;
+using static Videomatic.Tests.Support.VideoAssert;
 
 namespace Videomatic.Tests.Domain.Videos;
 
@@ -251,34 +252,11 @@ public sealed class JobFixture
         AssertRefused(video, video => video.JobClaimed(JobKind.Details, _clock));
     }
 
-    private static Job JobOf(Video video, JobKind kind) => video.Jobs.Single(job => job.Kind == kind);
-
-    private static IReadOnlyList<IDomainEvent> EventsOf(Video video) => ((IHasDomainEvents)video).DomainEvents;
-
     private static IReadOnlyList<IDomainEvent> FiledBy(Video video, Action<Video> change)
     {
         var before = EventsOf(video).Count;
         change(video);
         return [.. EventsOf(video).Skip(before)];
-    }
-
-    // Everything a refused change could have touched.
-    private static object[] Everything(Video video) =>
-    [
-        video.State,
-        EventsOf(video).Count,
-        .. video.Jobs.Select(job => (object)(
-            job.Kind, job.State, job.Attempts, job.EarliestStart, job.LeaseUntil, job.StartedOn, job.Duration,
-            job.Progress, job.Message, job.LastError)),
-    ];
-
-    private static void AssertRefused(Video video, Action<Video> change)
-    {
-        var before = Everything(video);
-
-        Assert.Throws<DomainException>(() => change(video));
-
-        Assert.Equal(before, Everything(video));
     }
 
     private Video Submitted() => Video.Create(Id, _clock);

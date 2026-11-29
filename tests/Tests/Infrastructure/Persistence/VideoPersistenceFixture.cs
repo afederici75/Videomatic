@@ -219,7 +219,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Saving_a_jobs_progress_or_lease_does_not_put_back_what_changed_meanwhile(bool renewal)
+    public async Task Saving_a_jobs_progress_or_lease_keeps_the_states_a_delete_saved_meanwhile(bool renewal)
     {
         var id = await AddAsync(Video.Create(ProviderId, _clock));
         await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
@@ -227,6 +227,8 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
         var loadedBefore = (await videos.GetByIdAsync(id, Cancellation))!;
         await ChangeAsync(id, video => video.Deleting(_clock));
+        // So that a renewal has a new time to save.
+        _clock.Advance(TimeSpan.FromSeconds(10));
 
         if (renewal)
         {

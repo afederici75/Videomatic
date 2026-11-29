@@ -4,6 +4,7 @@ using Videomatic.Domain.Videos.Events;
 using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.SharedKernel;
 using Videomatic.SharedKernel.Events;
+using static Videomatic.Tests.Support.VideoAssert;
 
 namespace Videomatic.Tests.Domain.Videos;
 
@@ -438,12 +439,8 @@ public sealed class VideoFixture
     public void The_delete_job_is_never_given_up() =>
         AssertRefused(Working(VideoState.Deleting), video => video.JobGaveUp(JobKind.Delete, Error, _clock));
 
-    private static Job JobOf(Video video, JobKind kind) => video.Jobs.Single(job => job.Kind == kind);
-
     private static IEnumerable<(JobKind, JobState)> JobsOf(Video video) =>
         video.Jobs.Select(job => (job.Kind, job.State));
-
-    private static IReadOnlyList<IDomainEvent> EventsOf(Video video) => ((IHasDomainEvents)video).DomainEvents;
 
     // A Video brought to the state by the changes that lead there.
     private Video In(VideoState state) => state switch
@@ -504,25 +501,4 @@ public sealed class VideoFixture
         Assert.Equal(filed, Assert.Single(EventsOf(video).Skip(before)));
         return video;
     }
-
-    private static void AssertRefused(Video video, Action<Video> change)
-    {
-        var before = Everything(video);
-
-        Assert.Throws<DomainException>(() => change(video));
-
-        Assert.Equal(before, Everything(video));
-    }
-
-    // Everything a refused change could have touched.
-    private static object?[] Everything(Video video) =>
-    [
-        video.State,
-        video.NoteLocation,
-        video.FailureReason,
-        EventsOf(video).Count,
-        .. video.Jobs.Select(job => (object)(
-            job.Kind, job.State, job.Attempts, job.EarliestStart, job.LeaseUntil, job.StartedOn, job.Duration,
-            job.Progress, job.Message, job.LastError)),
-    ];
 }

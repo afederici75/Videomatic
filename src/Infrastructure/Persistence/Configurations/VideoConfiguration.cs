@@ -19,7 +19,7 @@ internal sealed class VideoConfiguration : IEntityTypeConfiguration<Video>
         builder.ComplexProperty(video => video.NoteLocation, location => location.Property(x => x.Value));
         builder.Property(video => video.FailureReason);
         // A Job goes with its Video: loaded with it, and removed once the Video drops it.
-        builder.HasMany(video => video.Jobs).WithOne().HasForeignKey(JobConfiguration.VideoId).IsRequired();
+        builder.HasMany(video => video.Jobs).WithOne().HasForeignKey(JobConfiguration.VideoIdProperty).IsRequired();
         builder.Navigation(video => video.Jobs).AutoInclude();
 
         // The database itself refuses to keep one Video twice.

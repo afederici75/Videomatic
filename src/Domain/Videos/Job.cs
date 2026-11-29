@@ -154,8 +154,7 @@ public sealed class Job : Entity<JobId>
         ChangeState(JobState.Waiting);
         Attempts--;
         EarliestStart = now;
-        LeaseUntil = null;
-        Progress = null;
+        DropClaim();
         Message = message;
     }
 
@@ -163,9 +162,16 @@ public sealed class Job : Entity<JobId>
     internal void Stopped()
     {
         ChangeState(JobState.Stopped);
-        LeaseUntil = null;
-        Progress = null;
-        Message = null;
+        DropClaim();
+    }
+
+    // For what leaves the state as it is, which the table cannot check, and for what the Video checks first.
+    internal void MustBeRunning()
+    {
+        if (State != JobState.Running)
+        {
+            throw new DomainException($"The {Kind} Job given is {State}, not Running.");
+        }
     }
 
     // Each state, and the states it can be entered from. Only ChangeState reads it.
@@ -189,15 +195,6 @@ public sealed class Job : Entity<JobId>
         State = target;
     }
 
-    // For the changes that leave the state as it is, which the table cannot check.
-    private void MustBeRunning()
-    {
-        if (State != JobState.Running)
-        {
-            throw new DomainException($"The {Kind} Job given is {State}, not Running.");
-        }
-    }
-
     private static void RequireError(string error)
     {
         if (string.IsNullOrWhiteSpace(error))
@@ -209,6 +206,12 @@ public sealed class Job : Entity<JobId>
     private void EndAttempt(DateTimeOffset now)
     {
         Duration = now - StartedOn;
+        DropClaim();
+    }
+
+    // What holds only while an attempt is claimed, or says why one waits.
+    private void DropClaim()
+    {
         LeaseUntil = null;
         Progress = null;
         Message = null;
