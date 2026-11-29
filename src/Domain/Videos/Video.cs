@@ -6,35 +6,31 @@ namespace Videomatic.Domain.Videos;
 [DebuggerDisplay("{ProviderVideoId.Value,nq} {State}")]
 public sealed class Video : Entity<VideoId>, IAggregateRoot
 {
-    // Every change: the states it is allowed from, and the state it leads to.
-    private static readonly Dictionary<VideoChange, (VideoState[] From, VideoState To)> Changes = new()
+    // Each state, and the states it can be entered from.
+    private static readonly Dictionary<VideoState, VideoState[]> AllowedFrom = new()
     {
-        [VideoChange.Submitted] = (
-            [
-                VideoState.Submitted,
-                VideoState.DetailsFetched,
-                VideoState.AudioDownloaded,
-                VideoState.Ready,
-                VideoState.Failed,
-                VideoState.Deleted,
-            ],
-            VideoState.Submitted),
-        [VideoChange.DetailsFetched] = ([VideoState.Submitted], VideoState.DetailsFetched),
-        [VideoChange.AudioDownloaded] = ([VideoState.DetailsFetched], VideoState.AudioDownloaded),
-        [VideoChange.Transcribed] = ([VideoState.AudioDownloaded], VideoState.Ready),
-        [VideoChange.Failed] = (
-            [VideoState.Submitted, VideoState.DetailsFetched, VideoState.AudioDownloaded],
-            VideoState.Failed),
-        [VideoChange.Deleting] = (
-            [
-                VideoState.Submitted,
-                VideoState.DetailsFetched,
-                VideoState.AudioDownloaded,
-                VideoState.Ready,
-                VideoState.Failed,
-            ],
-            VideoState.Deleting),
-        [VideoChange.Deleted] = ([VideoState.Deleting], VideoState.Deleted),
+        [VideoState.Submitted] =
+        [
+            VideoState.Submitted,
+            VideoState.DetailsFetched,
+            VideoState.AudioDownloaded,
+            VideoState.Ready,
+            VideoState.Failed,
+            VideoState.Deleted,
+        ],
+        [VideoState.DetailsFetched] = [VideoState.Submitted],
+        [VideoState.AudioDownloaded] = [VideoState.DetailsFetched],
+        [VideoState.Ready] = [VideoState.AudioDownloaded],
+        [VideoState.Failed] = [VideoState.Submitted, VideoState.DetailsFetched, VideoState.AudioDownloaded],
+        [VideoState.Deleting] =
+        [
+            VideoState.Submitted,
+            VideoState.DetailsFetched,
+            VideoState.AudioDownloaded,
+            VideoState.Ready,
+            VideoState.Failed,
+        ],
+        [VideoState.Deleted] = [VideoState.Deleting],
     };
 
     public ProviderVideoId ProviderVideoId { get; private set; } = null!;
@@ -64,14 +60,11 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         return video;
     }
 
-    /// <summary>Whether the Video's state allows the change.</summary>
-    public bool Can(VideoChange change) => Changes[change].From.Contains(State);
-
     /// <summary>The person submitted the video again, so its Import starts from the beginning.</summary>
     /// <exception cref="DomainException">The Video is Deleting.</exception>
     public void Submitted()
     {
-        ChangeState(VideoChange.Submitted);
+        ChangeState(VideoState.Submitted);
         NoteLocation = null;
         FailureReason = null;
         RegisterDomainEvent(new VideoSubmittedEvent(Id));
@@ -86,7 +79,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
             throw new DomainException("A Video's details are kept in its note.");
         }
 
-        ChangeState(VideoChange.DetailsFetched);
+        ChangeState(VideoState.DetailsFetched);
         NoteLocation = noteLocation;
         RegisterDomainEvent(new VideoDetailsFetchedEvent(Id));
     }
@@ -95,7 +88,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     /// <exception cref="DomainException">The details have not just been fetched.</exception>
     public void AudioDownloaded()
     {
-        ChangeState(VideoChange.AudioDownloaded);
+        ChangeState(VideoState.AudioDownloaded);
         RegisterDomainEvent(new AudioDownloadedEvent(Id));
     }
 
@@ -103,7 +96,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     /// <exception cref="DomainException">The audio has not just been downloaded.</exception>
     public void Transcribed()
     {
-        ChangeState(VideoChange.Transcribed);
+        ChangeState(VideoState.Ready);
         RegisterDomainEvent(new VideoTranscribedEvent(Id));
     }
 
@@ -116,7 +109,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
             throw new DomainException("A Failed Video needs a reason.");
         }
 
-        ChangeState(VideoChange.Failed);
+        ChangeState(VideoState.Failed);
         FailureReason = reason;
         NoteLocation = null;
         RegisterDomainEvent(new VideoFailedEvent(Id));
@@ -126,7 +119,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     /// <exception cref="DomainException">The Video is already Deleting or Deleted.</exception>
     public void Deleting()
     {
-        ChangeState(VideoChange.Deleting);
+        ChangeState(VideoState.Deleting);
         FailureReason = null;
         RegisterDomainEvent(new VideoDeletingEvent(Id));
     }
@@ -135,19 +128,19 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     /// <exception cref="DomainException">The Video is not Deleting.</exception>
     public void Deleted()
     {
-        ChangeState(VideoChange.Deleted);
+        ChangeState(VideoState.Deleted);
         NoteLocation = null;
         RegisterDomainEvent(new VideoDeletedEvent(Id));
     }
 
-    private void ChangeState(VideoChange change)
+    private void ChangeState(VideoState target)
     {
-        if (!Can(change))
+        if (!AllowedFrom[target].Contains(State))
         {
-            throw new DomainException($"A Video cannot go from {State} to {Changes[change].To}.");
+            throw new DomainException($"A Video cannot go from {State} to {target}.");
         }
 
-        State = Changes[change].To;
+        State = target;
     }
 
     // Required by Entity Framework.

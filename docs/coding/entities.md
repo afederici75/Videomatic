@@ -37,7 +37,7 @@ public IReadOnlyList<OrderLine> Lines => _lines.AsReadOnly();
 
 public void LineAdded(ProductId productId, int quantity)
 {
-    ChangeStatus(OrderStatus.Pending, [OrderStatus.Pending]);
+    ChangeStatus(OrderStatus.Pending);
     _lines.Add(OrderLine.Create(productId, quantity));
     RegisterDomainEvent(new OrderLineAddedEvent(Id, productId, quantity));
 }
