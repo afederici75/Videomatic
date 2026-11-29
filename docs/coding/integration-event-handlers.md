@@ -6,8 +6,6 @@ A handler reacts to an [integration event](integration-events.md) from another s
 internal sealed class CancelPendingOrdersHandler(IRepository<Order> orders)
     : IIntegrationEventHandler<CustomerDisabledIntegrationEvent>
 {
-    private const string Reason = "The customer was disabled.";
-
     private readonly IRepository<Order> _orders = orders ?? throw new ArgumentNullException(nameof(orders));
 
     public async Task Handle(CustomerDisabledIntegrationEvent integrationEvent, CancellationToken cancellationToken)
@@ -20,6 +18,8 @@ internal sealed class CancelPendingOrdersHandler(IRepository<Order> orders)
             await _orders.UpdateAsync(order, cancellationToken);
         }
     }
+
+    private const string Reason = "The customer was disabled.";
 }
 ```
 

@@ -6,15 +6,6 @@ namespace Videomatic.Domain.Videos;
 [DebuggerDisplay("{Kind} {State}")]
 public sealed class Job : Entity<JobId>
 {
-    private const int ImportAttempts = 3;
-
-    // How long a claim holds unless it is renewed.
-    private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(1);
-
-    // The wait after the first failed attempt, and after each later one. Picked, not measured.
-    private static readonly IReadOnlyList<TimeSpan> RetryDelays =
-        [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)];
-
     public JobKind Kind { get; private set; }
 
     public JobState State { get; private set; }
@@ -45,9 +36,6 @@ public sealed class Job : Entity<JobId>
 
     /// <summary>Why the last attempt failed.</summary>
     public string? LastError { get; private set; }
-
-    // The Delete is never given up, so it has no last attempt.
-    private bool HasAttemptsLeft => Kind == JobKind.Delete || Attempts < ImportAttempts;
 
     internal static Job Create(JobKind kind, DateTimeOffset now)
     {
@@ -173,6 +161,18 @@ public sealed class Job : Entity<JobId>
             throw new DomainException($"The {Kind} Job given is {State}, not Running.");
         }
     }
+
+    private const int ImportAttempts = 3;
+
+    // How long a claim holds unless it is renewed.
+    private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(1);
+
+    // The wait after the first failed attempt, and after each later one. Picked, not measured.
+    private static readonly IReadOnlyList<TimeSpan> RetryDelays =
+        [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)];
+
+    // The Delete is never given up, so it has no last attempt.
+    private bool HasAttemptsLeft => Kind == JobKind.Delete || Attempts < ImportAttempts;
 
     // Each state, and the states it can be entered from. Only ChangeState reads it.
     private static readonly IReadOnlyDictionary<JobState, IReadOnlyList<JobState>> AllowedFrom =

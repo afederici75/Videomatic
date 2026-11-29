@@ -3,9 +3,6 @@ namespace Videomatic.Domain.Videos.ValueObjects;
 /// <summary>How far the attempt under way has got, in percent.</summary>
 public sealed record JobProgress
 {
-    private const int Nothing = 0;
-    private const int Everything = 100;
-
     public JobProgress(int percent)
     {
         if (percent is < Nothing or > Everything)
@@ -17,4 +14,7 @@ public sealed record JobProgress
     }
 
     public int Percent { get; }
+
+    private const int Nothing = 0;
+    private const int Everything = 100;
 }

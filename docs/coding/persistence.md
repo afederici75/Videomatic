@@ -18,8 +18,6 @@ internal sealed class EfReadRepository<T>(AppDbContext database)
     : RepositoryBase<T>(database), IReadRepository<T>
     where T : class, IAggregateRoot
 {
-    private const string IdProperty = "Id";
-
     private readonly AppDbContext _database = database ?? throw new ArgumentNullException(nameof(database));
 
     protected override IQueryable<T> ApplySpecification(
@@ -33,6 +31,8 @@ internal sealed class EfReadRepository<T>(AppDbContext database)
 
     public override Task<List<T>> ListAsync(CancellationToken cancellationToken = default) =>
         _database.Set<T>().AsNoTracking().ToListAsync(cancellationToken);
+
+    private const string IdProperty = "Id";
 }
 ```
 

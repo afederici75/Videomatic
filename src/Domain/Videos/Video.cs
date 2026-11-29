@@ -6,21 +6,6 @@ namespace Videomatic.Domain.Videos;
 [DebuggerDisplay("{ProviderVideoId.Value,nq} {State}")]
 public sealed class Video : Entity<VideoId>, IAggregateRoot
 {
-    private static readonly IReadOnlyList<JobKind> ImportKinds =
-        [JobKind.Details, JobKind.Download, JobKind.Transcription];
-
-    // The one kind of Job a worker may claim in each state. A state that is not listed calls for none.
-    private static readonly IReadOnlyDictionary<VideoState, JobKind> ClaimableIn =
-        new Dictionary<VideoState, JobKind>
-        {
-            [VideoState.Submitted] = JobKind.Details,
-            [VideoState.DetailsFetched] = JobKind.Download,
-            [VideoState.AudioDownloaded] = JobKind.Transcription,
-            [VideoState.Deleting] = JobKind.Delete,
-        };
-
-    private readonly List<Job> _jobs = [];
-
     public ProviderVideoId ProviderVideoId { get; private set; } = null!;
 
     public VideoState State { get; private set; }
@@ -30,6 +15,8 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
 
     /// <summary>Why the Import failed.</summary>
     public string? FailureReason { get; private set; }
+
+    private readonly List<Job> _jobs = [];
 
     /// <summary>The work on the Video, at most one Job of each kind. A Deleted Video has none.</summary>
     public IReadOnlyList<Job> Jobs => _jobs.AsReadOnly();
@@ -196,6 +183,19 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         JobOfKind(kind).Released(message, timeProvider.GetUtcNow());
         RegisterDomainEvent(new JobReleasedEvent(Id, kind));
     }
+
+    private static readonly IReadOnlyList<JobKind> ImportKinds =
+        [JobKind.Details, JobKind.Download, JobKind.Transcription];
+
+    // The one kind of Job a worker may claim in each state. A state that is not listed calls for none.
+    private static readonly IReadOnlyDictionary<VideoState, JobKind> ClaimableIn =
+        new Dictionary<VideoState, JobKind>
+        {
+            [VideoState.Submitted] = JobKind.Details,
+            [VideoState.DetailsFetched] = JobKind.Download,
+            [VideoState.AudioDownloaded] = JobKind.Transcription,
+            [VideoState.Deleting] = JobKind.Delete,
+        };
 
     // Each state, and the states it can be entered from. Only ChangeState reads it.
     private static readonly IReadOnlyDictionary<VideoState, IReadOnlyList<VideoState>> AllowedFrom =
