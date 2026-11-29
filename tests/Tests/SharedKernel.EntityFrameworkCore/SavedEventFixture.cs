@@ -7,7 +7,7 @@ using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.SharedKernel;
 using Videomatic.SharedKernel.CQRS;
 
-namespace Videomatic.Tests.Infrastructure.Outbox;
+namespace Videomatic.Tests.SharedKernel.EntityFrameworkCore;
 
 /// <summary>The events a change raised are in the database with it, for the app to publish.</summary>
 public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(postgres)

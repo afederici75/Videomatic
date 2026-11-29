@@ -1,8 +1,8 @@
 using System.Reflection;
 
-namespace Videomatic.Infrastructure.Persistence.Conventions;
+namespace Videomatic.SharedKernel.EntityFrameworkCore.Conventions;
 
-internal static class StronglyTypedIdModelBuilderExtensions
+public static class StronglyTypedIdModelBuilderExtensions
 {
     /// <summary>Maps every typed ID of the assemblies, so that no entity has to say how.</summary>
     public static ModelConfigurationBuilder RegisterStronglyTypedIds(

@@ -8,6 +8,7 @@
     <Project Path="src/Infrastructure/Infrastructure.csproj" />
     <Project Path="src/ServiceDefaults/ServiceDefaults.csproj" />
     <Project Path="src/SharedKernel/SharedKernel.csproj" />
+    <Project Path="src/SharedKernel.EntityFrameworkCore/SharedKernel.EntityFrameworkCore.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Tests/Tests.csproj" />

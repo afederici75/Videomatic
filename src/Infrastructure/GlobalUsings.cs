@@ -5,4 +5,5 @@ global using Videomatic.Domain.Videos.Enumerations;
 global using Videomatic.Domain.Videos.ValueObjects;
 global using Videomatic.SharedKernel;
 global using Videomatic.SharedKernel.CQRS;
-global using Videomatic.SharedKernel.Events;
+global using Videomatic.SharedKernel.EntityFrameworkCore;
+global using Videomatic.SharedKernel.EntityFrameworkCore.Conventions;

@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-namespace Videomatic.Infrastructure.Persistence.Conventions;
+namespace Videomatic.SharedKernel.EntityFrameworkCore.Conventions;
 
 /// <summary>Keeps a typed ID in the database as the bare value inside it.</summary>
 internal sealed class StronglyTypedIdValueConverter<TId, TValue>()

@@ -1,6 +1,6 @@
 # Persistence
 
-Entity Framework stays in `Infrastructure`.
+Entity Framework stays in `Infrastructure` and `SharedKernel.EntityFrameworkCore`, which holds what any app would need.
 
 ## Repositories
 
@@ -41,7 +41,7 @@ internal sealed class EfReadRepository<T>(AppDbContext database)
 ## Mapping
 
 - One `IEntityTypeConfiguration<T>` for each aggregate and entity, in `Persistence/Configurations/`, found from the assembly.
-- [Typed IDs](typed-ids.md) are converted by a convention for the whole model. Never convert one property by property.
+- [Typed IDs](typed-ids.md) are converted by a convention for the whole model. Never convert one property by property. The context names the domain's assembly, and calls its base for the shared kernel's own.
 - The database assigns keys.
 - A child [entity](entities.md) is included automatically, so that it is always loaded with its aggregate.
 - A [value object](value-objects.md) is a complex property, with each of its properties named.
@@ -63,6 +63,6 @@ internal sealed class EfReadRepository<T>(AppDbContext database)
 ## Events
 
 - An aggregate and its [domain events](domain-events.md) are saved in one transaction.
-- The database context does it, in `SaveChangesAsync`: it saves the changes, then one outbox row for each event, which is when a new aggregate's ID is known, and then forgets the events.
+- The app's database context derives from the shared kernel's `OutboxDbContext`, which does it, in `SaveChangesAsync`: it saves the changes, then one outbox row for each event, which is when a new aggregate's ID is known, and then forgets the events.
 - So save asynchronously. A synchronous save would leave the events behind.
 - A row holds the event's class name and its values as JSON.

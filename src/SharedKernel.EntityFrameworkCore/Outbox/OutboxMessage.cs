@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Videomatic.Infrastructure.Outbox;
+namespace Videomatic.SharedKernel.EntityFrameworkCore.Outbox;
 
 /// <summary>An event saved with the change that raised it, for the app to publish.</summary>
 [DebuggerDisplay("{Type} {Data}")]

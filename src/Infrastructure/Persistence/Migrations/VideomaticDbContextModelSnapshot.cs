@@ -163,7 +163,7 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Videos");
             });
 
-        modelBuilder.Entity("Videomatic.Infrastructure.Outbox.OutboxMessage", b =>
+        modelBuilder.Entity("Videomatic.SharedKernel.EntityFrameworkCore.Outbox.OutboxMessage", b =>
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
