@@ -35,7 +35,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
             State = VideoState.Submitted,
         };
         video.AddImportJobs(timeProvider.GetUtcNow());
-        video.RegisterDomainEvent(new VideoCreatedEvent(video));
+        video.RegisterDomainEvent(() => new VideoCreatedEvent(video.Id));
         return video;
     }
 
@@ -125,7 +125,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         RunningJob(JobKind.Delete);
         ChangeState(VideoState.Deleted);
         _jobs.Clear();
-        RegisterDomainEvent(new VideoDeletedEvent(this));
+        RegisterDomainEvent(new VideoDeletedEvent(Id, ProviderVideoId, NoteLocation));
     }
 
     /// <summary>A worker starts an attempt at the Job the Video's state calls for.</summary>

@@ -6,7 +6,8 @@ namespace Videomatic.SharedKernel;
 public abstract class Entity<TId> : ITrackedEntity, IHasDomainEvents
     where TId : struct, IEquatable<TId>
 {
-    private readonly List<IDomainEvent> _domainEvents = [];
+    // Each is made when it is read, so that one raised before the first save can hold the ID it gave.
+    private readonly List<Func<IDomainEvent>> _domainEvents = [];
 
     public TId Id { get; private set; }
 
@@ -19,7 +20,10 @@ public abstract class Entity<TId> : ITrackedEntity, IHasDomainEvents
     public DateTime? UpdatedOn { get; private set; }
 
     // Explicit, so that an aggregate shows only what it does.
-    IReadOnlyList<IDomainEvent> IHasDomainEvents.DomainEvents => _domainEvents.AsReadOnly();
+    IReadOnlyList<IDomainEvent> IHasDomainEvents.DomainEvents =>
+        _domainEvents.Select(make => make()).ToList().AsReadOnly();
+
+    void IHasDomainEvents.ClearDomainEvents() => _domainEvents.Clear();
 
     public void TrackCreation(string by, TimeProvider timeProvider)
     {
@@ -35,5 +39,11 @@ public abstract class Entity<TId> : ITrackedEntity, IHasDomainEvents
         UpdatedOn = timeProvider.GetUtcNow().UtcDateTime;
     }
 
-    protected void RegisterDomainEvent(IDomainEvent domainEvent) => _domainEvents.Add(domainEvent);
+    protected void RegisterDomainEvent(IDomainEvent domainEvent) => _domainEvents.Add(() => domainEvent);
+
+    /// <summary>
+    /// For an event that needs what only the save gives, such as a new entity's ID. It is made afterwards,
+    /// so it reads every value as it is then.
+    /// </summary>
+    protected void RegisterDomainEvent(Func<IDomainEvent> make) => _domainEvents.Add(make);
 }
