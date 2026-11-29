@@ -63,7 +63,8 @@ internal sealed class EfReadRepository<T>(AppDbContext database)
 ## Events
 
 - An aggregate and its [domain events](domain-events.md) are saved in one transaction.
-- The transaction is the unit of work's, such as the command's. Neither the database context nor the interceptor starts one.
+- `OutboxDbContext` gives every asynchronous save that transaction, so nothing has to remember to. The interceptor starts none.
+- A unit of work, such as the command's, keeps several saves together. A save inside one joins its transaction.
 - The shared kernel's `OutboxPublisherInterceptor` runs after each save, which is when a new aggregate's ID is known. The events are forgotten by their entities and written by an `IDomainEventWriter`, as one outbox row each.
 - The app's database context derives from `OutboxDbContext`, which holds the outbox, and `AddDatabaseOutbox` registers the rest.
 - Save asynchronously. A synchronous save throws.

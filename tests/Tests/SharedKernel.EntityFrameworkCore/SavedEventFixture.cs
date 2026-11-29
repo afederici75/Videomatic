@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Videomatic.Domain.Videos;
@@ -71,11 +72,7 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
     [Fact]
     public async Task A_submission_whose_event_cannot_be_saved_saves_no_video()
     {
-        await RunSqlAsync(
-            """
-            CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE 'refused'; END $$;
-            CREATE TRIGGER refuse_events BEFORE INSERT ON "OutboxMessages" EXECUTE FUNCTION refuse();
-            """);
+        await RefuseEventsAsync();
         using var client = App.CreateClient(AccessToken);
 
         var response = await client.PostAsJsonAsync("/videos", new { address = ProviderId.ToAddress() }, Cancellation);
@@ -87,6 +84,19 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
     }
 
     [Fact]
+    public async Task A_change_made_outside_a_command_is_not_saved_without_its_event()
+    {
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
+        await RefuseEventsAsync();
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => ChangeAsync(id, video => video.Deleting(_clock)));
+
+        await using var scope = App.Services.CreateAsyncScope();
+        var videos = scope.ServiceProvider.GetRequiredService<IReadRepository<Video>>();
+        Assert.Equal(VideoState.Submitted, (await videos.GetByIdAsync(id, Cancellation))!.State);
+    }
+
+    [Fact]
     public async Task A_refused_duplicate_saves_no_event()
     {
         await AddAsync(Video.Create(ProviderId, _clock));
@@ -95,6 +105,12 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
 
         Assert.Single(await SavedEventsAsync());
     }
+
+    private Task RefuseEventsAsync() => RunSqlAsync(
+        """
+        CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE 'refused'; END $$;
+        CREATE TRIGGER refuse_events BEFORE INSERT ON "OutboxMessages" EXECUTE FUNCTION refuse();
+        """);
 
     private async Task RunSqlAsync(string sql)
     {
