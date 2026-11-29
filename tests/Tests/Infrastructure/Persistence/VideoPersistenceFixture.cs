@@ -17,9 +17,9 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     [Fact]
     public async Task A_new_video_is_read_back_with_no_note_location()
     {
-        var id = await Add(Video.Create(ProviderId));
+        var id = await AddAsync(Video.Create(ProviderId));
 
-        var video = await Read(id);
+        var video = await ReadAsync(id);
 
         Assert.Equal(VideoState.Submitted, video.State);
         Assert.Null(video.NoteLocation);
@@ -28,22 +28,22 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     [Fact]
     public async Task A_note_location_is_read_back()
     {
-        var id = await Add(Video.Create(ProviderId));
+        var id = await AddAsync(Video.Create(ProviderId));
 
-        await Change(id, video => video.DetailsFetched(Note));
+        await ChangeAsync(id, video => video.DetailsFetched(Note));
 
-        Assert.Equal(Note, (await Read(id)).NoteLocation);
+        Assert.Equal(Note, (await ReadAsync(id)).NoteLocation);
     }
 
     [Fact]
     public async Task A_failure_keeps_the_reason_and_clears_the_note_location()
     {
-        var id = await Add(Video.Create(ProviderId));
-        await Change(id, video => video.DetailsFetched(Note));
+        var id = await AddAsync(Video.Create(ProviderId));
+        await ChangeAsync(id, video => video.DetailsFetched(Note));
 
-        await Change(id, video => video.Failed("The download was refused."));
+        await ChangeAsync(id, video => video.Failed("The download was refused."));
 
-        var video = await Read(id);
+        var video = await ReadAsync(id);
         Assert.Equal((VideoState.Failed, "The download was refused."), (video.State, video.FailureReason));
         Assert.Null(video.NoteLocation);
     }
@@ -52,7 +52,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     public async Task A_new_videos_event_takes_the_id_the_database_gave()
     {
         var video = Video.Create(ProviderId);
-        var id = await Add(video);
+        var id = await AddAsync(video);
 
         var filed = Assert.IsType<VideoSubmittedEvent>(Assert.Single(((IHasDomainEvents)video).DomainEvents));
 
@@ -63,16 +63,33 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     [Fact]
     public async Task A_saved_videos_events_carry_its_id()
     {
-        var id = await Add(Video.Create(ProviderId));
+        var id = await AddAsync(Video.Create(ProviderId));
 
-        await Change(id, video =>
+        await ChangeAsync(id, video =>
         {
             video.DetailsFetched(Note);
-            Assert.Equal(new VideoDetailsFetchedEvent(id), Assert.Single(((IHasDomainEvents)video).DomainEvents));
+            video.AudioDownloaded();
+            video.Transcribed();
+            video.Submitted();
+            video.Failed("The download was refused.");
+            video.Deleting();
+            video.Deleted();
+
+            Assert.Equal(
+                [
+                    new VideoDetailsFetchedEvent(id),
+                    new AudioDownloadedEvent(id),
+                    new VideoTranscribedEvent(id),
+                    new VideoSubmittedEvent(id),
+                    new VideoFailedEvent(id),
+                    new VideoDeletingEvent(id),
+                    new VideoDeletedEvent(id),
+                ],
+                ((IHasDomainEvents)video).DomainEvents);
         });
     }
 
-    private async Task<VideoId> Add(Video video)
+    private async Task<VideoId> AddAsync(Video video)
     {
         await using var scope = App.Services.CreateAsyncScope();
         var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
@@ -81,7 +98,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     }
 
     // Each in a scope of its own, so that nothing comes from what an earlier one tracked.
-    private async Task Change(VideoId id, Action<Video> change)
+    private async Task ChangeAsync(VideoId id, Action<Video> change)
     {
         await using var scope = App.Services.CreateAsyncScope();
         var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
@@ -90,7 +107,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         await videos.UpdateAsync(video, Cancellation);
     }
 
-    private async Task<Video> Read(VideoId id)
+    private async Task<Video> ReadAsync(VideoId id)
     {
         await using var scope = App.Services.CreateAsyncScope();
         var videos = scope.ServiceProvider.GetRequiredService<IReadRepository<Video>>();

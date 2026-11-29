@@ -74,6 +74,22 @@ public sealed class VideoFixture
         Assert.Throws<DomainException>(() => new NoteLocation(path!));
     }
 
+    [Theory]
+    [InlineData("/Videomatic/Videos/Tides.md")]
+    [InlineData(@"Videomatic\Videos\Tides.md")]
+    [InlineData("../Tides.md")]
+    [InlineData("Videomatic/../../Tides.md")]
+    public void A_note_location_stays_inside_the_vault(string path)
+    {
+        Assert.Throws<DomainException>(() => new NoteLocation(path));
+    }
+
+    [Fact]
+    public void A_note_title_may_have_dots_in_it()
+    {
+        Assert.Equal("Videos/Wait.. what.md", new NoteLocation("Videos/Wait.. what.md").Value);
+    }
+
     [Fact]
     public void Downloaded_audio_keeps_the_note_location()
     {
