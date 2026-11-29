@@ -12,6 +12,6 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddDatabaseOutbox<TDbContext>(this IServiceCollection services)
         where TDbContext : OutboxDbContext => services
-        .AddScoped<IDomainEventWriter, DatabaseEventWriter<TDbContext>>()
+        .AddScoped<IDomainEventWriter, DatabaseDomainEventWriter<TDbContext>>()
         .AddScoped<ISaveChangesInterceptor, OutboxPublisherInterceptor>();
 }
