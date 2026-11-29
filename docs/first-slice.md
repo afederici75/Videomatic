@@ -184,7 +184,15 @@ The details command creates the note and the transcription command adds the Tran
 ### Queue and events
 
 - Our own outbox and Job table. No queue library or broker.
-- An event handler does no slow work and never sends a command. The worker claims a Job through its Video and sends the command for its kind. A Video and its Jobs are saved in one transaction, which writes only what changed.
+- An event handler does no slow work and never sends a command. The worker claims a Job through its Video and sends the command for its kind. A Video and its Jobs are saved in one transaction, which writes only what changed, and always the Video's row.
+- The database refuses to save a Video whose state changed since it was loaded, also when only progress or a lease is being saved. So work that finishes after a Delete is thrown away. A save of Jobs that a new submission has replaced is refused too, as is the second of two Deletes or new submissions made at once. Nothing retries a refused save:
+
+  | Whose save is refused | What happens |
+  |---|---|
+  | Worker saving a result, progress or a lease | dropped |
+  | Worker claiming a Job | it looks again shortly |
+  | Event handler | the event is delivered again |
+  | `delete` or `add` | "The Video changed meanwhile. Try again." (should be rare, not measured) |
 - Outbox rows are written with the state change, delivered right after saving with a check every few seconds, and deleted after 7 days. A handler's changes and "delivered" are saved together.
 - A claim is a lease of about 1 minute, renewed while the work runs. A unique index allows one Running Job per lane.
 - The worker gives up a Job whose lease expired on the last attempt. The delete Job has no last attempt.

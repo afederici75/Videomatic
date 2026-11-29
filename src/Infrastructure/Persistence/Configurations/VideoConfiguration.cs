@@ -15,7 +15,10 @@ internal sealed class VideoConfiguration : IEntityTypeConfiguration<Video>
             id.Property(x => x.Provider).HasConversion<string>().HasMaxLength(EnumNameLength);
             id.Property(x => x.Value);
         });
-        builder.Property(video => video.State).HasConversion<string>().HasMaxLength(EnumNameLength);
+        // A save is refused if the state in the database is not the one loaded, so that work which finishes
+        // after a Delete cannot undo it.
+        builder.Property(video => video.State).HasConversion<string>().HasMaxLength(EnumNameLength)
+            .IsConcurrencyToken();
         builder.ComplexProperty(video => video.NoteLocation, location => location.Property(x => x.Value));
         builder.Property(video => video.FailureReason);
         // A Job goes with its Video: loaded with it, and removed once the Video drops it.
