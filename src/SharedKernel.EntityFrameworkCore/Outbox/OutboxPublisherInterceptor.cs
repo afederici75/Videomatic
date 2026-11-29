@@ -4,7 +4,7 @@ namespace Videomatic.SharedKernel.EntityFrameworkCore.Outbox;
 
 /// <summary>
 /// After a save, which is when a new entity has its ID, writes the events the saved entities raised. The
-/// transaction that keeps the two together is the unit of work's, such as a command's.
+/// transaction that keeps the two together is the context's, an <see cref="OutboxDbContext"/>.
 /// </summary>
 internal sealed class OutboxPublisherInterceptor(IDomainEventWriter writer) : SaveChangesInterceptor
 {
