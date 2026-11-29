@@ -11,13 +11,13 @@ public sealed record Money
     {
         if (amount < 0)
         {
-            throw new DomainException("An amount cannot be negative.");
+            throw new DomainException("The amount given is negative.");
         }
 
         var code = currency?.Trim().ToUpperInvariant() ?? string.Empty;
         if (code.Length != CurrencyCodeLength)
         {
-            throw new DomainException("A currency is a three-letter code.");
+            throw new DomainException("The currency given is not a three-letter code.");
         }
 
         Amount = amount;
@@ -30,7 +30,7 @@ public sealed record Money
 
     public Money Add(Money other) => other.Currency == Currency
         ? new Money(Amount + other.Amount, Currency)
-        : throw new DomainException("Only amounts in one currency can be added.");
+        : throw new DomainException("The amounts given to Add are in different currencies.");
 }
 ```
 
@@ -107,7 +107,7 @@ public static bool TryParse(string? text, [NotNullWhen(true)] out OrderNumber? n
 
 public static OrderNumber Parse(string? text) => TryParse(text, out var number)
     ? number
-    : throw new DomainException("The text is no order number.");
+    : throw new DomainException("The text given is not an order number.");
 ```
 
 How one is saved is in [persistence](persistence.md).

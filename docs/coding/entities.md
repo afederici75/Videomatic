@@ -15,7 +15,7 @@ public sealed class OrderLine : Entity<OrderLineId>
     {
         if (quantity <= 0)
         {
-            throw new DomainException("A line needs a quantity.");
+            throw new DomainException("The quantity given for a line is zero or less.");
         }
 
         return new OrderLine { ProductId = productId, Quantity = quantity };

@@ -18,12 +18,12 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
     {
         if (customerId.Value <= 0)
         {
-            throw new DomainException("An Order needs its customer.");
+            throw new DomainException("An Order cannot be created without a customer, and the ID given is not one.");
         }
 
         if (shippingAddress is null)
         {
-            throw new DomainException("An Order needs an address.");
+            throw new DomainException("An Order cannot be created without an address, and none was given.");
         }
 
         var order = new Order
@@ -40,7 +40,7 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
     {
         if (shippingAddress is null)
         {
-            throw new DomainException("An Order needs an address.");
+            throw new DomainException("ShippingAddressChanged requires an address, and none was given.");
         }
 
         if (shippingAddress == ShippingAddress)
@@ -61,11 +61,12 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
     }
 
     // Each status, and the statuses it can be entered from. Only ChangeStatus reads it.
-    private static readonly Dictionary<OrderStatus, OrderStatus[]> AllowedFrom = new()
-    {
-        [OrderStatus.Pending] = [OrderStatus.Pending],
-        [OrderStatus.Shipped] = [OrderStatus.Confirmed],
-    };
+    private static readonly IReadOnlyDictionary<OrderStatus, IReadOnlyList<OrderStatus>> AllowedFrom =
+        new Dictionary<OrderStatus, IReadOnlyList<OrderStatus>>
+        {
+            [OrderStatus.Pending] = [OrderStatus.Pending],
+            [OrderStatus.Shipped] = [OrderStatus.Confirmed],
+        };
 
     private void ChangeStatus(OrderStatus target)
     {
@@ -96,7 +97,7 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
 
 ## Changing state
 
-- A static dictionary, declared just above the private guard that alone reads it, lists for each status the statuses it can be entered from.
+- A static read-only dictionary, declared just above the private guard that alone reads it, lists for each status the statuses it can be entered from.
 - Methods are named in the past tense, after the event they raise: `Shipped`, not `Ship`.
 - Each method, in this order:
   1. checks its arguments,

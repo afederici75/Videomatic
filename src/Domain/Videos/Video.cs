@@ -21,7 +21,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     {
         if (providerVideoId is null)
         {
-            throw new DomainException("A Video needs its Provider's ID.");
+            throw new DomainException("A Video cannot be created without the Provider's ID, and none was given.");
         }
 
         var video = new Video
@@ -49,7 +49,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     {
         if (noteLocation is null)
         {
-            throw new DomainException("A Video's details are kept in its note.");
+            throw new DomainException("DetailsFetched requires the location of the Video note, and none was given.");
         }
 
         ChangeState(VideoState.DetailsFetched);
@@ -79,7 +79,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     {
         if (string.IsNullOrWhiteSpace(reason))
         {
-            throw new DomainException("A Failed Video needs a reason.");
+            throw new DomainException("Failed requires a reason, and the one given is null or blank.");
         }
 
         ChangeState(VideoState.Failed);
@@ -106,31 +106,32 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     }
 
     // Each state, and the states it can be entered from. Only ChangeState reads it.
-    private static readonly Dictionary<VideoState, VideoState[]> AllowedFrom = new()
-    {
-        [VideoState.Submitted] =
-        [
-            VideoState.Submitted,
-            VideoState.DetailsFetched,
-            VideoState.AudioDownloaded,
-            VideoState.Ready,
-            VideoState.Failed,
-            VideoState.Deleted,
-        ],
-        [VideoState.DetailsFetched] = [VideoState.Submitted],
-        [VideoState.AudioDownloaded] = [VideoState.DetailsFetched],
-        [VideoState.Ready] = [VideoState.AudioDownloaded],
-        [VideoState.Failed] = [VideoState.Submitted, VideoState.DetailsFetched, VideoState.AudioDownloaded],
-        [VideoState.Deleting] =
-        [
-            VideoState.Submitted,
-            VideoState.DetailsFetched,
-            VideoState.AudioDownloaded,
-            VideoState.Ready,
-            VideoState.Failed,
-        ],
-        [VideoState.Deleted] = [VideoState.Deleting],
-    };
+    private static readonly IReadOnlyDictionary<VideoState, IReadOnlyList<VideoState>> AllowedFrom =
+        new Dictionary<VideoState, IReadOnlyList<VideoState>>
+        {
+            [VideoState.Submitted] =
+            [
+                VideoState.Submitted,
+                VideoState.DetailsFetched,
+                VideoState.AudioDownloaded,
+                VideoState.Ready,
+                VideoState.Failed,
+                VideoState.Deleted,
+            ],
+            [VideoState.DetailsFetched] = [VideoState.Submitted],
+            [VideoState.AudioDownloaded] = [VideoState.DetailsFetched],
+            [VideoState.Ready] = [VideoState.AudioDownloaded],
+            [VideoState.Failed] = [VideoState.Submitted, VideoState.DetailsFetched, VideoState.AudioDownloaded],
+            [VideoState.Deleting] =
+            [
+                VideoState.Submitted,
+                VideoState.DetailsFetched,
+                VideoState.AudioDownloaded,
+                VideoState.Ready,
+                VideoState.Failed,
+            ],
+            [VideoState.Deleted] = [VideoState.Deleting],
+        };
 
     private void ChangeState(VideoState target)
     {

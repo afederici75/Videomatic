@@ -12,14 +12,14 @@ public sealed record NoteLocation
         var path = value?.Trim() ?? string.Empty;
         if (path.Length == 0)
         {
-            throw new DomainException("A note location needs a path.");
+            throw new DomainException("A note location requires a path, and the one given is null or blank.");
         }
 
         if (path.StartsWith(Separator)
             || path.Contains(OtherSeparator)
             || path.Split(Separator).Contains(ParentFolder))
         {
-            throw new DomainException("A note location is a path inside the Vault, with forward slashes.");
+            throw new DomainException("A note location cannot start with '/', contain '\\' or contain a '..' folder.");
         }
 
         Value = path;
