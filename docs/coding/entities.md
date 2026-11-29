@@ -15,7 +15,7 @@ public sealed class OrderLine : Entity<OrderLineId>
     {
         if (quantity <= 0)
         {
-            throw new DomainException("A line needs a quantity.");
+            throw new DomainException("The quantity given for a line is zero or less.");
         }
 
         return new OrderLine { ProductId = productId, Quantity = quantity };
@@ -37,7 +37,7 @@ public IReadOnlyList<OrderLine> Lines => _lines.AsReadOnly();
 
 public void LineAdded(ProductId productId, int quantity)
 {
-    ChangeStatus(OrderStatus.Pending, [OrderStatus.Pending]);
+    ChangeStatus(OrderStatus.Pending);
     _lines.Add(OrderLine.Create(productId, quantity));
     RegisterDomainEvent(new OrderLineAddedEvent(Id, productId, quantity));
 }

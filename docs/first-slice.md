@@ -29,7 +29,7 @@ Why: [domain model](https://github.com/afederici75/Videomatic/issues/9), [what t
 - Otherwise the Video is saved as Deleting, and its Job stops the running Import Job, removes the note and the audio, and then marks the Video Deleted. What is already gone counts as removed.
 - A part that fails is run again, with no limit on attempts and also after a restart, until the Delete has finished. Nothing is put back, and the person never has to ask again. Meanwhile the Video shows Deleting and why.
 - The note is removed for good: the app keeps no copy and moves it to no trash. Links to it are left alone.
-- A Deleted Video keeps only its record: the Provider's ID, the state, and who changed it and when. Nothing brings it back unless the person submits it again.
+- A Deleted Video keeps only its record: the Provider's ID, the state, where its note was, and who changed it and when. Nothing brings it back unless the person submits it again.
 
 Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32), [why the database changes first and last](adr/0004-deletes-finish-by-themselves.md).
 
@@ -138,18 +138,34 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 
 ### Domain
 
-`Video` and `Job` aggregates, with typed IDs `VideoId` and `JobId`. The Provider's ID is a value object, `ProviderVideoId(Provider, Value)`, printed like `youtube:BaOAjmj1Sdk`. A Job holds its command (class name and data), lane, attempts, delay and progress. Rules on attempts and failing live on `Job`. Submitting a Failed or Deleted Video returns the same record to Submitted and raises `VideoSubmittedEvent` again.
+`Video` and `Job` aggregates, with typed IDs `VideoId` and `JobId`. The Provider's ID is a value object, `ProviderVideoId(Provider, Value)`, printed like `youtube:BaOAjmj1Sdk`. A Job holds its command (class name and data), lane, attempts, delay and progress. Rules on attempts and failing live on `Job`.
+
+A Video changes only through these. Any other change throws. `VideoCreatedEvent` carries the `Video`, as a new one has no ID until it is saved, and `VideoDeletedEvent` carries it to say what was deleted; the other events carry only the `VideoId`.
+
+| `Video` | Allowed from | State afterwards | Event | Keeps or forgets |
+|---|---|---|---|---|
+| `Create(providerVideoId)` | new | Submitted | `VideoCreatedEvent` | keeps the Provider's ID |
+| `Submitted()` | any state but Deleting | Submitted | `VideoSubmittedEvent` | forgets the note location and reason |
+| `DetailsFetched(noteLocation)` | Submitted | Details fetched | `VideoDetailsFetchedEvent` | keeps the note location |
+| `AudioDownloaded()` | Details fetched | Audio downloaded | `AudioDownloadedEvent` | |
+| `Transcribed()` | Audio downloaded | Ready | `VideoTranscribedEvent` | |
+| `Failed(reason)` | Submitted, Details fetched, Audio downloaded | Failed | `VideoFailedEvent` | keeps the reason, forgets the note location |
+| `Deleting()` | Submitted, Details fetched, Audio downloaded, Ready, Failed | Deleting | `VideoDeletingEvent` | forgets the reason |
+| `Deleted()` | Deleting | Deleted | `VideoDeletedEvent` | keeps the note location |
 
 Commands from the person: `SubmitVideoCommand`, `DeleteVideoCommand`; those of the check are named in step 6. Sent by the worker: `FetchDetailsCommand`, `DownloadAudioCommand`, `TranscribeVideoCommand`, `FinishDeleteCommand`.
 
 | Event | What happens next |
 |---|---|
+| `VideoCreatedEvent` | queue the details Job |
 | `VideoSubmittedEvent` | queue the details Job |
 | `VideoDetailsFetchedEvent` | queue the download Job |
 | `AudioDownloadedEvent` | queue the transcription Job |
 | `VideoTranscribedEvent` | delete the audio |
 | `JobGaveUpEvent` | remove the note and the audio, then mark the Video Failed |
 | `VideoDeletingEvent` | queue the delete Job |
+| `VideoFailedEvent` | only logged, for now |
+| `VideoDeletedEvent` | only logged, for now |
 
 The details command creates the note and the transcription command adds the Transcript. The database keeps the Video's ID, Provider's ID, state, reason, note location and Jobs, with who made and changed each row; details and Transcript live only in the note. The address is not kept: it is built from the Provider's ID.
 

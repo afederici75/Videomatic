@@ -18,12 +18,12 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
     {
         if (customerId.Value <= 0)
         {
-            throw new DomainException("An Order needs its customer.");
+            throw new DomainException("An Order cannot be created without a customer, and the ID given is not one.");
         }
 
         if (shippingAddress is null)
         {
-            throw new DomainException("An Order needs an address.");
+            throw new DomainException("An Order cannot be created without an address, and none was given.");
         }
 
         var order = new Order
@@ -32,7 +32,7 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
             ShippingAddress = shippingAddress,
             Status = OrderStatus.Pending,
         };
-        order.RegisterDomainEvent(new OrderCreatedEvent(order.Id, customerId));
+        order.RegisterDomainEvent(new OrderCreatedEvent(order));
         return order;
     }
 
@@ -40,7 +40,7 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
     {
         if (shippingAddress is null)
         {
-            throw new DomainException("An Order needs an address.");
+            throw new DomainException("ShippingAddressChanged requires an address, and none was given.");
         }
 
         if (shippingAddress == ShippingAddress)
@@ -48,21 +48,29 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
             return;
         }
 
-        ChangeStatus(OrderStatus.Pending, [OrderStatus.Pending]);
+        ChangeStatus(OrderStatus.Pending);
         ShippingAddress = shippingAddress;
         RegisterDomainEvent(new OrderShippingAddressChangedEvent(Id));
     }
 
     public void Shipped(TimeProvider timeProvider)
     {
-        ChangeStatus(OrderStatus.Shipped, [OrderStatus.Confirmed]);
+        ChangeStatus(OrderStatus.Shipped);
         ShippedOn = timeProvider.GetUtcNow();
         RegisterDomainEvent(new OrderShippedEvent(Id));
     }
 
-    private void ChangeStatus(OrderStatus target, OrderStatus[] allowedFrom)
+    // Each status, and the statuses it can be entered from. Only ChangeStatus reads it.
+    private static readonly IReadOnlyDictionary<OrderStatus, IReadOnlyList<OrderStatus>> AllowedFrom =
+        new Dictionary<OrderStatus, IReadOnlyList<OrderStatus>>
+        {
+            [OrderStatus.Pending] = [OrderStatus.Pending],
+            [OrderStatus.Shipped] = [OrderStatus.Confirmed],
+        };
+
+    private void ChangeStatus(OrderStatus target)
     {
-        if (!allowedFrom.Contains(Status))
+        if (!AllowedFrom[target].Contains(Status))
         {
             throw new DomainException($"An Order cannot go from {Status} to {target}.");
         }
@@ -89,6 +97,7 @@ public sealed class Order : Entity<OrderId>, IAggregateRoot
 
 ## Changing state
 
+- A static read-only dictionary, declared just above the private guard that alone reads it, lists for each status the statuses it can be entered from.
 - Methods are named in the past tense, after the event they raise: `Shipped`, not `Ship`.
 - Each method, in this order:
   1. checks its arguments,

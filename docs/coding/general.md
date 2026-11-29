@@ -27,6 +27,7 @@ These hold for every type. Each kind of type also has its own guide:
 - Time comes from `TimeProvider`. A point in time is a `DateTimeOffset` in UTC.
 - Log through source-generated methods.
 - No magic strings or numbers.
+- What is not meant to change is typed read-only, such as `IReadOnlyList<T>` or `IReadOnlyDictionary<TKey, TValue>`, its values too.
 - Use `[DebuggerDisplay]` to help debugging. Only [typed IDs](typed-ids.md) override `ToString()`.
 
 ## Failures
@@ -37,6 +38,7 @@ These hold for every type. Each kind of type also has its own guide:
   - `ValidationException`: a refused request whose response cannot carry a result.
 - `AppException`: an [event handler](domain-event-handlers.md#when-the-work-cannot-be-done) cannot do its work, so the event is delivered again.
 - `DomainException` means a rule of the domain was about to be broken, which is a mistake in the calling code.
+- An exception's message says what is wrong with what was given, such as "An Order cannot be created without an address, and none was given." A fact about the domain, such as "An Order needs an address.", leaves the reader to work the problem out.
 - A lookup in a command or query returns a result, not null.
 - Parsing that can fail is a `TryParse` on the [value object](value-objects.md), with `Parse` for text already validated.
 

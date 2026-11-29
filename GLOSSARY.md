@@ -13,7 +13,7 @@ The Obsidian vault an Install writes its notes into.
 _Avoid_: Library folder
 
 **Video**:
-An online video an Install has been asked to keep, from the moment its address is submitted. Once it is Deleted, only that fact is remembered.
+An online video an Install has been asked to keep, from the moment its address is submitted. Once it is Deleted, only its record is kept.
 _Avoid_: Entry
 
 **Provider**:
