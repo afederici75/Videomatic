@@ -141,7 +141,7 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 
 One aggregate, `Video`, whose Jobs are child entities, with typed IDs `VideoId` and `JobId`. The Provider's ID is a value object, `ProviderVideoId(Provider, Value)`, printed like `youtube:BaOAjmj1Sdk`.
 
-A Video changes only through these. Any other change throws. `VideoCreatedEvent` carries the `Video`, as a new one has no ID until it is saved, and `VideoDeletedEvent` carries it to say what was deleted; the other events carry the `VideoId`.
+A Video changes only through these. Any other change throws. Events carry the `VideoId`, never the `Video`. `VideoCreatedEvent` is made after the first save, which gives the ID, and `VideoDeletedEvent` also carries the Provider's ID and where the note was.
 
 | `Video` | Allowed from | State afterwards | Event | Keeps or forgets | Jobs |
 |---|---|---|---|---|---|

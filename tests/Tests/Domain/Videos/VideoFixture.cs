@@ -33,7 +33,7 @@ public sealed class VideoFixture
     {
         var video = Video.Create(Id, _clock);
 
-        Assert.Equal(new VideoCreatedEvent(video), Assert.Single(EventsOf(video)));
+        Assert.Equal(new VideoCreatedEvent(default), Assert.Single(EventsOf(video)));
     }
 
     [Fact]
@@ -230,7 +230,7 @@ public sealed class VideoFixture
 
         Assert.Equal(VideoState.Deleted, video.State);
         Assert.Equal(Note, video.NoteLocation);
-        Assert.Equal(new VideoDeletedEvent(video), Assert.Single(EventsOf(video).Skip(before)));
+        Assert.Equal(new VideoDeletedEvent(default, Id, Note), Assert.Single(EventsOf(video).Skip(before)));
     }
 
     [Theory]

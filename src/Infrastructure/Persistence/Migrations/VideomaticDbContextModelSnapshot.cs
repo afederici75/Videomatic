@@ -17,7 +17,7 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129195329_AddJobs";
+    public override string LastMigrationId => "20261129214354_AddOutbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -161,6 +161,40 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Videos");
+            });
+
+        modelBuilder.Entity("Videomatic.Infrastructure.Outbox.OutboxMessage", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Data")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("UpdatedBy")
+                    .HasColumnType("text");
+
+                b.Property<DateTime?>("UpdatedOn")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("OutboxMessages");
             });
 
         modelBuilder.Entity("Videomatic.Domain.Videos.Job", b =>

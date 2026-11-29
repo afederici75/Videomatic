@@ -62,18 +62,6 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     }
 
     [Fact]
-    public async Task A_new_videos_event_reads_the_id_the_database_gave()
-    {
-        var video = Video.Create(ProviderId, _clock);
-        var id = await AddAsync(video);
-
-        var filed = Assert.IsType<VideoCreatedEvent>(Assert.Single(((IHasDomainEvents)video).DomainEvents));
-
-        Assert.NotEqual(default, id);
-        Assert.Equal(id, filed.Video.Id);
-    }
-
-    [Fact]
     public async Task A_saved_videos_events_carry_its_id()
     {
         var id = await AddAsync(Video.Create(ProviderId, _clock));
@@ -140,7 +128,8 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
             video.JobClaimed(JobKind.Delete, _clock);
             video.Deleted();
 
-            Assert.Equal([new JobClaimedEvent(id, delete), new VideoDeletedEvent(video)], EventsOf(video));
+            Assert.Equal(
+                [new JobClaimedEvent(id, delete), new VideoDeletedEvent(id, ProviderId, null)], EventsOf(video));
         });
     }
 
@@ -467,24 +456,6 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         var id = JobOf(video, kind).Id;
         Assert.NotEqual(default, id);
         return id;
-    }
-
-    private async Task<VideoId> AddAsync(Video video)
-    {
-        await using var scope = App.Services.CreateAsyncScope();
-        var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
-        await videos.AddAsync(video, Cancellation);
-        return video.Id;
-    }
-
-    // Each in a scope of its own, so that nothing comes from what an earlier one tracked.
-    private async Task ChangeAsync(VideoId id, Action<Video> change)
-    {
-        await using var scope = App.Services.CreateAsyncScope();
-        var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
-        var video = (await videos.GetByIdAsync(id, Cancellation))!;
-        change(video);
-        await videos.UpdateAsync(video, Cancellation);
     }
 
     private async Task<Loaded> LoadAsync(VideoId id)

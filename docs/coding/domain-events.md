@@ -11,7 +11,7 @@ public sealed record OrderCancelledEvent(OrderId OrderId, string Reason) : IDoma
 - A sealed record that implements `IDomainEvent`, in the aggregate's `Events/` folder.
 - Named in the past tense for what happened, ending in `Event`. No catch-all such as `OrderUpdatedEvent`.
 - Carries IDs, plus only what a handler needs as it was at that moment.
-- Never carries an entity or a connection, and never an aggregate except on [creation and deletion](#creation-and-deletion).
+- Never carries an entity, an aggregate or a connection. An event is saved, and should hold nothing it does not need.
 - Has no methods.
 - Raised only by its [aggregate](aggregates.md), with `RegisterDomainEvent`. A handler never publishes one.
 - Raised on creation and on every change.
@@ -20,15 +20,17 @@ public sealed record OrderCancelledEvent(OrderId OrderId, string Reason) : IDoma
 
 ## Creation and deletion
 
-A new aggregate has no ID until its first save. So the event that says it was created, ending in `CreatedEvent`, carries the aggregate itself, and the ID is read from it after the insert.
-
-The event that says it was deleted, ending in `DeletedEvent`, carries the aggregate too, so that a handler can read what was removed.
+A new aggregate has no ID until its first save. So `Create` registers how to make the event that says so, ending in `CreatedEvent`, and it is made after the save:
 
 ```csharp
-public sealed record OrderCreatedEvent(Order Order) : IDomainEvent;
-
-public sealed record OrderDeletedEvent(Order Order) : IDomainEvent;
+order.RegisterDomainEvent(() => new OrderCreatedEvent(order.Id));
 ```
 
 - Only `Create` raises a `CreatedEvent`. A change that happens again later has an event of its own.
-- Every other event carries the ID, never the aggregate.
+- Every other event is registered made. One made after the save would read every value as it is by then.
+
+The event that says it was deleted, ending in `DeletedEvent`, also carries the values that say what was removed:
+
+```csharp
+public sealed record OrderDeletedEvent(OrderId OrderId, ShippingAddress ShippingAddress) : IDomainEvent;
+```

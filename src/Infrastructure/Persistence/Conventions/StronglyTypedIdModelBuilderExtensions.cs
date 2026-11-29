@@ -4,11 +4,11 @@ namespace Videomatic.Infrastructure.Persistence.Conventions;
 
 internal static class StronglyTypedIdModelBuilderExtensions
 {
-    /// <summary>Maps every typed ID of an assembly, so that no entity has to say how.</summary>
+    /// <summary>Maps every typed ID of the assemblies, so that no entity has to say how.</summary>
     public static ModelConfigurationBuilder RegisterStronglyTypedIds(
-        this ModelConfigurationBuilder builder, Assembly assembly)
+        this ModelConfigurationBuilder builder, params IEnumerable<Assembly> assemblies)
     {
-        foreach (var idType in assembly.GetTypes())
+        foreach (var idType in assemblies.SelectMany(assembly => assembly.GetTypes()))
         {
             var contract = Array.Find(
                 idType.GetInterfaces(),

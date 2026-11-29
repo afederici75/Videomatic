@@ -1,4 +1,8 @@
+using Microsoft.Extensions.DependencyInjection;
+using Videomatic.Domain.Videos;
+using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.Infrastructure.Configuration;
+using Videomatic.SharedKernel.CQRS;
 
 namespace Videomatic.Tests.Support;
 
@@ -38,6 +42,27 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     {
         await App.DisposeAsync();
         _app = RunningApp.Start(ConnectionString, _config, Logs, Traces);
+    }
+
+    protected async Task<VideoId> AddAsync(Video video)
+    {
+        await using var scope = App.Services.CreateAsyncScope();
+        var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
+        await videos.AddAsync(video, Cancellation);
+        return video.Id;
+    }
+
+    /// <summary>
+    /// Loads a Video, changes it and saves it, in a scope of its own, so that nothing comes from what an
+    /// earlier one tracked.
+    /// </summary>
+    protected async Task ChangeAsync(VideoId id, Action<Video> change)
+    {
+        await using var scope = App.Services.CreateAsyncScope();
+        var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
+        var video = (await videos.GetByIdAsync(id, Cancellation))!;
+        change(video);
+        await videos.UpdateAsync(video, Cancellation);
     }
 
     public virtual async ValueTask DisposeAsync()

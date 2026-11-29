@@ -63,3 +63,6 @@ internal sealed class EfReadRepository<T>(AppDbContext database)
 ## Events
 
 - An aggregate and its [domain events](domain-events.md) are saved in one transaction.
+- The database context does it, in `SaveChangesAsync`: it saves the changes, then one outbox row for each event, which is when a new aggregate's ID is known, and then forgets the events.
+- So save asynchronously. A synchronous save would leave the events behind.
+- A row holds the event's class name and its values as JSON.
