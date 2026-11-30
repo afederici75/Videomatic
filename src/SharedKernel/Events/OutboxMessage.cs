@@ -55,7 +55,8 @@ public sealed class OutboxMessage : Entity<OutboxMessageId>
     {
         ArgumentNullException.ThrowIfNull(exception);
         AttemptCount++;
-        Error = exception.Message;
+        // The innermost, as the one around it may only say that something failed, such as a save.
+        Error = exception.GetBaseException().Message;
         // The attempt may have marked it published before failing to save that.
         ProcessedTimestamp = null;
         Status = AttemptCount >= maxAttempts ? OutboxMessageStatus.Dead : OutboxMessageStatus.Failed;

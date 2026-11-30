@@ -64,7 +64,8 @@ public sealed class BackgroundDomainEventPublisherServiceFixture(PostgresContain
         var events = await WaitForEventsAsync(
             saved => saved.Count == 3 && saved.All(e => e.Status == "Succeeded"));
         Assert.Equal((1, false), (refused[1].AttemptCount, refused[1].Processed));
-        Assert.NotNull(refused[1].Error);
+        // The database's own reason, not only that saving failed.
+        Assert.Equal("P0001: refused", refused[1].Error);
         Assert.Equal(new SavedEvent("JobClaimedEvent", "Succeeded", 1, null, Processed: true), events[1]);
         Assert.Equal(2, LoggedBy("LogJobClaimedHandler").Count);
         Assert.Equal(2, await VideoCountAsync());
