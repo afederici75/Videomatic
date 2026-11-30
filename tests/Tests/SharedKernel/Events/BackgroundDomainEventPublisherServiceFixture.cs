@@ -12,8 +12,6 @@ namespace Videomatic.Tests.SharedKernel.Events;
 /// <summary>Saved events are published to their handlers.</summary>
 public sealed class BackgroundDomainEventPublisherServiceFixture(PostgresContainer postgres) : OutboxTest(postgres)
 {
-    private const string Address = "https://youtu.be/BaOAjmj1Sdk";
-
     private readonly StoppedClock _clock = new();
 
     [Fact]
@@ -147,6 +145,8 @@ public sealed class BackgroundDomainEventPublisherServiceFixture(PostgresContain
         services.AddTransient<INotificationHandler<VideoDeletingEvent>, FailingHandler>();
         services.AddTransient<INotificationHandler<JobClaimedEvent>, SubmittingHandler>();
     }
+
+    private const string Address = "https://youtu.be/BaOAjmj1Sdk";
 
     private Video NewVideo() => Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), _clock);
 

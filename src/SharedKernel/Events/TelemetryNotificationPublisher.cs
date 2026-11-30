@@ -34,10 +34,7 @@ public sealed class TelemetryNotificationPublisher(
         var eventName = notification.GetType().Name;
         var ids = StronglyTypedIds.Of(notification);
         using var span = _options.Source.StartActivity(handlerName);
-        foreach (var (name, value) in ids)
-        {
-            span?.SetTag(name, value);
-        }
+        span.SetTags(ids);
 
         using var scope = _logger.BeginScope(ids);
         _logger.LogHandlerStarted(handlerName, eventName);

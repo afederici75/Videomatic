@@ -7,9 +7,6 @@ namespace Videomatic.Tests.Support;
 /// </summary>
 public abstract class OutboxTest(PostgresContainer postgres) : ApiTest(postgres)
 {
-    // Longer than three tries, a check apart, take.
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
-
     protected async Task RunSqlAsync(string sql)
     {
         await using var database = Untraced();
@@ -61,6 +58,17 @@ public abstract class OutboxTest(PostgresContainer postgres) : ApiTest(postgres)
         }
     }
 
+    /// <summary>The messages a handler logged, by its class's name.</summary>
+    protected IReadOnlyList<string> LoggedBy(string handler) =>
+    [
+        .. Logs.Entries
+            .Where(entry => entry.Category.EndsWith($".{handler}", StringComparison.Ordinal))
+            .Select(entry => entry.Message),
+    ];
+
+    // Longer than three tries, a check apart, take.
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+
     // The test's own queries would otherwise be among the app's spans, which share the process.
     private NpgsqlDataSource Untraced()
     {
@@ -70,12 +78,4 @@ public abstract class OutboxTest(PostgresContainer postgres) : ApiTest(postgres)
             .ConfigureCommandFilter(_ => false));
         return builder.Build();
     }
-
-    /// <summary>The messages a handler logged, by its class's name.</summary>
-    protected IReadOnlyList<string> LoggedBy(string handler) =>
-    [
-        .. Logs.Entries
-            .Where(entry => entry.Category.EndsWith($".{handler}", StringComparison.Ordinal))
-            .Select(entry => entry.Message),
-    ];
 }

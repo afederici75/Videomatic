@@ -15,11 +15,6 @@ internal sealed class BackgroundDomainEventPublisherService(
     ILogger<BackgroundDomainEventPublisherService> logger)
     : BackgroundService
 {
-    private const int MaxAttempts = 3;
-
-    // Picked, not measured.
-    private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(5);
-
     private readonly IServiceScopeFactory _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
     private readonly DomainEventSignal _signal = signal ?? throw new ArgumentNullException(nameof(signal));
     private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
@@ -53,6 +48,11 @@ internal sealed class BackgroundDomainEventPublisherService(
         }
     }
 
+    private const int MaxAttempts = 3;
+
+    // Picked, not measured.
+    private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(5);
+
     private async Task PublishWaitingAsync(bool includeFailed, CancellationToken cancellationToken)
     {
         await using var scope = _scopes.CreateAsyncScope();
@@ -73,10 +73,7 @@ internal sealed class BackgroundDomainEventPublisherService(
         catch (Exception exception) when (!exception.IsStoppingFor(cancellationToken))
         {
             message.Fail(exception, MaxAttempts);
-            // A new scope, as the failed attempt's may still hold what was undone.
-            await using var scope = _scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<IDomainEventReader>()
-                .SaveAsync(message, cancellationToken);
+            // Logged before it is saved, so that the reason is on record even if saving it fails too.
             if (message.Status == OutboxMessageStatus.Dead)
             {
                 _logger.LogGivenUp(exception, message.Type, message.Id, message.AttemptCount);
@@ -85,6 +82,11 @@ internal sealed class BackgroundDomainEventPublisherService(
             {
                 _logger.LogToBeTriedAgain(exception, message.Type, message.Id, message.AttemptCount);
             }
+
+            // A new scope, as the failed attempt's may still hold what was undone.
+            await using var scope = _scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IDomainEventReader>()
+                .SaveAsync(message, cancellationToken);
         }
     }
 

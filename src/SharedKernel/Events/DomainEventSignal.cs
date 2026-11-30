@@ -19,7 +19,7 @@ public sealed class DomainEventSignal : IDisposable
     }
 
     /// <summary>Waits until raised, for no longer than given.</summary>
-    public Task WaitAsync(TimeSpan atMost, CancellationToken cancellationToken) =>
+    internal Task WaitAsync(TimeSpan atMost, CancellationToken cancellationToken) =>
         _raised.WaitAsync(atMost, cancellationToken);
 
     public void Dispose() => _raised.Dispose();

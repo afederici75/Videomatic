@@ -37,12 +37,12 @@ public sealed class OutboxMessage : Entity<OutboxMessageId>
     /// No event type, or more than one, has the saved name, or the saved data is no event.
     /// </exception>
     /// <exception cref="JsonException">The saved data lacks something the event now needs.</exception>
-    public IDomainEvent ToDomainEvent() =>
+    internal IDomainEvent ToDomainEvent() =>
         JsonSerializer.Deserialize(Data, EventTypes.GetOrAdd(Type, FindEventType), Json) as IDomainEvent
             ?? throw new InvalidOperationException($"The saved {Type} holds no event.");
 
     /// <summary>The event's handlers have done their work.</summary>
-    public void Succeed(TimeProvider timeProvider)
+    internal void Succeed(TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
         Status = OutboxMessageStatus.Succeeded;
@@ -51,7 +51,7 @@ public sealed class OutboxMessage : Entity<OutboxMessageId>
     }
 
     /// <summary>An attempt failed. The event waits for another, or is given up after the last.</summary>
-    public void Fail(Exception exception, int maxAttempts)
+    internal void Fail(Exception exception, int maxAttempts)
     {
         ArgumentNullException.ThrowIfNull(exception);
         AttemptCount++;
