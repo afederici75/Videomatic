@@ -134,7 +134,7 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
             .Where(entry => entry.Message.StartsWith("Started FetchDetailsCommand", StringComparison.Ordinal));
         Assert.Equal(
             [1, 2],
-            commands.Select(entry => entry.Values.Single(value => value.Key == "attempt").Value));
+            commands.Select(entry => entry.Values.Single(value => value.Key == "Attempt").Value));
     }
 
     [Fact]

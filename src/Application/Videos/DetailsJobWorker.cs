@@ -44,7 +44,7 @@ internal sealed class DetailsJobWorker(
     }
 
     private const string SpanName = "Details Job";
-    private const string AttemptName = "attempt";
+    private const string AttemptName = "Attempt";
 
     // Picked, not measured.
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(1);
@@ -59,15 +59,18 @@ internal sealed class DetailsJobWorker(
             return false;
         }
 
-        var job = video.Jobs.Single(job => job.Kind == JobKind.Details);
+        var job = DetailsJob(video);
         // Under the span the Job was added in, so that an Import is one trace. Looking for it is in none.
         using var span = ApplicationTelemetry.Traces.StartActivity(
             SpanName, ActivityKind.Internal, job.TraceParent);
-        await ClaimAsync(videos, video, cancellationToken);
+        video.JobClaimed(JobKind.Details, _timeProvider);
+        // Before the claim is saved, so that the span says what it was for even if saving it fails.
         var carried = Carried(video, job);
         span.SetTags(carried);
         // So that every line logged during the attempt says which it is.
         using var about = _logger.BeginScope(carried);
+        // Saved before any work starts.
+        await videos.UpdateAsync(video, cancellationToken);
         // Logged inside the new trace's span, so that the warning leads to it.
         if (job.TraceParent is null)
         {
@@ -75,11 +78,12 @@ internal sealed class DetailsJobWorker(
                 job.Id, video.Id, video.ProviderVideoId.Provider, video.ProviderVideoId.Value, job.Attempts);
         }
 
-        await RunAttemptAsync(span, video, job, cancellationToken);
+        await RunLoggedAttemptAsync(span, video, job, cancellationToken);
         return true;
     }
 
-    private async Task RunAttemptAsync(Activity? span, Video video, Job job, CancellationToken cancellationToken)
+    private async Task RunLoggedAttemptAsync(
+        Activity? span, Video video, Job job, CancellationToken cancellationToken)
     {
         var provider = video.ProviderVideoId.Provider;
         var providerVideoId = video.ProviderVideoId.Value;
@@ -102,12 +106,7 @@ internal sealed class DetailsJobWorker(
         return await videos.FirstOrDefaultAsync(specification, cancellationToken);
     }
 
-    // Saved before any work starts.
-    private async Task ClaimAsync(IRepository<Video> videos, Video video, CancellationToken cancellationToken)
-    {
-        video.JobClaimed(JobKind.Details, _timeProvider);
-        await videos.UpdateAsync(video, cancellationToken);
-    }
+    private static Job DetailsJob(Video video) => video.Jobs.Single(job => job.Kind == JobKind.Details);
 
     // What the attempt's span says it was about: the IDs, named as everywhere else, and which attempt it is.
     private static IReadOnlyList<KeyValuePair<string, object>> Carried(Video video, Job job) =>
@@ -149,7 +148,7 @@ internal sealed class DetailsJobWorker(
     // Logged before it is saved, so that the reason is on record even if saving it fails.
     private void LogFailure(Video video, string error, long elapsedMilliseconds)
     {
-        var job = video.Jobs.Single(job => job.Kind == JobKind.Details);
+        var job = DetailsJob(video);
         var provider = video.ProviderVideoId.Provider;
         var providerVideoId = video.ProviderVideoId.Value;
         if (job.State == JobState.Failed)

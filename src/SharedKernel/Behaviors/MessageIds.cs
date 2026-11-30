@@ -32,7 +32,7 @@ public static class MessageIds
     }
 
     /// <summary>The IDs as the end of a log message, such as " (VideoId 7)", or nothing if there are none.</summary>
-    public static string Described(this IReadOnlyList<KeyValuePair<string, object>> ids) => ids.Count == 0
+    internal static string Described(this IReadOnlyList<KeyValuePair<string, object>> ids) => ids.Count == 0
         ? string.Empty
         : $" ({string.Join(", ", ids.Select(id => FormattableString.Invariant($"{id.Key} {id.Value}")))})";
 

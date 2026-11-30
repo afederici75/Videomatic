@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.Enumerations;
 using Videomatic.Domain.Videos.ValueObjects;
@@ -55,9 +56,9 @@ public sealed class DetailsJobWorkerTraceFixture(PostgresContainer postgres) : A
 
         var submission = Span("SubmitVideoCommand");
         var attempts = Traces.Spans.Where(span => span.OperationName == "Details Job")
-            .OrderBy(span => span.GetTagItem("attempt"))
+            .OrderBy(span => span.GetTagItem("Attempt"))
             .ToList();
-        Assert.Equal([1, 2], attempts.Select(span => span.GetTagItem("attempt")));
+        Assert.Equal([1, 2], attempts.Select(span => span.GetTagItem("Attempt")));
         Assert.All(attempts, attempt =>
         {
             Assert.Equal((submission.TraceId, submission.SpanId), (attempt.TraceId, attempt.ParentSpanId));
@@ -90,6 +91,31 @@ public sealed class DetailsJobWorkerTraceFixture(PostgresContainer postgres) : A
             $"Job 1 of Video {id} (YouTube BaOAjmj1Sdk) has no saved trace, so attempt 1 starts a new one",
             warning.Message);
         Assert.Equal(LogLevel.Warning, warning.Level);
+    }
+
+    [Fact]
+    public async Task A_claim_that_cannot_be_saved_has_a_span_that_says_what_it_was_for()
+    {
+        await using (var database = NpgsqlDataSource.Create(ConnectionString))
+        {
+            await using var refuse = database.CreateCommand(
+                """
+                CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE 'refused'; END $$;
+                CREATE TRIGGER refuse_claim BEFORE UPDATE ON "Jobs"
+                    FOR EACH ROW WHEN (NEW."State" = 'Running') EXECUTE FUNCTION refuse();
+                """);
+            await refuse.ExecuteNonQueryAsync(Cancellation);
+        }
+
+        Traces.Clear();
+
+        await SubmitAsync();
+        await WaitForSpansAsync(spans => spans.Any(span => span.OperationName == "Details Job"));
+
+        var attempt = Traces.Spans.First(span => span.OperationName == "Details Job");
+        Assert.Equal(
+            [1, "BaOAjmj1Sdk", 1, 1],
+            new[] { "VideoId", "YouTube", "JobId", "Attempt" }.Select(attempt.GetTagItem));
     }
 
     [Fact]
