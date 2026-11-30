@@ -13,6 +13,8 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
 // Here the saved events are published, their handlers run, and the old published ones are removed.
 builder.Services.AddOutboxPublisher();
+// Here the Jobs run too.
+builder.Services.AddJobWorker();
 
 var app = builder.Build();
 
