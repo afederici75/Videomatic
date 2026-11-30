@@ -169,7 +169,7 @@ A Job holds its kind (details, download, transcription or Delete), state, attemp
 - An import Job has 3 attempts, waiting 1 minute and then 5. The delete Job has no last attempt: it waits 1 minute, then 5 each time. A lease lasts 1 minute. The delays were picked, not measured.
 - A Job's waiting time counts from when it becomes the next one.
 - A Job's progress is a percentage with a message, and it always has one: 0 and "Waiting" when added or waiting for another attempt, 0 and "Starting" when claimed, 100 and "Done" when it succeeds. A released Job says why it waits. One that gives up or is stopped keeps the percentage it reached.
-- Job events carry the `VideoId` and the `JobId`. A Job being added, succeeding or stopping files no event of its own.
+- Every event carries the `VideoId` and the `ProviderVideoId`, and Job events the `JobId` too. A Job being added, succeeding or stopping files no event of its own.
 
 Commands from the person: `SubmitVideoCommand`, `DeleteVideoCommand`; those of the check are named in step 6. Sent by the worker: `FetchDetailsCommand`, `DownloadAudioCommand`, `TranscribeVideoCommand`, `FinishDeleteCommand`.
 
@@ -210,7 +210,8 @@ Why: [foundation](https://github.com/afederici75/Videomatic/issues/7), [queue te
 
 - Pipeline behaviors do it, one for each concern: tracing and logging around commands, with queries logged only for debugging. Event handlers get the same through our own `INotificationPublisher`. Handlers contain no tracing or logging code.
 - There are no generic metrics. A step adds the ones it needs, recorded where the number is known, preferably in an event handler.
-- Logs and spans carry names, IDs (those typed as IDs in a request or its result), outcome and, for Jobs, the attempt; never message contents. Errors are recorded in full, so Transcript text and the Access token are never put in one.
+- Logs and spans carry names, IDs (those typed as IDs, and the Provider's, in a request, its result or an event), outcome and, for Jobs, the attempt; never other message contents. Errors are recorded in full, so Transcript text and the Access token are never put in one.
+- A log line says its IDs in its message too. A command's lines also say who sent it, how long it took and why it was refused, so a refusal's message never repeats what was sent. An event's lines say its number, its attempt and how long that took.
 - One trace per Import, carried on outbox and Job rows. Submitting a Video again starts a new trace.
 - Not traced: `GET` requests, queue checks, lease renewals, health checks and database connection opening. Their errors are still logged.
 - Information: start and finish. Warning: an attempt that will retry, or a rejected request. Error: a Job gives up, or a crash.

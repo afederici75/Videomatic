@@ -13,7 +13,7 @@ public sealed class TracingBehavior<TRequest, TResponse>(TracingBehaviorOptions 
         TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
         using var span = _options.Source.StartActivity(typeof(TRequest).Name);
-        span.SetTags(StronglyTypedIds.Of(request));
+        span.SetTags(MessageIds.Of(request));
         try
         {
             var response = await next(cancellationToken);
@@ -27,7 +27,7 @@ public sealed class TracingBehavior<TRequest, TResponse>(TracingBehaviorOptions 
                 }
             }
 
-            span.SetTags(StronglyTypedIds.Of(response));
+            span.SetTags(MessageIds.Of(response));
             return response;
         }
         catch (Exception exception) when (exception.IsRefusal(out var outcome))

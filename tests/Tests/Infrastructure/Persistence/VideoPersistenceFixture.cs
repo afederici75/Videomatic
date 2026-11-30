@@ -82,13 +82,13 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
 
             Assert.Equal(
                 [
-                    new JobClaimedEvent(id, details),
-                    new VideoDetailsFetchedEvent(id),
-                    new JobClaimedEvent(id, download),
-                    new AudioDownloadedEvent(id),
-                    new JobClaimedEvent(id, transcription),
-                    new VideoTranscribedEvent(id),
-                    new VideoSubmittedEvent(id),
+                    new JobClaimedEvent(id, ProviderId, details),
+                    new VideoDetailsFetchedEvent(id, ProviderId),
+                    new JobClaimedEvent(id, ProviderId, download),
+                    new AudioDownloadedEvent(id, ProviderId),
+                    new JobClaimedEvent(id, ProviderId, transcription),
+                    new VideoTranscribedEvent(id, ProviderId),
+                    new VideoSubmittedEvent(id, ProviderId),
                 ],
                 EventsOf(video));
         });
@@ -109,14 +109,14 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
 
             Assert.Equal(
                 [
-                    new JobClaimedEvent(id, details),
-                    new JobReleasedEvent(id, details),
-                    new JobClaimedEvent(id, details),
-                    new JobAttemptFailedEvent(id, details),
-                    new JobClaimedEvent(id, details),
-                    new JobGaveUpEvent(id, details),
-                    new VideoFailedEvent(id),
-                    new VideoDeletingEvent(id),
+                    new JobClaimedEvent(id, ProviderId, details),
+                    new JobReleasedEvent(id, ProviderId, details),
+                    new JobClaimedEvent(id, ProviderId, details),
+                    new JobAttemptFailedEvent(id, ProviderId, details),
+                    new JobClaimedEvent(id, ProviderId, details),
+                    new JobGaveUpEvent(id, ProviderId, details),
+                    new VideoFailedEvent(id, ProviderId),
+                    new VideoDeletingEvent(id, ProviderId),
                 ],
                 EventsOf(video));
         });
@@ -129,7 +129,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
             video.Deleted();
 
             Assert.Equal(
-                [new JobClaimedEvent(id, delete), new VideoDeletedEvent(id, ProviderId, null)], EventsOf(video));
+                [new JobClaimedEvent(id, ProviderId, delete), new VideoDeletedEvent(id, ProviderId, null)], EventsOf(video));
         });
     }
 

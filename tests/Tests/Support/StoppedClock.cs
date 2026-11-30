@@ -9,5 +9,10 @@ public sealed class StoppedClock : TimeProvider
 
     public override DateTimeOffset GetUtcNow() => _now;
 
+    // So that what is timed against it takes only as long as it is moved by.
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+    public override long GetTimestamp() => _now.Ticks;
+
     public void Advance(TimeSpan by) => _now += by;
 }

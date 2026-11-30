@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Videomatic.SharedKernel.Behaviors;
 using Videomatic.SharedKernel.Behaviors.UnitOfWork;
 
 namespace Videomatic.SharedKernel.Events;
@@ -65,10 +66,20 @@ internal sealed class BackgroundDomainEventPublisherService(
 
     private async Task PublishAsync(OutboxMessage message, CancellationToken cancellationToken)
     {
+        var started = _timeProvider.GetTimestamp();
+        var attempt = message.AttemptCount + 1;
+        // None until the event has been read, which may be what fails.
+        var ids = string.Empty;
+        IDisposable? about = null;
         try
         {
-            await PublishInUnitOfWorkAsync(message, cancellationToken);
-            _logger.LogPublished(message.Type, message.Id);
+            var domainEvent = message.ToDomainEvent();
+            var carried = MessageIds.Of(domainEvent);
+            ids = carried.Described();
+            about = _logger.BeginScope(carried);
+            _logger.LogPublishing(message.Type, message.Id, attempt, MaxAttempts, ids);
+            await PublishInUnitOfWorkAsync(message, domainEvent, cancellationToken);
+            _logger.LogPublished(message.Type, message.Id, Elapsed(started), ids);
         }
         catch (Exception exception) when (!exception.IsStoppingFor(cancellationToken))
         {
@@ -76,11 +87,12 @@ internal sealed class BackgroundDomainEventPublisherService(
             // Logged before it is saved, so that the reason is on record even if saving it fails too.
             if (message.Status == OutboxMessageStatus.Dead)
             {
-                _logger.LogGivenUp(exception, message.Type, message.Id, message.AttemptCount);
+                _logger.LogGivenUp(exception, message.Type, message.Id, attempt, Elapsed(started), ids);
             }
             else
             {
-                _logger.LogToBeTriedAgain(exception, message.Type, message.Id, message.AttemptCount);
+                _logger.LogToBeTriedAgain(
+                    exception, message.Type, message.Id, attempt, MaxAttempts, Elapsed(started), ids);
             }
 
             // A new scope, as the failed attempt's may still hold what was undone.
@@ -88,18 +100,25 @@ internal sealed class BackgroundDomainEventPublisherService(
             await scope.ServiceProvider.GetRequiredService<IDomainEventReader>()
                 .SaveAsync(message, cancellationToken);
         }
+        finally
+        {
+            about?.Dispose();
+        }
     }
 
     // What the handlers save and the mark that the event is published are kept together, or not at all.
-    private async Task PublishInUnitOfWorkAsync(OutboxMessage message, CancellationToken cancellationToken)
+    private async Task PublishInUnitOfWorkAsync(
+        OutboxMessage message, IDomainEvent domainEvent, CancellationToken cancellationToken)
     {
         await using var scope = _scopes.CreateAsyncScope();
         using var transaction = UnitOfWorkTransaction.Begin();
         await scope.ServiceProvider.GetRequiredService<IDomainEventPublisher>()
-            .PublishAsync(message.ToDomainEvent(), cancellationToken);
+            .PublishAsync(domainEvent, cancellationToken);
         message.Succeed(_timeProvider);
         await scope.ServiceProvider.GetRequiredService<IDomainEventReader>()
             .SaveAsync(message, cancellationToken);
         transaction.Complete();
     }
+
+    private long Elapsed(long started) => (long)_timeProvider.GetElapsedTime(started).TotalMilliseconds;
 }

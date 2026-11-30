@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Videomatic.Application.Videos.Commands;
 
 /// <summary>
@@ -6,6 +8,11 @@ namespace Videomatic.Application.Videos.Commands;
 /// </summary>
 public sealed record SubmitVideoCommand(string Address) : ICommand<Result<SubmitVideoResponse>>
 {
+    /// <summary>The video the address names, for logs and spans. Null if it names none.</summary>
+    [JsonIgnore]
+    public ProviderVideoId? ProviderVideoId =>
+        Domain.Videos.ValueObjects.ProviderVideoId.TryParse(Address, out var named) ? named : null;
+
     internal sealed class Validator : AbstractValidator<SubmitVideoCommand>
     {
         public Validator() => RuleFor(command => command.Address).NamesAVideo();

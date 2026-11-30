@@ -94,7 +94,7 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
     }
 
     [Fact]
-    public async Task An_event_saved_by_an_earlier_build_is_published()
+    public async Task An_event_still_waiting_from_an_earlier_build_is_published()
     {
         var cancellation = TestContext.Current.CancellationToken;
         var connectionString = _postgres.NewDatabaseConnectionString();
@@ -106,7 +106,8 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
             await database.Database.ExecuteSqlRawAsync(
                 """
                 INSERT INTO "OutboxMessages" ("Type", "Data", "CreatedBy", "CreatedOn")
-                VALUES ('VideoCreatedEvent', '{{"VideoId":7}}', 'owner', now())
+                VALUES ('VideoCreatedEvent',
+                    '{{"VideoId":7,"ProviderVideoId":{{"Provider":"YouTube","Value":"BaOAjmj1Sdk"}}}}', 'owner', now())
                 """,
                 cancellation);
         }
@@ -117,7 +118,7 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
 
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         limit.CancelAfter(TimeSpan.FromSeconds(10));
-        while (!logs.Entries.Any(entry => entry.Message == "Video 7 was created"))
+        while (!logs.Entries.Any(entry => entry.Message == "Video 7 (YouTube BaOAjmj1Sdk) was created"))
         {
             await Task.Delay(TimeSpan.FromMilliseconds(50), limit.Token);
         }

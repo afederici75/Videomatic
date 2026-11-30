@@ -4,6 +4,7 @@ global using FluentValidation;
 global using Microsoft.Extensions.Logging;
 global using Videomatic.Application.Videos;
 global using Videomatic.Domain.Videos;
+global using Videomatic.Domain.Videos.Enumerations;
 global using Videomatic.Domain.Videos.Events;
 global using Videomatic.Domain.Videos.ValueObjects;
 global using Videomatic.SharedKernel;

@@ -24,7 +24,7 @@ public sealed class BackgroundDomainEventPublisherServiceFixture(PostgresContain
         var video = await response.Content.ReadFromJsonAsync<SubmitVideoResponse>(Cancellation);
         var events = await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
         Assert.Equal(new SavedEvent("VideoCreatedEvent", "Succeeded", 0, null, Processed: true), events[0]);
-        Assert.Equal([$"Video {video!.Id.Value} was created"], LoggedBy("LogVideoCreatedHandler"));
+        Assert.Equal([$"Video {video!.Id} (YouTube BaOAjmj1Sdk) was created"], LoggedBy("LogVideoCreatedHandler"));
     }
 
     [Fact]

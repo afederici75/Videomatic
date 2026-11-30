@@ -7,7 +7,8 @@ internal sealed class LogVideoFailedHandler(ILogger<LogVideoFailedHandler> logge
 
     public Task Handle(VideoFailedEvent domainEvent, CancellationToken cancellationToken)
     {
-        _logger.LogVideoFailed(domainEvent.VideoId);
+        var video = domainEvent.ProviderVideoId;
+        _logger.LogVideoFailed(domainEvent.VideoId, video.Provider, video.Value);
         return Task.CompletedTask;
     }
 }

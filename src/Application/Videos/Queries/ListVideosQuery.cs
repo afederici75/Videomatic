@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
 using Videomatic.Application.Videos.Specifications;
 
 namespace Videomatic.Application.Videos.Queries;
@@ -9,6 +10,11 @@ namespace Videomatic.Application.Videos.Queries;
 /// </summary>
 public sealed record ListVideosQuery(string? AddressOrId = null) : IQuery<IAsyncEnumerable<VideoListItem>>
 {
+    /// <summary>The video asked for, for logs. Null if all are, or none is named.</summary>
+    [JsonIgnore]
+    public ProviderVideoId? ProviderVideoId =>
+        Domain.Videos.ValueObjects.ProviderVideoId.TryParse(AddressOrId, out var named) ? named : null;
+
     internal sealed class Validator : AbstractValidator<ListVideosQuery>
     {
         public Validator() => RuleFor(query => query.AddressOrId)

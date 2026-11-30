@@ -19,7 +19,8 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
     {
         var id = await AddAsync(Video.Create(ProviderId, _clock));
 
-        Assert.Equal([("VideoCreatedEvent", $$"""{"VideoId":{{id.Value}}}""")], await SavedEventsAsync());
+        Assert.Equal(
+            [("VideoCreatedEvent", $$"""{"VideoId":{{id.Value}},{{SavedProviderId}}}""")], await SavedEventsAsync());
     }
 
     [Fact]
@@ -42,7 +43,7 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
         var deleted = (await SavedEventsAsync()).Single(saved => saved.Type == "VideoDeletedEvent").Data;
         Assert.Equal(
             $$$"""
-            {"VideoId":{{{id.Value}}},"ProviderVideoId":{"Provider":"YouTube","Value":"BaOAjmj1Sdk","ProviderName":"youtube"},"NoteLocation":{"Value":"Videomatic/Videos/Tides.md"}}
+            {"VideoId":{{{id.Value}}},{{{SavedProviderId}}},"NoteLocation":{"Value":"Videomatic/Videos/Tides.md"}}
             """,
             deleted);
     }
@@ -63,8 +64,10 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
 
         Assert.Equal(
             [
-                ("VideoCreatedEvent", $$"""{"VideoId":{{video.Id.Value}}}"""),
-                ("JobClaimedEvent", $$"""{"VideoId":{{video.Id.Value}},"JobId":{{details.Value}}}"""),
+                ("VideoCreatedEvent", $$"""{"VideoId":{{video.Id.Value}},{{SavedProviderId}}}"""),
+                (
+                    "JobClaimedEvent",
+                    $$"""{"VideoId":{{video.Id.Value}},{{SavedProviderId}},"JobId":{{details.Value}}}"""),
             ],
             await SavedEventsAsync());
     }
@@ -136,6 +139,12 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
 
         return events;
     }
+
+    // How an event holds the ID above.
+    private const string SavedProviderId =
+        """
+        "ProviderVideoId":{"Provider":"YouTube","Value":"BaOAjmj1Sdk","ProviderName":"youtube"}
+        """;
 
     private static readonly ProviderVideoId ProviderId = new(Provider.YouTube, "BaOAjmj1Sdk");
 }

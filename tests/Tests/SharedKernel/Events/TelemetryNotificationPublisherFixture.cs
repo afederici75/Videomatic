@@ -24,6 +24,7 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
 
         var span = Assert.Single(HandlerSpans("LogVideoCreatedHandler"));
         Assert.Equal(id.Value, span.GetTagItem("VideoId"));
+        Assert.Equal("BaOAjmj1Sdk", span.GetTagItem("YouTube"));
         Assert.Equal(ActivityStatusCode.Unset, span.Status);
     }
 
@@ -37,13 +38,16 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
         var entries = Logs.Entries
             .Where(entry => entry.Category.EndsWith(".TelemetryNotificationPublisher", StringComparison.Ordinal))
             .ToList();
-        Assert.Equal(
-            [
-                "Started LogVideoCreatedHandler for VideoCreatedEvent",
-                "Finished LogVideoCreatedHandler for VideoCreatedEvent",
-            ],
-            entries.Select(entry => entry.Message));
-        Assert.All(entries, entry => Assert.Contains(new KeyValuePair<string, object?>("VideoId", id.Value), entry.Values));
+        Assert.Collection(
+            entries,
+            started => Assert.StartsWith("Started LogVideoCreatedHandler (", started.Message),
+            finished => Assert.StartsWith("Finished LogVideoCreatedHandler in ", finished.Message));
+        Assert.All(entries, entry =>
+        {
+            Assert.Contains(new KeyValuePair<string, object?>("VideoId", id.Value), entry.Values);
+            Assert.Contains(new KeyValuePair<string, object?>("YouTube", "BaOAjmj1Sdk"), entry.Values);
+            Assert.Contains(new KeyValuePair<string, object?>("EventName", "VideoCreatedEvent"), entry.Values);
+        });
     }
 
     [Fact]

@@ -7,7 +7,8 @@ internal sealed class LogJobGaveUpHandler(ILogger<LogJobGaveUpHandler> logger)
 
     public Task Handle(JobGaveUpEvent domainEvent, CancellationToken cancellationToken)
     {
-        _logger.LogJobGaveUp(domainEvent.JobId, domainEvent.VideoId);
+        var video = domainEvent.ProviderVideoId;
+        _logger.LogJobGaveUp(domainEvent.JobId, domainEvent.VideoId, video.Provider, video.Value);
         return Task.CompletedTask;
     }
 }

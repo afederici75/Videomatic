@@ -7,7 +7,8 @@ internal sealed class LogJobAttemptFailedHandler(ILogger<LogJobAttemptFailedHand
 
     public Task Handle(JobAttemptFailedEvent domainEvent, CancellationToken cancellationToken)
     {
-        _logger.LogJobAttemptFailed(domainEvent.JobId, domainEvent.VideoId);
+        var video = domainEvent.ProviderVideoId;
+        _logger.LogJobAttemptFailed(domainEvent.JobId, domainEvent.VideoId, video.Provider, video.Value);
         return Task.CompletedTask;
     }
 }

@@ -7,7 +7,8 @@ internal sealed class LogVideoTranscribedHandler(ILogger<LogVideoTranscribedHand
 
     public Task Handle(VideoTranscribedEvent domainEvent, CancellationToken cancellationToken)
     {
-        _logger.LogVideoTranscribed(domainEvent.VideoId);
+        var video = domainEvent.ProviderVideoId;
+        _logger.LogVideoTranscribed(domainEvent.VideoId, video.Provider, video.Value);
         return Task.CompletedTask;
     }
 }

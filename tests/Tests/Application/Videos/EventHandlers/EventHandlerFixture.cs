@@ -55,17 +55,17 @@ public sealed class EventHandlerFixture(PostgresContainer postgres) : OutboxTest
         Assert.All(
             new Dictionary<string, string>
             {
-                ["LogVideoCreatedHandler"] = $"Video {id} was created",
-                ["LogVideoSubmittedHandler"] = $"Video {id} was submitted again",
-                ["LogVideoDetailsFetchedHandler"] = $"Video {id} has its details",
-                ["LogAudioDownloadedHandler"] = $"Video {id} has its audio",
-                ["LogVideoTranscribedHandler"] = $"Video {id} has its Transcript",
-                ["LogVideoFailedHandler"] = $"Video {id} failed",
-                ["LogVideoDeletingHandler"] = $"Video {id} is being Deleted",
-                ["LogVideoDeletedHandler"] = $"Video {id} was Deleted",
+                ["LogVideoCreatedHandler"] = $"Video {id} (YouTube BaOAjmj1Sdk) was created",
+                ["LogVideoSubmittedHandler"] = $"Video {id} (YouTube BaOAjmj1Sdk) was submitted again",
+                ["LogVideoDetailsFetchedHandler"] = $"Video {id} (YouTube BaOAjmj1Sdk) has its details",
+                ["LogAudioDownloadedHandler"] = $"Video {id} (YouTube BaOAjmj1Sdk) has its audio",
+                ["LogVideoTranscribedHandler"] = $"Video {id} (YouTube BaOAjmj1Sdk) has its Transcript",
+                ["LogVideoFailedHandler"] = $"Video {id} (YouTube BaOAjmj1Sdk) failed",
+                ["LogVideoDeletingHandler"] = $"Video {id} (YouTube BaOAjmj1Sdk) is being Deleted",
+                ["LogVideoDeletedHandler"] = $"Video {id} (YouTube BaOAjmj1Sdk) was Deleted",
             },
             expected => Assert.Equal([expected.Value], LoggedBy(expected.Key)));
-        Assert.Contains($"Job {jobs[JobKind.Transcription]} of Video {id} started an attempt", LoggedBy("LogJobClaimedHandler"));
+        Assert.Contains($"Job {jobs[JobKind.Transcription]} of Video {id} (YouTube BaOAjmj1Sdk) started an attempt", LoggedBy("LogJobClaimedHandler"));
         Assert.Single(LoggedBy("LogJobReleasedHandler"));
         Assert.Single(LoggedBy("LogJobAttemptFailedHandler"));
         Assert.Single(LoggedBy("LogJobGaveUpHandler"));

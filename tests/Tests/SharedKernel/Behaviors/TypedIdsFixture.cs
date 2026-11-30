@@ -14,6 +14,8 @@ public sealed class TypedIdsFixture
             .SetMinimumLevel(LogLevel.Trace)
             .AddProvider(logs));
         var behavior = new LoggingBehavior<RenameVideoCommand, Result>(
+            new NobodyInParticular(),
+            TimeProvider.System,
             factory.CreateLogger<LoggingBehavior<RenameVideoCommand, Result>>());
 
         await behavior.Handle(

@@ -7,7 +7,8 @@ internal sealed class LogJobClaimedHandler(ILogger<LogJobClaimedHandler> logger)
 
     public Task Handle(JobClaimedEvent domainEvent, CancellationToken cancellationToken)
     {
-        _logger.LogJobClaimed(domainEvent.JobId, domainEvent.VideoId);
+        var video = domainEvent.ProviderVideoId;
+        _logger.LogJobClaimed(domainEvent.JobId, domainEvent.VideoId, video.Provider, video.Value);
         return Task.CompletedTask;
     }
 }
