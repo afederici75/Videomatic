@@ -7,7 +7,7 @@ namespace Videomatic.SharedKernel.Behaviors;
 /// Finds the IDs a request, its result or an event carries, for logs and spans: the typed IDs, and those
 /// another system gave. Nothing else of a message is read, so no message has to say what may be recorded.
 /// </summary>
-internal static class MessageIds
+public static class MessageIds
 {
     private static readonly ConcurrentDictionary<Type, PropertyInfo[]> IdProperties = new();
 

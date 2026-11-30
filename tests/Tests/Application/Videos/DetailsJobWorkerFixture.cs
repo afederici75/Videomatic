@@ -102,6 +102,58 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
         Assert.Equal((2, null), (Details(video).Attempts, Details(video).LastError));
     }
 
+    [Fact]
+    public async Task The_log_says_each_attempt_as_it_starts_and_ends()
+    {
+        await WriteInThePlaceOfTheNoteAsync();
+        var id = await SubmitAsync("BaOAjmj1Sdk");
+        await WaitForAsync(id, video => Details(video).LastError is not null);
+        File.Delete(Vault.At(Note));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await WaitForAsync(id, video => video.State == VideoState.DetailsFetched);
+        await Logs.WaitForAsync(
+            entries => entries.Any(entry => entry.Message.StartsWith("Finished attempt 2", StringComparison.Ordinal)));
+
+        var job = $"Job {Details(await ReadAsync(id)).Id} of Video {id} (YouTube BaOAjmj1Sdk)";
+        var attempts = Logs.Entries
+            .Where(entry => entry.Message.Contains($" {job}", StringComparison.Ordinal)
+                && entry.Message.Contains("ttempt ", StringComparison.Ordinal)
+                && entry.Category.EndsWith("DetailsJobWorker", StringComparison.Ordinal))
+            .ToList();
+        Assert.Equal(
+            [LogLevel.Information, LogLevel.Warning, LogLevel.Information, LogLevel.Information],
+            attempts.Select(entry => entry.Level));
+        Assert.Equal($"Started attempt 1 of {job}", attempts[0].Message);
+        Assert.StartsWith($"Attempt 1 of {job} failed after ", attempts[1].Message);
+        Assert.Contains("and will be tried again: ", attempts[1].Message);
+        Assert.Contains("already exists", attempts[1].Message);
+        Assert.Equal($"Started attempt 2 of {job}", attempts[2].Message);
+        Assert.StartsWith($"Finished attempt 2 of {job} in ", attempts[3].Message);
+        // What the command logs says which attempt it was part of.
+        var commands = Logs.Entries
+            .Where(entry => entry.Message.StartsWith("Started FetchDetailsCommand", StringComparison.Ordinal));
+        Assert.Equal(
+            [1, 2],
+            commands.Select(entry => entry.Values.Single(value => value.Key == "attempt").Value));
+    }
+
+    [Fact]
+    public async Task A_job_that_gives_up_is_logged_as_an_error()
+    {
+        await WriteInThePlaceOfTheNoteAsync();
+        var id = await SubmitAsync("BaOAjmj1Sdk");
+        await WaitForAsync(id, video => Details(video).Attempts == 1 && Details(video).LastError is not null);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await WaitForAsync(id, video => Details(video) is { Attempts: 2, State: JobState.Waiting });
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        await WaitForAsync(id, video => Details(video).State == JobState.Failed);
+
+        var error = Assert.Single(Logs.Entries, entry => entry.Level >= LogLevel.Error);
+        Assert.StartsWith("Attempt 3 of Job ", error.Message);
+        Assert.Contains("and the Job gave up: ", error.Message);
+        Assert.Contains("already exists", error.Message);
+    }
+
     protected override void Register(IServiceCollection services) => services.AddSingleton<TimeProvider>(_clock);
 
     private const string Note = "Videomatic/Videos/BaOAjmj1Sdk.md";
