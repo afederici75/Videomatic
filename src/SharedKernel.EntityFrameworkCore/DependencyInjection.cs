@@ -18,6 +18,7 @@ public static class DependencyInjection
         return services
             .AddScoped<IDomainEventWriter, DatabaseDomainEventWriter<TDbContext>>()
             .AddScoped<IDomainEventReader, DatabaseDomainEventReader<TDbContext>>()
+            .AddScoped<IDomainEventRemover, DatabaseDomainEventRemover<TDbContext>>()
             .AddScoped<ISaveChangesInterceptor, OutboxPublisherInterceptor>();
     }
 }

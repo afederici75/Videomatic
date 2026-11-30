@@ -10,6 +10,17 @@ public sealed class RecordedLogs : ILoggerProvider, ISupportExternalScope
 
     public IReadOnlyCollection<RecordedLog> Entries => _entries;
 
+    /// <summary>Waits until what has been logged is as asked.</summary>
+    public async Task WaitFor(Func<IReadOnlyCollection<RecordedLog>, bool> condition)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(5));
+        while (!condition(Entries))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), limit.Token);
+        }
+    }
+
     public ILogger CreateLogger(string categoryName) => new Logger(this, categoryName);
 
     public void SetScopeProvider(IExternalScopeProvider scopeProvider) => _scopes = scopeProvider;

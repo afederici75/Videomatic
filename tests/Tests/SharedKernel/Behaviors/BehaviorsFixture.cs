@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Text;
 using Npgsql;
-using Videomatic.Application;
 
 namespace Videomatic.Tests.SharedKernel.Behaviors;
 
@@ -91,7 +90,7 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         Traces.Clear();
 
         await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
-        await WaitFor(() => Traces.Spans.Any(IsRequest));
+        await Traces.WaitFor(spans => spans.Any(IsRequest));
 
         var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
         Assert.Equal("Conflict", command.GetTagItem("outcome"));
@@ -108,7 +107,7 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         var response = await client.PostAsync("/videos", content, Cancellation);
 
         Assert.InRange((int)response.StatusCode, 400, 499);
-        await WaitFor(() => Logs.Entries.Any(entry => entry.Level == LogLevel.Warning));
+        await Logs.WaitFor(entries => entries.Any(entry => entry.Level == LogLevel.Warning));
         Assert.DoesNotContain(Logs.Entries, entry => entry.Level >= LogLevel.Error);
     }
 
@@ -132,23 +131,28 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
     }
 
     [Fact]
-    public async Task A_submission_is_one_trace_from_the_request_to_the_database()
+    public async Task A_submission_is_one_trace_from_the_request_to_the_handler()
     {
         using var client = App.CreateClient(AccessToken);
         Traces.Clear();
 
         await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
-        // The request's own span ends a moment after the answer has arrived.
-        await WaitFor(() => Traces.Spans.Any(IsRequest));
+        // The request's own span ends a moment after the answer has arrived, and the event is published after
+        // that or before.
+        await Traces.WaitFor(spans => spans.Any(IsRequest) && spans.Any(IsPublishing));
 
         var request = Assert.Single(Traces.Spans, IsRequest);
         var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
+        var publishing = Assert.Single(Traces.Spans, IsPublishing);
+        var handler = Assert.Single(Traces.Spans, span => span.OperationName == "LogVideoCreatedHandler");
         Assert.Equal(request.SpanId, command.ParentSpanId);
+        Assert.Equal(command.SpanId, publishing.ParentSpanId);
+        Assert.Equal(publishing.SpanId, handler.ParentSpanId);
         Assert.Contains(Traces.Spans, span => span.Source.Name == "Npgsql" && span.ParentSpanId == command.SpanId);
-        // An event handler's work, which starts a trace of its own for now, may have ended too.
-        Assert.All(
-            Traces.Spans.Where(span => Root(span).Source.Name != ApplicationTelemetry.Name),
-            span => Assert.Equal(request.TraceId, span.TraceId));
+        // Marking the event as published.
+        Assert.Contains(Traces.Spans, span => span.Source.Name == "Npgsql" && span.ParentSpanId == publishing.SpanId);
+        Assert.Equal("BaOAjmj1Sdk", publishing.GetTagItem("YouTube"));
+        Assert.All(Traces.Spans, span => Assert.Equal(request.TraceId, span.TraceId));
     }
 
     [Theory]
@@ -160,7 +164,7 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         Traces.Clear();
 
         await client.PostAsJsonAsync("/videos", new { address }, Cancellation);
-        await WaitFor(() => Traces.Spans.Any(IsRequest));
+        await Traces.WaitFor(spans => spans.Any(IsRequest));
 
         var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
         Assert.Equal(outcome, command.GetTagItem("outcome"));
@@ -198,15 +202,5 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
     private static bool IsRequest(Activity span) =>
         span.ParentId is null && span.Source.Name == "Microsoft.AspNetCore";
 
-    private static Activity Root(Activity span) => span.Parent is { } parent ? Root(parent) : span;
-
-    private static async Task WaitFor(Func<bool> condition)
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-        limit.CancelAfter(TimeSpan.FromSeconds(5));
-        while (!condition())
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(20), limit.Token);
-        }
-    }
+    private static bool IsPublishing(Activity span) => span.OperationName == "Publish VideoCreatedEvent";
 }
