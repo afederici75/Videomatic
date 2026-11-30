@@ -13,6 +13,11 @@ public sealed class SettingsFixture(PostgresContainer postgres) : ApiTest(postgr
 
         Assert.Equal("http://0.0.0.0:5080", settings.RootElement.GetProperty("Urls").GetString());
         Assert.True(settings.RootElement.GetProperty("ConnectionStrings").TryGetProperty("videomatic", out _));
+        var vault = settings.RootElement.GetProperty("Vault");
+        // Empty, as the app cannot guess where the Vault is.
+        Assert.Equal(
+            ("", "Videomatic"),
+            (vault.GetProperty("Path").GetString(), vault.GetProperty("Folder").GetString()));
     }
 
     [Fact]

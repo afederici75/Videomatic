@@ -10,7 +10,7 @@ using InfrastructureRegistration = Videomatic.Infrastructure.DependencyInjection
 
 namespace Videomatic.Tests.Support;
 
-/// <summary>The real app, listening on a real port, with its own config folder and database.</summary>
+/// <summary>The real app, listening on a real port, with its own config folder, database and Vault.</summary>
 public sealed class RunningApp : IAsyncDisposable
 {
     private readonly WebApplicationFactory<Program> _factory;
@@ -25,13 +25,17 @@ public sealed class RunningApp : IAsyncDisposable
     public static RunningApp Start(
         string connectionString,
         TemporaryFolder configFolder,
+        string vaultPath,
         ILoggerProvider logs,
         RecordedTraces traces,
-        Action<IServiceCollection>? alsoRegister = null)
+        Action<IServiceCollection>? alsoRegister = null,
+        string vaultFolder = "Videomatic")
     {
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
             .UseSetting(ConfigFolder.PathSetting, configFolder.Path)
             .UseSetting($"ConnectionStrings:{InfrastructureRegistration.DatabaseName}", connectionString)
+            .UseSetting("Vault:Path", vaultPath)
+            .UseSetting("Vault:Folder", vaultFolder)
             // Any free port, on this machine only, whatever the settings file says.
             .UseSetting(WebHostDefaults.ServerUrlsKey, "http://127.0.0.1:0")
             // As the development tools set it, so tests see the traces they would.

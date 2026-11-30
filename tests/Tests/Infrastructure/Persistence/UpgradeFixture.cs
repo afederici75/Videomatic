@@ -35,7 +35,8 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
         }
 
         using var config = new TemporaryFolder();
-        await using var app = RunningApp.Start(connectionString, config, new RecordedLogs(), new RecordedTraces());
+        using var vault = new TestVault();
+        await using var app = RunningApp.Start(connectionString, config, vault.Path, new RecordedLogs(), new RecordedTraces());
         using var client = app.CreateClient(
             (await File.ReadAllTextAsync(Path.Combine(config.Path, ConfigFolder.AccessTokenFileName), cancellation))
                 .Trim());
@@ -69,7 +70,8 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
         }
 
         using var config = new TemporaryFolder();
-        await using var app = RunningApp.Start(connectionString, config, new RecordedLogs(), new RecordedTraces());
+        using var vault = new TestVault();
+        await using var app = RunningApp.Start(connectionString, config, vault.Path, new RecordedLogs(), new RecordedTraces());
         await using var scope = app.Services.CreateAsyncScope();
         var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
 
@@ -113,8 +115,9 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
         }
 
         using var config = new TemporaryFolder();
+        using var vault = new TestVault();
         var logs = new RecordedLogs();
-        await using var app = RunningApp.Start(connectionString, config, logs, new RecordedTraces());
+        await using var app = RunningApp.Start(connectionString, config, vault.Path, logs, new RecordedTraces());
 
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         limit.CancelAfter(TimeSpan.FromSeconds(10));

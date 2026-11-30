@@ -2,10 +2,12 @@ using System.Diagnostics;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using Videomatic.Application;
 using Videomatic.Infrastructure.Persistence;
 using Videomatic.Infrastructure.Persistence.Interceptors;
+using Videomatic.Infrastructure.Vault;
 
 namespace Videomatic.Infrastructure;
 
@@ -16,9 +18,13 @@ public static class DependencyInjection
 
     private const string DatabaseHealthCheckName = "database";
 
-    /// <summary>The database behind the repositories. The host says who is asking, with an <c>IUserContext</c>.</summary>
+    /// <summary>
+    /// The database behind the repositories, and the Vault. The host says who is asking, with an
+    /// <c>IUserContext</c>.
+    /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
+        services.AddVault();
         services.AddSingleton(provider =>
         {
             var builder = new NpgsqlDataSourceBuilder(
@@ -49,5 +55,14 @@ public static class DependencyInjection
             .AddSource(ApplicationTelemetry.Name)
             .AddNpgsql());
         return services;
+    }
+
+    // Registered first, so that an app without a usable Vault stops before it does anything.
+    private static void AddVault(this IServiceCollection services)
+    {
+        services.AddSingleton<IValidator<VaultOptions>, VaultOptionsValidator>();
+        services.AddSingleton<IValidateOptions<VaultOptions>, ValidateVaultOptions>();
+        services.AddOptions<VaultOptions>().BindConfiguration(VaultOptions.SectionName).ValidateOnStart();
+        services.AddHostedService<VaultPreparer>();
     }
 }
