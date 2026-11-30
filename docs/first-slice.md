@@ -60,7 +60,7 @@ Why: [the note](https://github.com/afederici75/Videomatic/issues/8) ([prototype]
 
 ### A Vault out of reach
 
-- A Vault that cannot be reached, including one whose `Videomatic` folder is missing, is not a Vault whose notes are gone. Nothing is Deleted.
+- A Vault that cannot be reached is not a Vault whose notes are gone. Nothing is Deleted. A missing folder of the app's does not put the Vault out of reach: it is created.
 - Jobs that need it wait without using attempts. No Video with a note is marked Failed until the note is removed.
 - A Delete is refused. A check removes nothing.
 - A waiting Video says why, naming the Vault's path, in `list`, in the progress of `add`, on the Import page and in the progress box. The dashboard's Vault health check fails.
@@ -107,7 +107,8 @@ Why: [API and command line](https://github.com/afederici75/Videomatic/issues/11)
 
 ### Obsidian
 
-- The app writes into one Vault folder (`Videomatic/` by default, changeable in settings), with notes in `Videomatic/Videos/`. It never writes to `.obsidian`, and refuses to start if a folder name differs from its own only in capitals.
+- The settings name the Vault's root (`Vault:Path`, empty by default) and the one folder in it the app writes into (`Vault:Folder`, `Videomatic` by default), with notes in `Videos/` inside it. A missing folder is created at start. The app never writes to `.obsidian`.
+- The app refuses to start if no Vault is configured; if the path is not a full one, or holds no `.obsidian`; if the Vault cannot be read or written; if the folder is not one name that starts without a dot; or if a folder name differs from its own only in capitals.
 - Scripts are overwritten at every start and hold the app's address, taken from settings. The Import page is created only if missing.
 - Import page: an address field that is not saved, a button, and the Imports with live state and reason. A Failed one has an Add again button. From step 6 it also has Delete, and one whose Import is under way has Abort. It asks for the Access token when the device has none or it is rejected, and keeps it in Obsidian's secret storage. It ends with a plain-text setup reminder.
 - Progress box: a script asks the app and writes nothing. It says progress is unknown if the app cannot be reached, and to set the token if there is none. It says why a Video waits. A Failed Video has no note, so it shows only on the Import page and in `list`.
@@ -250,7 +251,7 @@ Why: [build steps](https://github.com/afederici75/Videomatic/issues/12), [testin
 - yt-dlp (2026.11.23 tested) needs a JavaScript runtime. Name it with `--js-runtimes node`; `deno` is not installed.
 - No cookies or PO token plugin are needed at one download at a time, 5 to 10 s apart, with the VPN off ([download test](https://github.com/afederici75/Videomatic/issues/14)).
 - Today every known Video is refused. A Failed one must start over on the same record.
-- The app creates its Vault folders at start, yet a missing folder means the Vault is out of reach. An unmounted Vault must never look like an empty one.
+- An unmounted Vault must never look like an empty one, so a folder counts as the Vault only while it holds `.obsidian`.
 
 **Step 3** ([cancellation test](https://github.com/afederici75/Videomatic/issues/19))
 - Start tools with `ProcessStartInfo.KillOnParentExit`. On cancel, kill the process tree and wait for the exit.

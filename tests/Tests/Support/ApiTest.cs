@@ -6,7 +6,7 @@ using Videomatic.SharedKernel.CQRS;
 
 namespace Videomatic.Tests.Support;
 
-/// <summary>A test against a running app, with the config folder it was given.</summary>
+/// <summary>A test against a running app, with the config folder and Vault it was given.</summary>
 public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
 {
     private readonly PostgresContainer _postgres = postgres ?? throw new ArgumentNullException(nameof(postgres));
@@ -19,6 +19,8 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     protected RunningApp App => _app!;
 
     protected string ConfigPath => _config.Path;
+
+    protected TestVault Vault { get; } = new();
 
     protected string ConnectionString => _connectionString!;
 
@@ -33,7 +35,7 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     public ValueTask InitializeAsync()
     {
         _connectionString = _postgres.NewDatabaseConnectionString();
-        _app = RunningApp.Start(_connectionString, _config, Logs, Traces, Register);
+        _app = RunningApp.Start(_connectionString, _config, Vault.Path, Logs, Traces, Register);
         return ValueTask.CompletedTask;
     }
 
@@ -41,7 +43,7 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     protected async Task RestartApp()
     {
         await App.DisposeAsync();
-        _app = RunningApp.Start(ConnectionString, _config, Logs, Traces, Register);
+        _app = RunningApp.Start(ConnectionString, _config, Vault.Path, Logs, Traces, Register);
     }
 
     /// <summary>What a test adds to the app, such as an event handler that misbehaves.</summary>
@@ -78,6 +80,7 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
         }
 
         _config.Dispose();
+        Vault.Dispose();
         GC.SuppressFinalize(this);
     }
 }

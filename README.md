@@ -11,6 +11,18 @@ So far the app takes a YouTube address and lists the video as Submitted. Nothing
 - The Aspire CLI, 17.0
 - Podman, with the user's socket on (`systemctl --user enable --now podman.socket`)
 
+## Name your Vault
+
+The app does not start until it knows your Obsidian vault. In `appsettings.json` (see
+[Settings](#settings)), give the full path of the folder that holds `.obsidian`:
+
+```json
+"Vault": { "Path": "/home/you/Documents/MyVault", "Folder": "Videomatic" }
+```
+
+`Folder` is the one folder the app writes into. If there is no settings file yet, the first start
+writes it and then stops, saying what is missing.
+
 ## Run it
 
 ```
