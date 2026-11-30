@@ -14,7 +14,7 @@ public sealed class RecordedTraces : BaseProcessor<Activity>
     public void Clear() => _spans.Clear();
 
     /// <summary>Waits until the spans that have ended are as asked.</summary>
-    public async Task WaitFor(Func<IReadOnlyCollection<Activity>, bool> condition)
+    public async Task WaitForAsync(Func<IReadOnlyCollection<Activity>, bool> condition)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         limit.CancelAfter(TimeSpan.FromSeconds(5));

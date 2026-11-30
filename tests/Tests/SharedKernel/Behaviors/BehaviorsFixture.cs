@@ -90,7 +90,7 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         Traces.Clear();
 
         await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
-        await Traces.WaitFor(spans => spans.Any(IsRequest));
+        await Traces.WaitForAsync(spans => spans.Any(IsRequest));
 
         var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
         Assert.Equal("Conflict", command.GetTagItem("outcome"));
@@ -107,7 +107,7 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         var response = await client.PostAsync("/videos", content, Cancellation);
 
         Assert.InRange((int)response.StatusCode, 400, 499);
-        await Logs.WaitFor(entries => entries.Any(entry => entry.Level == LogLevel.Warning));
+        await Logs.WaitForAsync(entries => entries.Any(entry => entry.Level == LogLevel.Warning));
         Assert.DoesNotContain(Logs.Entries, entry => entry.Level >= LogLevel.Error);
     }
 
@@ -139,7 +139,7 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
         // The request's own span ends a moment after the answer has arrived, and the event is published after
         // that or before.
-        await Traces.WaitFor(spans => spans.Any(IsRequest) && spans.Any(IsPublishing));
+        await Traces.WaitForAsync(spans => spans.Any(IsRequest) && spans.Any(IsPublishing));
 
         var request = Assert.Single(Traces.Spans, IsRequest);
         var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
@@ -164,7 +164,7 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         Traces.Clear();
 
         await client.PostAsJsonAsync("/videos", new { address }, Cancellation);
-        await Traces.WaitFor(spans => spans.Any(IsRequest));
+        await Traces.WaitForAsync(spans => spans.Any(IsRequest));
 
         var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
         Assert.Equal(outcome, command.GetTagItem("outcome"));

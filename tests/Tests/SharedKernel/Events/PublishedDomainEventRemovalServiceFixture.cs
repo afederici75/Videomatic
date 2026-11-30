@@ -40,7 +40,7 @@ public sealed class PublishedDomainEventRemovalServiceFixture(PostgresContainer 
             """);
         await InsertPublishedAsync("Older", _clock.Now - Week - Minute);
         await RestartApp();
-        await Logs.WaitFor(entries => entries.Any(IsFailedRemoval));
+        await Logs.WaitForAsync(entries => entries.Any(IsFailedRemoval));
         await RunSqlAsync("""DROP TRIGGER refuse_removal ON "OutboxMessages" """);
 
         _clock.Advance(Hour);

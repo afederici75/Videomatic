@@ -23,7 +23,7 @@ public sealed class PublishingTraceFixture(PostgresContainer postgres) : OutboxT
         await RunSqlAsync("""DROP TRIGGER refuse_published ON "OutboxMessages" """);
         await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
         // The span ends a moment after the event is saved as published.
-        await Traces.WaitFor(spans => spans.Any(span => IsPublishing(span) && span.Status != ActivityStatusCode.Error));
+        await Traces.WaitForAsync(spans => spans.Any(span => IsPublishing(span) && span.Status != ActivityStatusCode.Error));
 
         var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
         var attempts = Traces.Spans.Where(IsPublishing).OrderBy(span => span.StartTimeUtc).ToList();

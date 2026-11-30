@@ -68,12 +68,12 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
     {
         var id = await AddAsync(NewVideo());
         await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
-        await Traces.WaitFor(spans => spans.Any(span => span.OperationName == "Publish VideoCreatedEvent"));
+        await Traces.WaitForAsync(spans => spans.Any(span => span.OperationName == "Publish VideoCreatedEvent"));
         Traces.Clear();
 
         // A save outside any trace wakes the publisher, which reads, publishes and marks.
         await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
-        await Traces.WaitFor(spans => spans.Any(span => span.OperationName == "Publish JobClaimedEvent"));
+        await Traces.WaitForAsync(spans => spans.Any(span => span.OperationName == "Publish JobClaimedEvent"));
 
         var publishing = Assert.Single(Traces.Spans, span => span.ParentId is null);
         Assert.Equal("Publish JobClaimedEvent", publishing.OperationName);
