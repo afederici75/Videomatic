@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Videomatic.SharedKernel.EntityFrameworkCore.Outbox;
 
 namespace Videomatic.SharedKernel.EntityFrameworkCore;
@@ -11,7 +12,12 @@ public static class DependencyInjection
     /// registered <see cref="ISaveChangesInterceptor"/>.
     /// </summary>
     public static IServiceCollection AddDatabaseOutbox<TDbContext>(this IServiceCollection services)
-        where TDbContext : OutboxDbContext => services
-        .AddScoped<IDomainEventWriter, DatabaseDomainEventWriter<TDbContext>>()
-        .AddScoped<ISaveChangesInterceptor, OutboxPublisherInterceptor>();
+        where TDbContext : OutboxDbContext
+    {
+        services.TryAddSingleton<DomainEventSignal>();
+        return services
+            .AddScoped<IDomainEventWriter, DatabaseDomainEventWriter<TDbContext>>()
+            .AddScoped<IDomainEventReader, DatabaseDomainEventReader<TDbContext>>()
+            .AddScoped<ISaveChangesInterceptor, OutboxPublisherInterceptor>();
+    }
 }

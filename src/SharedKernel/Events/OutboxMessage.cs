@@ -1,0 +1,94 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Videomatic.SharedKernel.Events;
+
+/// <summary>An event saved with the change that raised it, for the app to publish.</summary>
+[DebuggerDisplay("{Type} {Status} {Data}")]
+public sealed class OutboxMessage : Entity<OutboxMessageId>
+{
+    /// <summary>The name of the event's class.</summary>
+    public string Type { get; private set; } = null!;
+
+    /// <summary>What the event holds, as JSON.</summary>
+    public string Data { get; private set; } = null!;
+
+    public OutboxMessageStatus Status { get; private set; }
+
+    /// <summary>How many attempts to publish it have failed.</summary>
+    public int AttemptCount { get; private set; }
+
+    /// <summary>Why the last attempt failed. Null once the event is published.</summary>
+    public string? Error { get; private set; }
+
+    /// <summary>When the event was published. Null until it is.</summary>
+    public DateTimeOffset? ProcessedTimestamp { get; private set; }
+
+    public static OutboxMessage Create(IDomainEvent domainEvent)
+    {
+        ArgumentNullException.ThrowIfNull(domainEvent);
+        var type = domainEvent.GetType();
+        return new OutboxMessage { Type = type.Name, Data = JsonSerializer.Serialize(domainEvent, type, Json) };
+    }
+
+    /// <summary>The event as it was saved.</summary>
+    /// <exception cref="InvalidOperationException">
+    /// No event type, or more than one, has the saved name, or the saved data is no event.
+    /// </exception>
+    /// <exception cref="JsonException">The saved data lacks something the event now needs.</exception>
+    public IDomainEvent ToDomainEvent() =>
+        JsonSerializer.Deserialize(Data, EventTypes.GetOrAdd(Type, FindEventType), Json) as IDomainEvent
+            ?? throw new InvalidOperationException($"The saved {Type} holds no event.");
+
+    /// <summary>The event's handlers have done their work.</summary>
+    public void Succeed(TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        Status = OutboxMessageStatus.Succeeded;
+        ProcessedTimestamp = timeProvider.GetUtcNow();
+        Error = null;
+    }
+
+    /// <summary>An attempt failed. The event waits for another, or is given up after the last.</summary>
+    public void Fail(Exception exception, int maxAttempts)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        AttemptCount++;
+        Error = exception.Message;
+        // The attempt may have marked it published before failing to save that.
+        ProcessedTimestamp = null;
+        Status = AttemptCount >= maxAttempts ? OutboxMessageStatus.Dead : OutboxMessageStatus.Failed;
+    }
+
+    // Names rather than numbers, as in the rest of the database. An event that has changed since it was
+    // saved is refused, so that no handler is given one with something missing.
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        Converters = { new StronglyTypedIdJsonConverterFactory(), new JsonStringEnumConverter() },
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+    };
+
+    private static readonly ConcurrentDictionary<string, System.Type> EventTypes = new();
+
+    // Only an assembly that uses this one can hold an event.
+    private static System.Type FindEventType(string name)
+    {
+        var kernel = typeof(IDomainEvent).Assembly.GetName().Name;
+        var found = AppDomain.CurrentDomain.GetAssemblies()
+            .Where(assembly => assembly.GetReferencedAssemblies().Any(used => used.Name == kernel))
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(type => type.Name == name && type.IsAssignableTo(typeof(IDomainEvent)))
+            .ToList();
+        return found.Count == 1
+            ? found[0]
+            : throw new InvalidOperationException(
+                $"A saved event is named {name}, and {found.Count} event types have that name, not 1.");
+    }
+
+    // Required by Entity Framework.
+    private OutboxMessage()
+    {
+    }
+}

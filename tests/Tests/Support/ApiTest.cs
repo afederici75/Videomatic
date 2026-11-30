@@ -33,7 +33,7 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     public ValueTask InitializeAsync()
     {
         _connectionString = _postgres.NewDatabaseConnectionString();
-        _app = RunningApp.Start(_connectionString, _config, Logs, Traces);
+        _app = RunningApp.Start(_connectionString, _config, Logs, Traces, Register);
         return ValueTask.CompletedTask;
     }
 
@@ -41,7 +41,12 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     protected async Task RestartApp()
     {
         await App.DisposeAsync();
-        _app = RunningApp.Start(ConnectionString, _config, Logs, Traces);
+        _app = RunningApp.Start(ConnectionString, _config, Logs, Traces, Register);
+    }
+
+    /// <summary>What a test adds to the app, such as an event handler that misbehaves.</summary>
+    protected virtual void Register(IServiceCollection services)
+    {
     }
 
     protected async Task<VideoId> AddAsync(Video video)

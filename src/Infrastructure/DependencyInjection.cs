@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -22,8 +23,12 @@ public static class DependencyInjection
         {
             var builder = new NpgsqlDataSourceBuilder(
                 provider.GetRequiredService<IConfiguration>().GetConnectionString(DatabaseName));
-            // Opening a connection would otherwise make a span of its own.
-            builder.ConfigureTracing(tracing => tracing.EnablePhysicalOpenTracing(false));
+            builder.ConfigureTracing(tracing => tracing
+                // Opening a connection would otherwise make a span of its own.
+                .EnablePhysicalOpenTracing(false)
+                // So would each command that is part of nothing traced, such as the publisher's look for
+                // waiting events, every few seconds.
+                .ConfigureCommandFilter(_ => Activity.Current is not null));
             return builder.Build();
         });
         services.AddScoped<ISaveChangesInterceptor, AuditableEntityInterceptor>();

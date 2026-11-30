@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Text;
 using Npgsql;
+using Videomatic.Application;
 
 namespace Videomatic.Tests.SharedKernel.Behaviors;
 
@@ -89,7 +91,7 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         Traces.Clear();
 
         await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
-        await WaitFor(() => Traces.Spans.Any(span => span.ParentId is null));
+        await WaitFor(() => Traces.Spans.Any(IsRequest));
 
         var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
         Assert.Equal("Conflict", command.GetTagItem("outcome"));
@@ -137,13 +139,16 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
 
         await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
         // The request's own span ends a moment after the answer has arrived.
-        await WaitFor(() => Traces.Spans.Any(span => span.ParentId is null));
+        await WaitFor(() => Traces.Spans.Any(IsRequest));
 
-        var request = Assert.Single(Traces.Spans, span => span.ParentId is null);
+        var request = Assert.Single(Traces.Spans, IsRequest);
         var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
         Assert.Equal(request.SpanId, command.ParentSpanId);
         Assert.Contains(Traces.Spans, span => span.Source.Name == "Npgsql" && span.ParentSpanId == command.SpanId);
-        Assert.All(Traces.Spans, span => Assert.Equal(request.TraceId, span.TraceId));
+        // An event handler's work, which starts a trace of its own for now, may have ended too.
+        Assert.All(
+            Traces.Spans.Where(span => Root(span).Source.Name != ApplicationTelemetry.Name),
+            span => Assert.Equal(request.TraceId, span.TraceId));
     }
 
     [Theory]
@@ -155,7 +160,7 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         Traces.Clear();
 
         await client.PostAsJsonAsync("/videos", new { address }, Cancellation);
-        await WaitFor(() => Traces.Spans.Any(span => span.ParentId is null));
+        await WaitFor(() => Traces.Spans.Any(IsRequest));
 
         var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
         Assert.Equal(outcome, command.GetTagItem("outcome"));
@@ -189,6 +194,11 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         Assert.NotEmpty(entries);
         Assert.All(entries, entry => Assert.Equal(LogLevel.Debug, entry.Level));
     }
+
+    private static bool IsRequest(Activity span) =>
+        span.ParentId is null && span.Source.Name == "Microsoft.AspNetCore";
+
+    private static Activity Root(Activity span) => span.Parent is { } parent ? Root(parent) : span;
 
     private static async Task WaitFor(Func<bool> condition)
     {

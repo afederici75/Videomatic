@@ -191,15 +191,16 @@ The details command creates the note and the transcription command adds the Tran
   |---|---|
   | Worker saving a result, progress or a lease | dropped |
   | Worker claiming a Job | it looks again shortly |
-  | Event handler | the event is delivered again |
+  | Event handler | the event is published again |
   | `delete` or `add` | "The Video changed meanwhile. Try again." (should be rare, not measured) |
-- Outbox rows are written with the state change, delivered right after saving with a check every few seconds, and deleted after 7 days. A handler's changes and "delivered" are saved together.
+- Outbox rows are written with the state change, published as soon as it is committed, and deleted after 7 days. A check every 5 seconds takes any left waiting and tries failed ones again.
+- A handler's changes and "published" are saved together, and an event is published at least once. After 3 failed attempts, 5 to 10 seconds from the first, it is given up and stays with its error. The 5 seconds and the 3 attempts were picked, not measured.
 - A claim is a lease of about 1 minute, renewed while the work runs. A unique index allows one Running Job per lane.
 - The worker gives up a Job whose lease expired on the last attempt. The delete Job has no last attempt.
 - Keep retrying the save of a finished Job while the database is away.
 - The database record exists before anything is made elsewhere, and says Deleting before anything is removed, and Deleted only afterwards ([decision](adr/0004-deletes-finish-by-themselves.md)).
 - Repeats are harmless through, in order: state checks, unique keys, and files written under a temporary name then renamed.
-- Background work runs in a scope of its own and says who it is, as there is no request to say it. Worker loops catch everything. A Job's last error is cleared on success or when its Video is submitted again.
+- Background work runs in a scope of its own and, as there is no request to say who it is, acts as `videomatic`. Worker loops catch everything. A Job's last error is cleared on success or when its Video is submitted again.
 - Slow work must honour cancellation.
 - No HTTP retry or timeout for all clients: remove the global resilience line. Long calls get cancellation and no fixed timeout.
 
