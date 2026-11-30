@@ -197,6 +197,7 @@ The details command creates the note and the transcription command adds the Tran
 - Outbox rows are written with the state change and published as soon as it is committed. A check every 5 seconds takes any left waiting and tries failed ones again.
 - A row is deleted 7 days after it was published, by a removal that runs when the app starts and every hour after. One that was given up stays. The hour was picked, not measured.
 - A handler's changes and "published" are saved together, and an event is published at least once. After 3 failed attempts, 5 to 10 seconds from the first, it is given up and stays with its error. The 5 seconds and the 3 attempts were picked, not measured.
+- The worker looks for a Job every second, and after running one looks again at once. The second was picked, not measured.
 - A claim is a lease of about 1 minute, renewed while the work runs. A unique index allows one Running Job per lane.
 - The worker gives up a Job whose lease expired on the last attempt. The delete Job has no last attempt.
 - Keep retrying the save of a finished Job while the database is away.

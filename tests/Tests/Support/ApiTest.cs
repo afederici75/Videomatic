@@ -32,10 +32,13 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
 
     protected string AccessToken => File.ReadAllText(AccessTokenFile).Trim();
 
+    /// <summary>Whether the app runs Jobs, which only the tests of that want.</summary>
+    protected virtual bool RunsJobs => false;
+
     public ValueTask InitializeAsync()
     {
         _connectionString = _postgres.NewDatabaseConnectionString();
-        _app = RunningApp.Start(_connectionString, _config, Vault.Path, Logs, Traces, Register);
+        _app = Start();
         return ValueTask.CompletedTask;
     }
 
@@ -43,7 +46,7 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     protected async Task RestartApp()
     {
         await App.DisposeAsync();
-        _app = RunningApp.Start(ConnectionString, _config, Vault.Path, Logs, Traces, Register);
+        _app = Start();
     }
 
     /// <summary>What a test adds to the app, such as an event handler that misbehaves.</summary>
@@ -83,4 +86,7 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
         Vault.Dispose();
         GC.SuppressFinalize(this);
     }
+
+    private RunningApp Start() => RunningApp.Start(
+        ConnectionString, _config, Vault.Path, Logs, Traces, Register, runsJobs: RunsJobs);
 }

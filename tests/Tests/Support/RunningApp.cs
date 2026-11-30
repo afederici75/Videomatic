@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using OpenTelemetry.Trace;
+using Videomatic.Application;
 using Videomatic.Infrastructure;
 using Videomatic.Infrastructure.Configuration;
 using InfrastructureRegistration = Videomatic.Infrastructure.DependencyInjection;
@@ -29,7 +31,8 @@ public sealed class RunningApp : IAsyncDisposable
         ILoggerProvider logs,
         RecordedTraces traces,
         Action<IServiceCollection>? alsoRegister = null,
-        string vaultFolder = "Videomatic")
+        string vaultFolder = "Videomatic",
+        bool runsJobs = false)
     {
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
             .UseSetting(ConfigFolder.PathSetting, configFolder.Path)
@@ -47,6 +50,11 @@ public sealed class RunningApp : IAsyncDisposable
             .ConfigureTestServices(services =>
             {
                 services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddProcessor(traces));
+                if (!runsJobs)
+                {
+                    RemoveJobWorkers(services);
+                }
+
                 alsoRegister?.Invoke(services);
             }));
         factory.UseKestrel();
@@ -65,4 +73,18 @@ public sealed class RunningApp : IAsyncDisposable
     }
 
     public ValueTask DisposeAsync() => _factory.DisposeAsync();
+
+    // Otherwise a Job would run while a test is still arranging it. The workers are what the application
+    // itself runs in the background.
+    private static void RemoveJobWorkers(IServiceCollection services)
+    {
+        var workers = services
+            .Where(service => service.ServiceType == typeof(IHostedService)
+                && service.ImplementationType?.Assembly == ApplicationAssembly.Instance)
+            .ToList();
+        foreach (var worker in workers)
+        {
+            services.Remove(worker);
+        }
+    }
 }

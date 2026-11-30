@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Videomatic.Application;
+using Videomatic.Application.Videos;
 using Videomatic.Infrastructure.Persistence;
 using Videomatic.Infrastructure.Persistence.Interceptors;
 using Videomatic.Infrastructure.Vault;
@@ -64,5 +65,6 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<VaultOptions>, ValidateVaultOptions>();
         services.AddOptions<VaultOptions>().BindConfiguration(VaultOptions.SectionName).ValidateOnStart();
         services.AddHostedService<VaultPreparer>();
+        services.AddSingleton<IVault, ObsidianVault>();
     }
 }
