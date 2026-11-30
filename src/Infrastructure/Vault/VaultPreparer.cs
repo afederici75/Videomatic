@@ -39,16 +39,11 @@ internal sealed class VaultPreparer(IOptions<VaultOptions> options) : IHostedLif
 
     public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    // The dot hides the file from Obsidian.
-    private const string ProbePrefix = ".videomatic-";
-    private const string ProbeSuffix = ".tmp";
-
     // Only writing tells for sure.
     private static void ProveWritable(string folder)
     {
-        var file = Path.Combine(folder, $"{ProbePrefix}{Guid.NewGuid():N}{ProbeSuffix}");
         using var written = new FileStream(
-            file,
+            TemporaryFile.NewPathIn(folder),
             new FileStreamOptions
             {
                 Mode = FileMode.CreateNew,

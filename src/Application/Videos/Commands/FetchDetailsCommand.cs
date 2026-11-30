@@ -29,8 +29,13 @@ public sealed record FetchDetailsCommand(VideoId VideoId) : ICommand<Result>
                 return Result.Success();
             }
 
-            var noteLocation = await _vault.CreateNoteAsync(video.ProviderVideoId, cancellationToken);
-            video.DetailsFetched(noteLocation, _timeProvider);
+            var note = await _vault.CreateNoteAsync(video.ProviderVideoId, cancellationToken);
+            if (!note.IsSuccessful())
+            {
+                return Result.Error(note.RefusalMessage());
+            }
+
+            video.DetailsFetched(note.Value, _timeProvider);
             await _videos.UpdateAsync(video, cancellationToken);
             return Result.Success();
         }

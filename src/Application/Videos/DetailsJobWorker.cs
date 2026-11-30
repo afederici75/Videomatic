@@ -52,7 +52,7 @@ internal sealed class DetailsJobWorker(
             return false;
         }
 
-        if (await SendAsync(videoId, cancellationToken) is { } error)
+        if (await AttemptAsync(videoId, cancellationToken) is { } error)
         {
             await RecordFailureAsync(videoId, error, cancellationToken);
         }
@@ -77,8 +77,8 @@ internal sealed class DetailsJobWorker(
         return video.Id;
     }
 
-    // Why the attempt failed, or null if it did not.
-    private async Task<string?> SendAsync(VideoId videoId, CancellationToken cancellationToken)
+    // Makes one attempt. Why it failed, or null if it did not.
+    private async Task<string?> AttemptAsync(VideoId videoId, CancellationToken cancellationToken)
     {
         await using var scope = _scopes.CreateAsyncScope();
         var sender = scope.ServiceProvider.GetRequiredService<ISender>();

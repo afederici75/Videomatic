@@ -8,8 +8,6 @@ namespace Videomatic.Tests.Application.Videos;
 
 public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTest(postgres)
 {
-    private const string Note = "Videomatic/Videos/BaOAjmj1Sdk.md";
-
     private readonly StoppedClock _clock = new();
 
     protected override bool RunsJobs => true;
@@ -47,6 +45,34 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
         Assert.Equal((VideoState.Submitted, null), (video.State, video.NoteLocation));
         Assert.Equal("Mine", await File.ReadAllTextAsync(Vault.At(Note), Cancellation));
         Assert.Equal([Vault.At(Note)], Directory.GetFileSystemEntries(Vault.At("Videomatic/Videos")));
+        // An attempt that will be tried again is a warning, not a crash.
+        Assert.Contains(
+            Logs.Entries,
+            entry => entry.Level == LogLevel.Warning
+                && entry.Message.StartsWith("Finished FetchDetailsCommand with Error", StringComparison.Ordinal));
+        Assert.DoesNotContain(Logs.Entries, entry => entry.Level >= LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task The_video_that_has_waited_longest_goes_first()
+    {
+        // Neither is due until the clock has moved past both.
+        var later = new StoppedClock();
+        later.Advance(TimeSpan.FromMinutes(2));
+        var sooner = new StoppedClock();
+        sooner.Advance(TimeSpan.FromMinutes(1));
+        var second = await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), later));
+        var first = await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "dQw4w9WgXcQ"), sooner));
+
+        _clock.Advance(TimeSpan.FromMinutes(3));
+        await WaitForAsync(first, video => video.State == VideoState.DetailsFetched);
+        await WaitForAsync(second, video => video.State == VideoState.DetailsFetched);
+
+        Assert.Equal(
+            [$"(VideoId {first})", $"(VideoId {second})"],
+            Logs.Entries
+                .Where(entry => entry.Message.StartsWith("Started FetchDetailsCommand", StringComparison.Ordinal))
+                .Select(entry => entry.Message[entry.Message.IndexOf('(', StringComparison.Ordinal)..]));
     }
 
     [Fact]
@@ -77,6 +103,8 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
     }
 
     protected override void Register(IServiceCollection services) => services.AddSingleton<TimeProvider>(_clock);
+
+    private const string Note = "Videomatic/Videos/BaOAjmj1Sdk.md";
 
     private static Job Details(Video video) => video.Jobs.Single(job => job.Kind == JobKind.Details);
 

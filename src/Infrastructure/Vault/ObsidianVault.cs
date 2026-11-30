@@ -1,3 +1,4 @@
+using Ardalis.Result;
 using Microsoft.Extensions.Options;
 using Videomatic.Application.Videos;
 
@@ -8,31 +9,31 @@ internal sealed class ObsidianVault(IOptions<VaultOptions> options) : IVault
 {
     private readonly IOptions<VaultOptions> _options = options ?? throw new ArgumentNullException(nameof(options));
 
-    public async Task<NoteLocation> CreateNoteAsync(
+    public async Task<Result<NoteLocation>> CreateNoteAsync(
         ProviderVideoId providerVideoId, CancellationToken cancellationToken)
     {
         var vault = _options.Value;
         var fileName = providerVideoId.Value + NoteExtension;
         // Written under a hidden name first, so that the note appears whole or not at all.
-        var temporary = Path.Combine(vault.NotesPath, $"{TemporaryPrefix}{Guid.NewGuid():N}{TemporarySuffix}");
+        var temporary = TemporaryFile.NewPathIn(vault.NotesPath);
         try
         {
             await File.WriteAllTextAsync(temporary, BareNote(providerVideoId), cancellationToken);
             File.Move(temporary, Path.Combine(vault.NotesPath, fileName), overwrite: false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Result.Error(exception.Message);
         }
         finally
         {
             RemoveIfLeft(temporary);
         }
 
-        return new NoteLocation($"{vault.Folder}/{VaultOptions.NotesFolder}/{fileName}");
+        return vault.LocationOfNote(fileName);
     }
 
     private const string NoteExtension = ".md";
-
-    // The dot hides the file from Obsidian.
-    private const string TemporaryPrefix = ".videomatic-";
-    private const string TemporarySuffix = ".tmp";
 
     private const string IdProperty = "videomatic_id";
 
