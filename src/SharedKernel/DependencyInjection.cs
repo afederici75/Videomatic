@@ -36,15 +36,17 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Publishes the saved events in the background. Only the program that is to run their handlers adds it,
-    /// along with an outbox that reads them and MediatR.
+    /// Publishes the saved events in the background, and removes the published ones once they are old. Only
+    /// the program that is to run their handlers adds it, along with an outbox that reads and removes them,
+    /// MediatR and the tracing behavior.
     /// </summary>
     public static IServiceCollection AddOutboxPublisher(this IServiceCollection services)
     {
         services.TryAddSingleton<DomainEventSignal>();
         return services
             .AddScoped<IDomainEventPublisher, MediatrDomainEventPublisher>()
-            .AddHostedService<BackgroundDomainEventPublisherService>();
+            .AddHostedService<BackgroundDomainEventPublisherService>()
+            .AddHostedService<PublishedDomainEventRemovalService>();
     }
 
     public static IServiceCollection AddTracingBehavior(this IServiceCollection services, ActivitySource source) =>

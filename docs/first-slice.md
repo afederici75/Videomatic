@@ -193,7 +193,8 @@ The details command creates the note and the transcription command adds the Tran
   | Worker claiming a Job | it looks again shortly |
   | Event handler | the event is published again |
   | `delete` or `add` | "The Video changed meanwhile. Try again." (should be rare, not measured) |
-- Outbox rows are written with the state change, published as soon as it is committed, and deleted after 7 days. A check every 5 seconds takes any left waiting and tries failed ones again.
+- Outbox rows are written with the state change and published as soon as it is committed. A check every 5 seconds takes any left waiting and tries failed ones again.
+- A row is deleted 7 days after it was published, by a removal that runs when the app starts and every hour after. One that was given up stays. The hour was picked, not measured.
 - A handler's changes and "published" are saved together, and an event is published at least once. After 3 failed attempts, 5 to 10 seconds from the first, it is given up and stays with its error. The 5 seconds and the 3 attempts were picked, not measured.
 - A claim is a lease of about 1 minute, renewed while the work runs. A unique index allows one Running Job per lane.
 - The worker gives up a Job whose lease expired on the last attempt. The delete Job has no last attempt.
@@ -213,7 +214,8 @@ Why: [foundation](https://github.com/afederici75/Videomatic/issues/7), [queue te
 - Logs and spans carry names, IDs (those typed as IDs, and the Provider's, in a request, its result or an event), outcome and, for Jobs, the attempt; never other message contents. Errors are recorded in full, so Transcript text and the Access token are never put in one.
 - A log line says its IDs in its message too. A command's lines also say who sent it, how long it took and why it was refused, so a refusal's message never repeats what was sent. An event's lines say its number, its attempt and how long that took.
 - One trace per Import, carried on outbox and Job rows. Submitting a Video again starts a new trace.
-- Not traced: `GET` requests, queue checks, lease renewals, health checks and database connection opening. Their errors are still logged.
+- Each attempt to publish an event has a span of its own, under the span the event was saved in, and its handlers' spans fall inside it.
+- Not traced: `GET` requests, queue checks, the removal of old events, lease renewals, health checks and database connection opening. Their errors are still logged.
 - Information: start and finish. Warning: an attempt that will retry, or a rejected request. Error: a Job gives up, or a crash.
 - The dashboard shows the trace, logs filtered by Video ID, the standard web request metrics, the metrics the steps add (such as how long Jobs waited), and health checks for the database and the Vault.
 

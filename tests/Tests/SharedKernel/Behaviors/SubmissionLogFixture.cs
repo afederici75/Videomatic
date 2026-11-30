@@ -16,7 +16,7 @@ public sealed partial class SubmissionLogFixture(PostgresContainer postgres) : O
 
         var id = (await response.Content.ReadFromJsonAsync<SubmitVideoResponse>(Cancellation))!.Id;
         await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
-        await WaitFor(() => Told().Any(message => message.StartsWith("Published ", StringComparison.Ordinal)));
+        await Logs.WaitForAsync(_ => Told().Any(message => message.StartsWith("Published ", StringComparison.Ordinal)));
         var about = $"(VideoId {id}, YouTube BaOAjmj1Sdk)";
         Assert.Equal(
             [
@@ -66,16 +66,6 @@ public sealed partial class SubmissionLogFixture(PostgresContainer postgres) : O
                 && entry.Level >= LogLevel.Information)
             .Select(entry => Duration().Replace(entry.Message, "N ms")),
     ];
-
-    private static async Task WaitFor(Func<bool> condition)
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-        limit.CancelAfter(TimeSpan.FromSeconds(5));
-        while (!condition())
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(20), limit.Token);
-        }
-    }
 
     [GeneratedRegex(@"\b\d+ ms\b")]
     private static partial Regex Duration();

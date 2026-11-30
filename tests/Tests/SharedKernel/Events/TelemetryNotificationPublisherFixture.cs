@@ -9,7 +9,7 @@ using Videomatic.Domain.Videos.ValueObjects;
 
 namespace Videomatic.Tests.SharedKernel.Events;
 
-/// <summary>What is recorded of each event handler, and of looking for events.</summary>
+/// <summary>What is recorded of each event handler, and of publishing an event.</summary>
 [Collection(AloneCollection.Name)]
 public sealed class TelemetryNotificationPublisherFixture(PostgresContainer postgres) : OutboxTest(postgres)
 {
@@ -64,17 +64,20 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
     }
 
     [Fact]
-    public async Task Looking_for_events_and_marking_them_leaves_no_trace()
+    public async Task An_event_saved_outside_any_trace_starts_one_when_published_which_looking_for_it_is_not_in()
     {
         var id = await AddAsync(NewVideo());
         await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
+        await Traces.WaitForAsync(spans => spans.Any(span => span.OperationName == "Publish VideoCreatedEvent"));
         Traces.Clear();
 
         // A save outside any trace wakes the publisher, which reads, publishes and marks.
         await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
-        await WaitForEventsAsync(saved => saved is [_, { Status: "Succeeded" }]);
+        await Traces.WaitForAsync(spans => spans.Any(span => span.OperationName == "Publish JobClaimedEvent"));
 
-        Assert.Equal(["LogJobClaimedHandler"], Traces.Spans.Select(span => span.OperationName));
+        var publishing = Assert.Single(Traces.Spans, span => span.ParentId is null);
+        Assert.Equal("Publish JobClaimedEvent", publishing.OperationName);
+        Assert.All(Traces.Spans, span => Assert.Equal(publishing.TraceId, span.TraceId));
     }
 
     protected override void Register(IServiceCollection services) =>

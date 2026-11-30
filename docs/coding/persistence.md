@@ -68,4 +68,5 @@ internal sealed class EfReadRepository<T>(AppDbContext database)
 - The shared kernel's `OutboxPublisherInterceptor` runs after each save, which is when a new aggregate's ID is known. The events are forgotten by their entities and written by an `IDomainEventWriter`, as one outbox row each.
 - The app's database context derives from `OutboxDbContext`, which holds the outbox, and `AddDatabaseOutbox` registers the rest.
 - Save asynchronously. A synchronous save throws.
-- A row holds the event's class name and its values as JSON.
+- A row holds the event's class name, its values as JSON, and the span it was saved in, from which publishing it carries on the trace.
+- The program that publishes the events also removes them, 7 days after each was published. One that was given up stays.

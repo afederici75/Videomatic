@@ -14,6 +14,12 @@ public sealed class OutboxMessage : Entity<OutboxMessageId>
     /// <summary>What the event holds, as JSON.</summary>
     public string Data { get; private set; } = null!;
 
+    /// <summary>
+    /// The span the event was saved in, as a W3C trace parent, so that publishing it carries on that trace.
+    /// Null if it was saved outside any.
+    /// </summary>
+    public string? TraceParent { get; private set; }
+
     public OutboxMessageStatus Status { get; private set; }
 
     /// <summary>How many attempts to publish it have failed.</summary>
@@ -29,7 +35,12 @@ public sealed class OutboxMessage : Entity<OutboxMessageId>
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
         var type = domainEvent.GetType();
-        return new OutboxMessage { Type = type.Name, Data = JsonSerializer.Serialize(domainEvent, type, Json) };
+        return new OutboxMessage
+        {
+            Type = type.Name,
+            Data = JsonSerializer.Serialize(domainEvent, type, Json),
+            TraceParent = Activity.Current?.Id,
+        };
     }
 
     /// <summary>The event as it was saved.</summary>
