@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using OpenTelemetry.Trace;
 using Videomatic.Infrastructure;
 using Videomatic.Infrastructure.Configuration;
@@ -25,7 +26,8 @@ public sealed class RunningApp : IAsyncDisposable
         string connectionString,
         TemporaryFolder configFolder,
         ILoggerProvider logs,
-        RecordedTraces traces)
+        RecordedTraces traces,
+        Action<IServiceCollection>? alsoRegister = null)
     {
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
             .UseSetting(ConfigFolder.PathSetting, configFolder.Path)
@@ -38,8 +40,11 @@ public sealed class RunningApp : IAsyncDisposable
             .ConfigureLogging(logging => logging
                 .AddProvider(logs)
                 .AddFilter<RecordedLogs>(level => level >= LogLevel.Trace))
-            .ConfigureTestServices(services => services
-                .ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddProcessor(traces))));
+            .ConfigureTestServices(services =>
+            {
+                services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddProcessor(traces));
+                alsoRegister?.Invoke(services);
+            }));
         factory.UseKestrel();
         factory.StartServer();
         return new RunningApp(factory);

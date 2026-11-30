@@ -53,7 +53,7 @@ A handler throws an `AppException`, our own exception in the `Application` proje
 - the work cannot be done yet,
 - an aggregate it needs is not found.
 
-The event is then delivered again later.
+The event is then published again within 5 seconds. After 3 failed attempts it is given up, so this is only for what passes quickly.
 
 ```csharp
 var order = await _orders.GetByIdAsync(domainEvent.OrderId, cancellationToken)

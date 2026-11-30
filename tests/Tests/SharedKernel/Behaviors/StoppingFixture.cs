@@ -21,7 +21,7 @@ public sealed class StoppingFixture
             finished =>
             {
                 Assert.Equal(LogLevel.Information, finished.Level);
-                Assert.Equal("Cancelled StoppedCommand", finished.Message);
+                Assert.Equal("Cancelled StoppedCommand after 0 ms", finished.Message);
             });
     }
 
@@ -57,13 +57,28 @@ public sealed class StoppingFixture
         Assert.Equal(expected, Assert.Single(spans).Status);
     }
 
-    private Task<Result> Log(Exception failure)
+    [Fact]
+    public async Task A_refusal_that_gives_no_reason_says_so()
     {
-        using var factory = LoggerFactory.Create(logging => logging
+        await Behavior().Handle(
+            new StoppedCommand(), _ => Task.FromResult(Result.NotFound()), TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            "Finished StoppedCommand with NotFound in 0 ms: No reason was given.", _logs.Entries.Last().Message);
+    }
+
+    private Task<Result> Log(Exception failure) =>
+        Behavior().Handle(new StoppedCommand(), _ => throw failure, new CancellationToken(canceled: true));
+
+    private LoggingBehavior<StoppedCommand, Result> Behavior()
+    {
+        // Left undisposed, as what it logs to is the test's to keep.
+        var factory = LoggerFactory.Create(logging => logging
             .SetMinimumLevel(LogLevel.Trace)
             .AddProvider(_logs));
-        var behavior = new LoggingBehavior<StoppedCommand, Result>(
+        return new LoggingBehavior<StoppedCommand, Result>(
+            new NobodyInParticular(),
+            new StoppedClock(),
             factory.CreateLogger<LoggingBehavior<StoppedCommand, Result>>());
-        return behavior.Handle(new StoppedCommand(), _ => throw failure, new CancellationToken(canceled: true));
     }
 }

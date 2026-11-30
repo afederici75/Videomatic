@@ -92,4 +92,35 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
         added[0].JobClaimed(JobKind.Details, TimeProvider.System);
         await videos.UpdateAsync(added[0], cancellation);
     }
+
+    [Fact]
+    public async Task An_event_still_waiting_from_an_earlier_build_is_published()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        var connectionString = _postgres.NewDatabaseConnectionString();
+        var options = new DbContextOptionsBuilder<VideomaticDbContext>().UseNpgsql(connectionString).Options;
+        await using (var database = new VideomaticDbContext(options))
+        {
+            await database.GetService<IMigrator>().MigrateAsync("20261129214354_AddOutbox", cancellation);
+            // The braces are doubled for EF, which reads single ones as places for values.
+            await database.Database.ExecuteSqlRawAsync(
+                """
+                INSERT INTO "OutboxMessages" ("Type", "Data", "CreatedBy", "CreatedOn")
+                VALUES ('VideoCreatedEvent',
+                    '{{"VideoId":7,"ProviderVideoId":{{"Provider":"YouTube","Value":"BaOAjmj1Sdk"}}}}', 'owner', now())
+                """,
+                cancellation);
+        }
+
+        using var config = new TemporaryFolder();
+        var logs = new RecordedLogs();
+        await using var app = RunningApp.Start(connectionString, config, logs, new RecordedTraces());
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        limit.CancelAfter(TimeSpan.FromSeconds(10));
+        while (!logs.Entries.Any(entry => entry.Message == "Video 7 (YouTube BaOAjmj1Sdk) was created"))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(50), limit.Token);
+        }
+    }
 }

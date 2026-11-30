@@ -169,7 +169,7 @@ A Job holds its kind (details, download, transcription or Delete), state, attemp
 - An import Job has 3 attempts, waiting 1 minute and then 5. The delete Job has no last attempt: it waits 1 minute, then 5 each time. A lease lasts 1 minute. The delays were picked, not measured.
 - A Job's waiting time counts from when it becomes the next one.
 - A Job's progress is a percentage with a message, and it always has one: 0 and "Waiting" when added or waiting for another attempt, 0 and "Starting" when claimed, 100 and "Done" when it succeeds. A released Job says why it waits. One that gives up or is stopped keeps the percentage it reached.
-- Job events carry the `VideoId` and the `JobId`. A Job being added, succeeding or stopping files no event of its own.
+- Every event carries the `VideoId` and the `ProviderVideoId`, and Job events the `JobId` too. A Job being added, succeeding or stopping files no event of its own.
 
 Commands from the person: `SubmitVideoCommand`, `DeleteVideoCommand`; those of the check are named in step 6. Sent by the worker: `FetchDetailsCommand`, `DownloadAudioCommand`, `TranscribeVideoCommand`, `FinishDeleteCommand`.
 
@@ -191,15 +191,16 @@ The details command creates the note and the transcription command adds the Tran
   |---|---|
   | Worker saving a result, progress or a lease | dropped |
   | Worker claiming a Job | it looks again shortly |
-  | Event handler | the event is delivered again |
+  | Event handler | the event is published again |
   | `delete` or `add` | "The Video changed meanwhile. Try again." (should be rare, not measured) |
-- Outbox rows are written with the state change, delivered right after saving with a check every few seconds, and deleted after 7 days. A handler's changes and "delivered" are saved together.
+- Outbox rows are written with the state change, published as soon as it is committed, and deleted after 7 days. A check every 5 seconds takes any left waiting and tries failed ones again.
+- A handler's changes and "published" are saved together, and an event is published at least once. After 3 failed attempts, 5 to 10 seconds from the first, it is given up and stays with its error. The 5 seconds and the 3 attempts were picked, not measured.
 - A claim is a lease of about 1 minute, renewed while the work runs. A unique index allows one Running Job per lane.
 - The worker gives up a Job whose lease expired on the last attempt. The delete Job has no last attempt.
 - Keep retrying the save of a finished Job while the database is away.
 - The database record exists before anything is made elsewhere, and says Deleting before anything is removed, and Deleted only afterwards ([decision](adr/0004-deletes-finish-by-themselves.md)).
 - Repeats are harmless through, in order: state checks, unique keys, and files written under a temporary name then renamed.
-- Background work runs in a scope of its own and says who it is, as there is no request to say it. Worker loops catch everything. A Job's last error is cleared on success or when its Video is submitted again.
+- Background work runs in a scope of its own and, as there is no request to say who it is, acts as `videomatic`. Worker loops catch everything. A Job's last error is cleared on success or when its Video is submitted again.
 - Slow work must honour cancellation.
 - No HTTP retry or timeout for all clients: remove the global resilience line. Long calls get cancellation and no fixed timeout.
 
@@ -209,7 +210,8 @@ Why: [foundation](https://github.com/afederici75/Videomatic/issues/7), [queue te
 
 - Pipeline behaviors do it, one for each concern: tracing and logging around commands, with queries logged only for debugging. Event handlers get the same through our own `INotificationPublisher`. Handlers contain no tracing or logging code.
 - There are no generic metrics. A step adds the ones it needs, recorded where the number is known, preferably in an event handler.
-- Logs and spans carry names, IDs (those typed as IDs in a request or its result), outcome and, for Jobs, the attempt; never message contents. Errors are recorded in full, so Transcript text and the Access token are never put in one.
+- Logs and spans carry names, IDs (those typed as IDs, and the Provider's, in a request, its result or an event), outcome and, for Jobs, the attempt; never other message contents. Errors are recorded in full, so Transcript text and the Access token are never put in one.
+- A log line says its IDs in its message too. A command's lines also say who sent it, how long it took and why it was refused, so a refusal's message never repeats what was sent. An event's lines say its number, its attempt and how long that took.
 - One trace per Import, carried on outbox and Job rows. Submitting a Video again starts a new trace.
 - Not traced: `GET` requests, queue checks, lease renewals, health checks and database connection opening. Their errors are still logged.
 - Information: start and finish. Warning: an attempt that will retry, or a rejected request. Error: a Job gives up, or a crash.

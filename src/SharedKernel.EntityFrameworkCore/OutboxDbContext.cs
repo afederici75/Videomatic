@@ -1,4 +1,4 @@
-using System.Transactions;
+using Videomatic.SharedKernel.Behaviors.UnitOfWork;
 using Videomatic.SharedKernel.EntityFrameworkCore.Conventions;
 using Videomatic.SharedKernel.EntityFrameworkCore.Outbox;
 
@@ -17,17 +17,14 @@ public abstract class OutboxDbContext(DbContextOptions options) : DbContext(opti
     public override async Task<int> SaveChangesAsync(
         bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        using var transaction = new TransactionScope(
-            TransactionScopeOption.Required,
-            new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted },
-            TransactionScopeAsyncFlowOption.Enabled);
+        using var transaction = UnitOfWorkTransaction.Begin();
         var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         transaction.Complete();
         return saved;
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
-        configurationBuilder.RegisterStronglyTypedIds(typeof(OutboxDbContext).Assembly);
+        configurationBuilder.RegisterStronglyTypedIds(typeof(OutboxMessageId).Assembly);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());

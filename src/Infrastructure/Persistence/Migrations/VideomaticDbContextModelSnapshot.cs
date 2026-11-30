@@ -17,7 +17,7 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129214354_AddOutbox";
+    public override string LastMigrationId => "20261130003201_AddOutboxStatus";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -163,13 +163,16 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Videos");
             });
 
-        modelBuilder.Entity("Videomatic.SharedKernel.EntityFrameworkCore.Outbox.OutboxMessage", b =>
+        modelBuilder.Entity("Videomatic.SharedKernel.Events.OutboxMessage", b =>
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("integer");
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("AttemptCount")
+                    .HasColumnType("integer");
 
                 b.Property<string>("CreatedBy")
                     .IsRequired()
@@ -181,6 +184,17 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Data")
                     .IsRequired()
                     .HasColumnType("text");
+
+                b.Property<string>("Error")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("ProcessedTimestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
 
                 b.Property<string>("Type")
                     .IsRequired()

@@ -1,10 +1,14 @@
 using System.Reflection;
+using System.Security.Claims;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Videomatic.SharedKernel.Behaviors.Logging;
 using Videomatic.SharedKernel.Behaviors.Tracing;
 using Videomatic.SharedKernel.Behaviors.UnitOfWork;
 using Videomatic.SharedKernel.Behaviors.Validation;
+using Videomatic.SharedKernel.Events;
+using Videomatic.SharedKernel.UserContext;
 using ISender = Videomatic.SharedKernel.CQRS.ISender;
 
 namespace Videomatic.SharedKernel;
@@ -19,6 +23,29 @@ public static class DependencyInjection
     public static IServiceCollection AddCore(this IServiceCollection services) => services
         .AddSingleton(TimeProvider.System)
         .AddScoped<ISender, Sender>();
+
+    /// <summary>
+    /// Says who is asking in a program that serves no requests: always the same user, who is not
+    /// authenticated.
+    /// </summary>
+    public static IServiceCollection AddStaticUserContext(this IServiceCollection services, string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, name)]));
+        return services.AddSingleton<IUserContext>(new StaticUserContext(user));
+    }
+
+    /// <summary>
+    /// Publishes the saved events in the background. Only the program that is to run their handlers adds it,
+    /// along with an outbox that reads them and MediatR.
+    /// </summary>
+    public static IServiceCollection AddOutboxPublisher(this IServiceCollection services)
+    {
+        services.TryAddSingleton<DomainEventSignal>();
+        return services
+            .AddScoped<IDomainEventPublisher, MediatrDomainEventPublisher>()
+            .AddHostedService<BackgroundDomainEventPublisherService>();
+    }
 
     public static IServiceCollection AddTracingBehavior(this IServiceCollection services, ActivitySource source) =>
         services

@@ -4,10 +4,10 @@ using System.Reflection;
 namespace Videomatic.SharedKernel.Behaviors;
 
 /// <summary>
-/// Finds the typed IDs a request or its result carries, for logs and spans. Nothing else of a message
-/// is read, so no message has to say what may be recorded.
+/// Finds the IDs a request, its result or an event carries, for logs and spans: the typed IDs, and those
+/// another system gave. Nothing else of a message is read, so no message has to say what may be recorded.
 /// </summary>
-internal static class StronglyTypedIds
+internal static class MessageIds
 {
     private static readonly ConcurrentDictionary<Type, PropertyInfo[]> IdProperties = new();
 
@@ -27,14 +27,22 @@ internal static class StronglyTypedIds
             .. IdProperties.GetOrAdd(carrier.GetType(), Find)
                 .Select(property => property.GetValue(carrier))
                 .OfType<object>()
-                .Select(id => new KeyValuePair<string, object>(id.GetType().Name, Bare(id))),
+                .Select(Named),
         ];
     }
+
+    /// <summary>The IDs as the end of a log message, such as " (VideoId 7)", or nothing if there are none.</summary>
+    public static string Described(this IReadOnlyList<KeyValuePair<string, object>> ids) => ids.Count == 0
+        ? string.Empty
+        : $" ({string.Join(", ", ids.Select(id => FormattableString.Invariant($"{id.Key} {id.Value}")))})";
 
     private static PropertyInfo[] Find(Type type) =>
     [
         .. type.GetProperties().Where(property =>
-            Contract(Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType).Length > 0),
+        {
+            var held = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+            return held.IsAssignableTo(typeof(IExternalId)) || Contract(held).Length > 0;
+        }),
     ];
 
     // The typed ID interface the type implements, if it implements one.
@@ -44,6 +52,7 @@ internal static class StronglyTypedIds
             contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IStronglyTypedId<>)),
     ];
 
-    private static object Bare(object id) =>
-        Contract(id.GetType())[0].GetProperty(nameof(IStronglyTypedId<int>.Value))!.GetValue(id)!;
+    private static KeyValuePair<string, object> Named(object id) => id is IExternalId external
+        ? new(external.Issuer, external.Value)
+        : new(id.GetType().Name, Contract(id.GetType())[0].GetProperty(nameof(IStronglyTypedId<int>.Value))!.GetValue(id)!);
 }

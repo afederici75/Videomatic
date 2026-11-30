@@ -38,7 +38,7 @@ These hold for every type. Each kind of type also has its own guide:
 - Two are thrown, and answered in one place. Handlers do not catch them.
   - `DuplicateException`: saving what may be saved only once. Only the database can tell.
   - `ValidationException`: a refused request whose response cannot carry a result.
-- `AppException`: an [event handler](domain-event-handlers.md#when-the-work-cannot-be-done) cannot do its work, so the event is delivered again.
+- `AppException`: an [event handler](domain-event-handlers.md#when-the-work-cannot-be-done) cannot do its work, so the event is published again.
 - `DomainException` means a rule of the domain was about to be broken, which is a mistake in the calling code.
 - An exception's message says what is wrong with what was given, such as "An Order cannot be created without an address, and none was given." A fact about the domain, such as "An Order needs an address.", leaves the reader to work the problem out.
 - A lookup in a command or query returns a result, not null.
@@ -47,7 +47,8 @@ These hold for every type. Each kind of type also has its own guide:
 ## What every request needs
 
 - Tracing, logging, validation and the transaction are pipeline behaviors, one for each concern. Handlers contain none of it.
-- Messages carry nothing for telemetry: logs and spans take the typed IDs they hold.
+- Messages carry nothing for telemetry: logs and spans take the typed IDs they hold, and those another system gave. The one exception: a message that names something only inside other text, such as an address, offers that ID in a property marked `[JsonIgnore]`.
+- A refusal's message never repeats what was sent, as it is logged.
 
 ## Names
 

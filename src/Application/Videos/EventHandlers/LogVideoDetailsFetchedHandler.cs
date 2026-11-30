@@ -1,0 +1,14 @@
+namespace Videomatic.Application.Videos.EventHandlers;
+
+internal sealed class LogVideoDetailsFetchedHandler(ILogger<LogVideoDetailsFetchedHandler> logger)
+    : IDomainEventHandler<VideoDetailsFetchedEvent>
+{
+    private readonly ILogger<LogVideoDetailsFetchedHandler> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+
+    public Task Handle(VideoDetailsFetchedEvent domainEvent, CancellationToken cancellationToken)
+    {
+        var video = domainEvent.ProviderVideoId;
+        _logger.LogVideoDetailsFetched(domainEvent.VideoId, video.Provider, video.Value);
+        return Task.CompletedTask;
+    }
+}

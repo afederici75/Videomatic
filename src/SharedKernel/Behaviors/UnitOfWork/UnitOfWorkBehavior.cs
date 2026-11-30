@@ -1,5 +1,3 @@
-using System.Transactions;
-
 namespace Videomatic.SharedKernel.Behaviors.UnitOfWork;
 
 /// <summary>
@@ -12,10 +10,7 @@ public sealed class UnitOfWorkBehavior<TRequest, TResponse> : IPipelineBehavior<
     public async Task<TResponse> Handle(
         TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
-        using var transaction = new TransactionScope(
-            TransactionScopeOption.Required,
-            new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted },
-            TransactionScopeAsyncFlowOption.Enabled);
+        using var transaction = UnitOfWorkTransaction.Begin();
         var response = await next(cancellationToken);
         if (response is not Ardalis.Result.IResult result || result.IsSuccessful())
         {

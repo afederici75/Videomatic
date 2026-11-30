@@ -3,6 +3,7 @@ using Videomatic.Api.Videos;
 using Videomatic.Application;
 using Videomatic.Infrastructure;
 using Videomatic.ServiceDefaults;
+using Videomatic.SharedKernel;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -10,6 +11,8 @@ builder.AddServiceDefaults();
 builder.AddApi();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
+// Here the saved events are published and their handlers run.
+builder.Services.AddOutboxPublisher();
 
 var app = builder.Build();
 

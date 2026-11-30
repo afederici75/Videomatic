@@ -33,7 +33,7 @@ public sealed class VideoFixture
     {
         var video = Video.Create(Id, _clock);
 
-        Assert.Equal(new VideoCreatedEvent(default), Assert.Single(EventsOf(video)));
+        Assert.Equal(new VideoCreatedEvent(default, Id), Assert.Single(EventsOf(video)));
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class VideoFixture
             Working(VideoState.Submitted),
             video => video.DetailsFetched(Note, _clock),
             VideoState.DetailsFetched,
-            new VideoDetailsFetchedEvent(default));
+            new VideoDetailsFetchedEvent(default, Id));
 
         Assert.Equal(Note, video.NoteLocation);
     }
@@ -100,7 +100,7 @@ public sealed class VideoFixture
             Working(VideoState.DetailsFetched),
             video => video.AudioDownloaded(_clock),
             VideoState.AudioDownloaded,
-            new AudioDownloadedEvent(default));
+            new AudioDownloadedEvent(default, Id));
 
         Assert.Equal(Note, video.NoteLocation);
     }
@@ -122,7 +122,7 @@ public sealed class VideoFixture
             Working(VideoState.AudioDownloaded),
             video => video.Transcribed(_clock),
             VideoState.Ready,
-            new VideoTranscribedEvent(default));
+            new VideoTranscribedEvent(default, Id));
 
         Assert.Equal(Note, video.NoteLocation);
     }
@@ -144,7 +144,7 @@ public sealed class VideoFixture
     public void A_failed_video_takes_the_jobs_error_as_its_reason_and_forgets_its_note(VideoState from)
     {
         var video = AssertAllowed(
-            GivenUp(from), video => video.Failed(), VideoState.Failed, new VideoFailedEvent(default));
+            GivenUp(from), video => video.Failed(), VideoState.Failed, new VideoFailedEvent(default, Id));
 
         Assert.Equal(Error, video.FailureReason);
         Assert.Null(video.NoteLocation);
@@ -207,7 +207,7 @@ public sealed class VideoFixture
         var before = subject.NoteLocation;
 
         var video = AssertAllowed(
-            subject, video => video.Deleting(_clock), VideoState.Deleting, new VideoDeletingEvent(default));
+            subject, video => video.Deleting(_clock), VideoState.Deleting, new VideoDeletingEvent(default, Id));
 
         Assert.Null(video.FailureReason);
         // The Delete still has the note to remove.
@@ -253,7 +253,7 @@ public sealed class VideoFixture
     public void Submitting_a_video_again_starts_it_over(VideoState from)
     {
         var video = AssertAllowed(
-            In(from), video => video.Submitted(_clock), VideoState.Submitted, new VideoSubmittedEvent(default));
+            In(from), video => video.Submitted(_clock), VideoState.Submitted, new VideoSubmittedEvent(default, Id));
 
         Assert.Null(video.NoteLocation);
         Assert.Null(video.FailureReason);

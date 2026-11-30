@@ -46,7 +46,7 @@ public sealed class JobFixture
             (JobState.Running, 1, _clock.Now, _clock.Now.AddMinutes(1)),
             (job.State, job.Attempts, job.StartedOn, job.LeaseUntil));
         Assert.Equal(new JobProgress(0, "Starting"), job.Progress);
-        Assert.Equal(new JobClaimedEvent(video.Id, job.Id), Assert.Single(filed));
+        Assert.Equal(new JobClaimedEvent(video.Id, video.ProviderVideoId, job.Id), Assert.Single(filed));
     }
 
     [Theory]
@@ -147,7 +147,7 @@ public sealed class JobFixture
         Assert.Equal((JobState.Waiting, 1, _clock.Now), (job.State, job.Attempts, job.EarliestStart));
         Assert.Equal(new JobProgress(0, "The Vault is out of reach."), job.Progress);
         Assert.Null(job.LeaseUntil);
-        Assert.Equal(new JobReleasedEvent(video.Id, job.Id), Assert.Single(filed));
+        Assert.Equal(new JobReleasedEvent(video.Id, video.ProviderVideoId, job.Id), Assert.Single(filed));
     }
 
     [Theory]
@@ -194,7 +194,7 @@ public sealed class JobFixture
             (job.State, job.Attempts, job.EarliestStart, job.Duration, job.LastError));
         Assert.Null(job.LeaseUntil);
         Assert.Equal(new JobProgress(0, "Waiting"), job.Progress);
-        Assert.Equal(new JobAttemptFailedEvent(video.Id, job.Id), Assert.Single(filed));
+        Assert.Equal(new JobAttemptFailedEvent(video.Id, video.ProviderVideoId, job.Id), Assert.Single(filed));
 
         _clock.Advance(TimeSpan.FromMinutes(minutes) - TimeSpan.FromSeconds(1));
         AssertRefused(video, video => video.JobClaimed(JobKind.Details, _clock));
@@ -212,7 +212,7 @@ public sealed class JobFixture
 
         var job = JobOf(video, JobKind.Details);
         Assert.Equal((JobState.Failed, 3, Error), (job.State, job.Attempts, job.LastError));
-        Assert.Equal(new JobGaveUpEvent(video.Id, job.Id), Assert.Single(filed));
+        Assert.Equal(new JobGaveUpEvent(video.Id, video.ProviderVideoId, job.Id), Assert.Single(filed));
     }
 
     [Fact]
@@ -230,7 +230,7 @@ public sealed class JobFixture
             (job.State, job.Attempts, job.Duration, job.LastError));
         Assert.Null(job.LeaseUntil);
         Assert.Equal(new JobProgress(40, "Gave up"), job.Progress);
-        Assert.Equal(new JobGaveUpEvent(video.Id, job.Id), Assert.Single(filed));
+        Assert.Equal(new JobGaveUpEvent(video.Id, video.ProviderVideoId, job.Id), Assert.Single(filed));
     }
 
     [Fact]
