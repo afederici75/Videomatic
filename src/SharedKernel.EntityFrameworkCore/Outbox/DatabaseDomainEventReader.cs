@@ -14,7 +14,7 @@ internal sealed class DatabaseDomainEventReader<TDbContext>(TDbContext database)
         // Untracked, so that a row that has been handled is not kept in memory.
         var waiting = _database.Set<OutboxMessage>()
             .AsNoTracking()
-            .Where(message => message.Status == OutboxMessageStatus.Pending
+            .Where(message => message.Status == OutboxMessageStatus.Waiting
                 || (includeFailed && message.Status == OutboxMessageStatus.Failed))
             .OrderBy(message => message.Id)
             .AsAsyncEnumerable();

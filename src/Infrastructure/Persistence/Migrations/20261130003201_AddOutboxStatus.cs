@@ -38,7 +38,7 @@ public partial class _20261130003201_AddOutboxStatus : Migration
             maxLength: 20,
             nullable: false,
             // Written by hand: events saved by an earlier build are waiting to be published.
-            defaultValue: nameof(OutboxMessageStatus.Pending));
+            defaultValue: nameof(OutboxMessageStatus.Waiting));
     }
 
     /// <inheritdoc />

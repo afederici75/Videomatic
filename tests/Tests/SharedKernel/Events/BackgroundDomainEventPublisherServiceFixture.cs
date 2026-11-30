@@ -113,9 +113,9 @@ public sealed class BackgroundDomainEventPublisherServiceFixture(PostgresContain
         await RunSqlAsync(
             """
             INSERT INTO "OutboxMessages" ("Type", "Data", "Status", "AttemptCount", "CreatedBy", "CreatedOn")
-            VALUES ('VideoRenamedEvent', '{"VideoId":1}', 'Pending', 0, 'owner', now()),
-                   ('VideoCreatedEvent', '{}', 'Pending', 0, 'owner', now()),
-                   ('VideoCreatedEvent', 'null', 'Pending', 0, 'owner', now())
+            VALUES ('VideoRenamedEvent', '{"VideoId":1}', 'Waiting', 0, 'owner', now()),
+                   ('VideoCreatedEvent', '{}', 'Waiting', 0, 'owner', now()),
+                   ('VideoCreatedEvent', 'null', 'Waiting', 0, 'owner', now())
             """);
 
         await AddAsync(NewVideo());

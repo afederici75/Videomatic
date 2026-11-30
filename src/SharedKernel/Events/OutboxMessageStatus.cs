@@ -4,7 +4,7 @@ namespace Videomatic.SharedKernel.Events;
 public enum OutboxMessageStatus
 {
     /// <summary>Not tried yet.</summary>
-    Pending = 0,
+    Waiting = 0,
 
     /// <summary>Published: every handler has done its work.</summary>
     Succeeded = 1,
