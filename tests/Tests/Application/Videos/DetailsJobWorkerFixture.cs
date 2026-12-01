@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Videomatic.Application.Videos;
 using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.Enumerations;
 using Videomatic.Domain.Videos.ValueObjects;
@@ -13,15 +14,37 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
     protected override bool RunsJobs => true;
 
     [Fact]
-    public async Task A_submitted_video_gets_a_bare_note_named_by_its_id()
+    public async Task A_submitted_video_gets_a_note_with_its_details()
     {
+        YouTube.Answers(new VideoDetails(
+            "How Tides Really Work", "Kitchen Table Science", new DateOnly(2026, 10, 14), TimeSpan.FromSeconds(724)));
+
         var id = await SubmitAsync("BaOAjmj1Sdk");
 
         var video = await WaitForAsync(id, video => video.State == VideoState.DetailsFetched);
 
         Assert.Equal(new NoteLocation(Note), video.NoteLocation);
         Assert.Equal(
-            "---\nvideomatic_id: \"BaOAjmj1Sdk\"\n---\n",
+            """
+            ---
+            videomatic_id: "BaOAjmj1Sdk"
+            title: "How Tides Really Work"
+            url: "https://www.youtube.com/watch?v=BaOAjmj1Sdk"
+            channel: "Kitchen Table Science"
+            uploaded: 2026-10-14
+            duration: "12:04"
+            tags:
+              - youtube
+            ---
+
+            # How Tides Really Work
+
+            ## My notes
+
+
+            ## Transcript
+
+            """,
             await File.ReadAllTextAsync(Vault.At(Note), Cancellation));
         Assert.Equal([Vault.At(Note)], Directory.GetFileSystemEntries(Vault.At("Videomatic/Videos")));
         Assert.Equal((JobState.Succeeded, 1), (Details(video).State, Details(video).Attempts));
@@ -51,6 +74,53 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
             entry => entry.Level == LogLevel.Warning
                 && entry.Message.StartsWith("Finished FetchDetailsCommand with Error", StringComparison.Ordinal));
         Assert.DoesNotContain(Logs.Entries, entry => entry.Level >= LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task A_video_whose_details_cannot_be_fetched_uses_an_attempt_and_gets_no_note()
+    {
+        YouTube.FailsNext("The video is live.");
+
+        var id = await SubmitAsync("BaOAjmj1Sdk");
+        var video = await WaitForAsync(id, video => Details(video).LastError is not null);
+
+        Assert.Equal((JobState.Waiting, 1), (Details(video).State, Details(video).Attempts));
+        Assert.Equal("The video is live.", Details(video).LastError);
+        Assert.Equal((VideoState.Submitted, null), (video.State, video.NoteLocation));
+        Assert.Empty(Directory.GetFileSystemEntries(Vault.At("Videomatic/Videos")));
+    }
+
+    [Fact]
+    public async Task The_next_video_starts_five_seconds_after_the_one_before_started()
+    {
+        await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), _clock));
+        await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "dQw4w9WgXcQ"), _clock));
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await Logs.WaitForAsync(entries => entries.Any(FirstAttemptFinished));
+
+        _clock.Advance(TimeSpan.FromMilliseconds(4900));
+        // Long enough for a worker that did not wait to have asked.
+        await Task.Delay(TimeSpan.FromMilliseconds(300), Cancellation);
+        Assert.Single(YouTube.Asked);
+        _clock.Advance(TimeSpan.FromMilliseconds(100));
+
+        await Wait.UntilAsync(() => YouTube.Asked.Count == 2);
+    }
+
+    [Fact]
+    public async Task A_video_that_took_five_seconds_or_more_is_followed_at_once()
+    {
+        var held = YouTube.HoldsNext();
+        await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), _clock));
+        await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "dQw4w9WgXcQ"), _clock));
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await Wait.UntilAsync(() => YouTube.Asked.Count == 1);
+
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        held.SetResult(FakeProvider.Details("Tides"));
+
+        // Without the clock moving again.
+        await Wait.UntilAsync(() => YouTube.Asked.Count == 2);
     }
 
     [Fact]
@@ -159,6 +229,9 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
     private const string Note = "Videomatic/Videos/BaOAjmj1Sdk.md";
 
     private static Job Details(Video video) => video.Jobs.Single(job => job.Kind == JobKind.Details);
+
+    private static bool FirstAttemptFinished(RecordedLog entry) =>
+        entry.Message.StartsWith("Finished attempt 1 ", StringComparison.Ordinal);
 
     // A file where the note would go, which is never written over.
     private async Task WriteInThePlaceOfTheNoteAsync()

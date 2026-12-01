@@ -123,7 +123,7 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 - One person per Install.
 - The Access token is generated at first start into a file in the config folder, and never logged. Deleting the file and restarting replaces it.
 - Whoever holds the token is the one person, named with standard claims. Each row records who made and last changed it, and when.
-- Settings are one `appsettings.json` in that folder, created with defaults on first start. Environment variables override it. How often the automatic check runs is one of them.
+- Settings are one `appsettings.json` in that folder, created with defaults on first start. Environment variables override it. How often the automatic check runs is one of them. `YtDlp:Path` names the `yt-dlp` program, which is otherwise looked for on the path.
 
 ## How it is built
 
@@ -197,7 +197,7 @@ The details command creates the note and the transcription command adds the Tran
 - Outbox rows are written with the state change and published as soon as it is committed. A check every 5 seconds takes any left waiting and tries failed ones again.
 - A row is deleted 7 days after it was published, by a removal that runs when the app starts and every hour after. One that was given up stays. The hour was picked, not measured.
 - A handler's changes and "published" are saved together, and an event is published at least once. After 3 failed attempts, 5 to 10 seconds from the first, it is given up and stays with its error. The 5 seconds and the 3 attempts were picked, not measured.
-- The worker looks for a Job every second, and after running one looks again at once. The second was picked, not measured.
+- The worker looks for a Job every second. Details Jobs start at least 5 seconds apart: after one that took longer, the next is looked for at once. The second was picked, not measured. The 5 seconds were picked: downloads 5 to 10 seconds apart were not refused, and nothing shorter was tried.
 - A claim is a lease of about 1 minute, renewed while the work runs. A unique index allows one Running Job per lane.
 - The worker gives up a Job whose lease expired on the last attempt. The delete Job has no last attempt.
 - Keep retrying the save of a finished Job while the database is away.

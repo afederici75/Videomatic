@@ -13,6 +13,13 @@ public sealed class TestVault : IDisposable
     /// <summary>The full path of something in the Vault, given from its root.</summary>
     public string At(string relative) => System.IO.Path.Combine(Path, relative);
 
+    /// <summary>What a note, given from the Vault's root, says once it is there.</summary>
+    public async Task<string> WaitForNoteAsync(string relative)
+    {
+        await Wait.UntilAsync(() => File.Exists(At(relative)));
+        return await File.ReadAllTextAsync(At(relative), TestContext.Current.CancellationToken);
+    }
+
     /// <summary>Leaves a folder, given from the Vault's root, with only these rights until disposed.</summary>
     public IDisposable LimitRights(string relative, UnixFileMode rights) => new Rights(At(relative), rights);
 

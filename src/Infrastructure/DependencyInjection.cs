@@ -5,10 +5,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Videomatic.Application;
-using Videomatic.Application.Videos;
 using Videomatic.Infrastructure.Persistence;
 using Videomatic.Infrastructure.Persistence.Interceptors;
 using Videomatic.Infrastructure.Vault;
+using Videomatic.Infrastructure.YouTube;
 
 namespace Videomatic.Infrastructure;
 
@@ -20,12 +20,13 @@ public static class DependencyInjection
     private const string DatabaseHealthCheckName = "database";
 
     /// <summary>
-    /// The database behind the repositories, and the Vault. The host says who is asking, with an
+    /// The database behind the repositories, the Vault and YouTube. The host says who is asking, with an
     /// <c>IUserContext</c>.
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
         services.AddVault();
+        services.AddYouTube();
         services.AddSingleton(provider =>
         {
             var builder = new NpgsqlDataSourceBuilder(
@@ -67,5 +68,11 @@ public static class DependencyInjection
         services.AddOptions<VaultOptions>().BindConfiguration(VaultOptions.SectionName).ValidateOnStart();
         services.AddHostedService<VaultPreparer>();
         services.AddSingleton<IVault, ObsidianVault>();
+    }
+
+    private static void AddYouTube(this IServiceCollection services)
+    {
+        services.AddOptions<YtDlpOptions>().BindConfiguration(YtDlpOptions.SectionName);
+        services.AddSingleton<IVideoDetailsFetcher, YtDlpDetailsFetcher>();
     }
 }
