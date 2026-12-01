@@ -39,6 +39,7 @@ public static class DependencyInjection
             return builder.Build();
         });
         services.AddScoped<ISaveChangesInterceptor, AuditableEntityInterceptor>();
+        services.AddScoped<ISaveChangesInterceptor, TraceableEntityInterceptor>();
         services.AddDatabaseOutbox<VideomaticDbContext>();
         services.AddDbContext<VideomaticDbContext>((provider, options) => options
             .UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>())

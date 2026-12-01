@@ -7,7 +7,7 @@ namespace Videomatic.SharedKernel.Behaviors;
 /// Finds the IDs a request, its result or an event carries, for logs and spans: the typed IDs, and those
 /// another system gave. Nothing else of a message is read, so no message has to say what may be recorded.
 /// </summary>
-internal static class MessageIds
+public static class MessageIds
 {
     private static readonly ConcurrentDictionary<Type, PropertyInfo[]> IdProperties = new();
 
@@ -32,7 +32,7 @@ internal static class MessageIds
     }
 
     /// <summary>The IDs as the end of a log message, such as " (VideoId 7)", or nothing if there are none.</summary>
-    public static string Described(this IReadOnlyList<KeyValuePair<string, object>> ids) => ids.Count == 0
+    internal static string Described(this IReadOnlyList<KeyValuePair<string, object>> ids) => ids.Count == 0
         ? string.Empty
         : $" ({string.Join(", ", ids.Select(id => FormattableString.Invariant($"{id.Key} {id.Value}")))})";
 

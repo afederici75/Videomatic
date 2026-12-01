@@ -60,6 +60,11 @@ internal sealed class EfReadRepository<T>(AppDbContext database)
 - A save interceptor calls them with the user and a `TimeProvider`. Handlers never do.
 - They raise no events.
 
+## Work done later
+
+- An entity that is work to be done later, such as a Job, implements `ITraceable`, with `TrackTrace` explicit.
+- A save interceptor gives it the span it was added in, and whatever does the work starts its span under that one. Handlers never do.
+
 ## Events
 
 - An aggregate and its [domain events](domain-events.md) are saved in one transaction.

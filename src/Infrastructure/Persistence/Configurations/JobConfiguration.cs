@@ -30,6 +30,7 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
             progress.Property(x => x.Message);
         });
         builder.Property(job => job.LastError);
+        builder.Property(job => job.TraceParent);
 
         // A Video has at most one Job of each kind.
         builder.HasIndex(VideoIdProperty, nameof(Job.Kind)).IsUnique();
