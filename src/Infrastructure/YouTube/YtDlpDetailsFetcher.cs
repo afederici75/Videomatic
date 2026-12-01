@@ -6,7 +6,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Ardalis.Result;
 using Microsoft.Extensions.Options;
-using Videomatic.Application.Videos;
 
 namespace Videomatic.Infrastructure.YouTube;
 
@@ -56,10 +55,12 @@ internal sealed partial class YtDlpDetailsFetcher(IOptions<YtDlpOptions> options
     private const string UploadDateFormat = "yyyyMMdd";
     private const string TitleField = "title";
     private const string ChannelField = "channel";
-    private const string UploaderField = "uploader";
     private const string UploadDateField = "upload_date";
     private const string DurationField = "duration";
     private const string LiveStatusField = "live_status";
+    private const string LiveStatus = "is_live";
+    private const string ScheduledStatus = "is_upcoming";
+    private const string ProcessingStatus = "post_live";
     private const string ErrorPrefix = "ERROR:";
     private const string NoDetails = "yt-dlp answered with something that is not a video's details.";
 
@@ -102,7 +103,7 @@ internal sealed partial class YtDlpDetailsFetcher(IOptions<YtDlpOptions> options
             return Text(video, TitleField) is { } title && !string.IsNullOrWhiteSpace(title)
                 ? new VideoDetails(
                     title,
-                    Text(video, ChannelField) ?? Text(video, UploaderField),
+                    Text(video, ChannelField),
                     Uploaded(video),
                     Duration(video))
                 : Result.Error(NoDetails);
@@ -117,9 +118,9 @@ internal sealed partial class YtDlpDetailsFetcher(IOptions<YtDlpOptions> options
     // Why a video cannot be imported yet, or null.
     private static string? NotFinished(string? liveStatus) => liveStatus switch
     {
-        "is_live" => "The video is live.",
-        "is_upcoming" => "The video is scheduled and has not started.",
-        "post_live" => "The live stream has just ended and is still being processed.",
+        LiveStatus => "The video is live.",
+        ScheduledStatus => "The video is scheduled and has not started.",
+        ProcessingStatus => "The live stream has just ended and is still being processed.",
         _ => null,
     };
 
@@ -150,10 +151,10 @@ internal sealed partial class YtDlpDetailsFetcher(IOptions<YtDlpOptions> options
             return lines is [.., var last] ? last : $"yt-dlp stopped with exit code {exitCode}.";
         }
 
-        return Source().Replace(string.Join(' ', lines.Skip(first)), string.Empty);
+        return ErrorLabel().Replace(string.Join(' ', lines.Skip(first)), string.Empty);
     }
 
     // What stands before the message: the word, the part of yt-dlp that spoke, and the video's ID.
-    [GeneratedRegex(@"\AERROR:\s*(\[[^\]]*\]\s*([A-Za-z0-9_-]+:\s*)?)?")]
-    private static partial Regex Source();
+    [GeneratedRegex($@"\A{ErrorPrefix}\s*(\[[^\]]*\]\s*([A-Za-z0-9_-]+:\s*)?)?")]
+    private static partial Regex ErrorLabel();
 }

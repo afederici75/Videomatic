@@ -65,6 +65,6 @@ internal static class NoteText
 
     private const char EscapePrefix = '\\';
 
-    // What begins code, links, HTML, comments, maths, tags, highlights or emphasis.
-    private static readonly SearchValues<char> Markdown = SearchValues.Create("\\`*_[]<>#%$=|~");
+    // What begins code, links, HTML and its entities, comments, maths, tags, highlights or emphasis.
+    private static readonly SearchValues<char> Markdown = SearchValues.Create("\\`*_[]<>&#%$=|~");
 }

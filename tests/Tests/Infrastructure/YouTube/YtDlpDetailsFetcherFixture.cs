@@ -10,17 +10,11 @@ namespace Videomatic.Tests.Infrastructure.YouTube;
 /// How the app asks the <c>yt-dlp</c> program, which a script stands in for here, answering as the real
 /// one does.
 /// </summary>
-public sealed class YtDlpFixture(PostgresContainer postgres) : ApiTest(postgres)
+public sealed class YtDlpDetailsFetcherFixture(PostgresContainer postgres) : ApiTest(postgres)
 {
     private readonly TemporaryFolder _program = new();
 
     protected override string? YtDlpPath => Script;
-
-    private string Script => Path.Combine(_program.Path, "yt-dlp");
-
-    private string Arguments => Path.Combine(_program.Path, "arguments");
-
-    private string ProcessId => Path.Combine(_program.Path, "pid");
 
     [Fact]
     public async Task The_details_of_a_video_are_read_from_what_the_program_prints()
@@ -48,11 +42,11 @@ public sealed class YtDlpFixture(PostgresContainer postgres) : ApiTest(postgres)
     [InlineData("null")]
     public async Task A_finished_stream_and_an_unmarked_video_are_accepted(string liveStatus)
     {
-        await AnsweringAsync($$"""{"title": "Tides", "uploader": "Someone", "live_status": {{liveStatus}}}""");
+        await AnsweringAsync($$"""{"title": "Tides", "live_status": {{liveStatus}}}""");
 
         var details = (await FetchAsync()).Value;
 
-        Assert.Equal(("Tides", "Someone", null, null), (details.Title, details.Channel, details.Uploaded, details.Duration));
+        Assert.Equal(("Tides", null, null, null), (details.Title, details.Channel, details.Uploaded, details.Duration));
     }
 
     [Theory]
@@ -110,13 +104,7 @@ public sealed class YtDlpFixture(PostgresContainer postgres) : ApiTest(postgres)
         await WriteProgramAsync($"echo $$ > '{ProcessId}'\nexec sleep 60");
         using var givingUp = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
         var fetching = Fetcher.FetchAsync(Id, givingUp.Token);
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-        limit.CancelAfter(TimeSpan.FromSeconds(10));
-        while (!File.Exists(ProcessId) || new FileInfo(ProcessId).Length == 0)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(20), limit.Token);
-        }
-
+        await Wait.UntilAsync(() => File.Exists(ProcessId) && new FileInfo(ProcessId).Length > 0);
         var id = int.Parse(await File.ReadAllTextAsync(ProcessId, Cancellation), CultureInfo.InvariantCulture);
 
         await givingUp.CancelAsync();
@@ -130,6 +118,12 @@ public sealed class YtDlpFixture(PostgresContainer postgres) : ApiTest(postgres)
         await base.DisposeAsync();
         _program.Dispose();
     }
+
+    private string Script => Path.Combine(_program.Path, "yt-dlp");
+
+    private string Arguments => Path.Combine(_program.Path, "arguments");
+
+    private string ProcessId => Path.Combine(_program.Path, "pid");
 
     private static ProviderVideoId Id => ProviderVideoId.Parse("BaOAjmj1Sdk");
 

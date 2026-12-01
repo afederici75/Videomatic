@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Videomatic.Application;
-using Videomatic.Application.Videos;
 using Videomatic.Infrastructure.Persistence;
 using Videomatic.Infrastructure.Persistence.Interceptors;
 using Videomatic.Infrastructure.Vault;

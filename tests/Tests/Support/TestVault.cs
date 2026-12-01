@@ -16,14 +16,8 @@ public sealed class TestVault : IDisposable
     /// <summary>What a note, given from the Vault's root, says once it is there.</summary>
     public async Task<string> WaitForNoteAsync(string relative)
     {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        limit.CancelAfter(TimeSpan.FromSeconds(10));
-        while (!File.Exists(At(relative)))
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(50), limit.Token);
-        }
-
-        return await File.ReadAllTextAsync(At(relative), limit.Token);
+        await Wait.UntilAsync(() => File.Exists(At(relative)));
+        return await File.ReadAllTextAsync(At(relative), TestContext.Current.CancellationToken);
     }
 
     /// <summary>Leaves a folder, given from the Vault's root, with only these rights until disposed.</summary>

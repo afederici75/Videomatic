@@ -1,6 +1,5 @@
 using Ardalis.Result;
 using Microsoft.Extensions.Options;
-using Videomatic.Application.Videos;
 
 namespace Videomatic.Infrastructure.Vault;
 

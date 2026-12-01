@@ -58,6 +58,7 @@ public sealed class VideoNoteFixture(PostgresContainer postgres) : ApiTest(postg
         "100%% ==sure== <img src=x> $x$ [[Link]] #tag",
         @"100\%\% \=\=sure\=\= \<img src\=x\> \$x\$ \[\[Link\]\] \#tag")]
     [InlineData(@"Back\slash *and* _under_ | pipe", @"Back\\slash \*and\* \_under\_ \| pipe")]
+    [InlineData("Salt &amp; Pepper", @"Salt \&amp; Pepper")]
     public async Task A_title_cannot_form_code_or_anything_else_obsidian_acts_on(string title, string heading)
     {
         YouTube.Answers(new VideoDetails(title, null, null, null));

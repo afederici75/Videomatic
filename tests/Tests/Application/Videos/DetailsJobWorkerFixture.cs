@@ -104,7 +104,7 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
         Assert.Single(YouTube.Asked);
         _clock.Advance(TimeSpan.FromMilliseconds(100));
 
-        await WaitUntilAsync(() => YouTube.Asked.Count == 2);
+        await Wait.UntilAsync(() => YouTube.Asked.Count == 2);
     }
 
     [Fact]
@@ -114,13 +114,13 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
         await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), _clock));
         await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "dQw4w9WgXcQ"), _clock));
         _clock.Advance(TimeSpan.FromSeconds(1));
-        await WaitUntilAsync(() => YouTube.Asked.Count == 1);
+        await Wait.UntilAsync(() => YouTube.Asked.Count == 1);
 
         _clock.Advance(TimeSpan.FromSeconds(5));
         held.SetResult(FakeProvider.Details("Tides"));
 
         // Without the clock moving again.
-        await WaitUntilAsync(() => YouTube.Asked.Count == 2);
+        await Wait.UntilAsync(() => YouTube.Asked.Count == 2);
     }
 
     [Fact]
@@ -232,17 +232,6 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
 
     private static bool FirstAttemptFinished(RecordedLog entry) =>
         entry.Message.StartsWith("Finished attempt 1 ", StringComparison.Ordinal);
-
-    // Waits without moving the clock.
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-        limit.CancelAfter(TimeSpan.FromSeconds(10));
-        while (!condition())
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(20), limit.Token);
-        }
-    }
 
     // A file where the note would go, which is never written over.
     private async Task WriteInThePlaceOfTheNoteAsync()

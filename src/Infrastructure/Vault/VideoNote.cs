@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using Videomatic.Application.Videos;
 
 namespace Videomatic.Infrastructure.Vault;
 
@@ -27,7 +26,7 @@ internal static class VideoNote
 
         if (details.Duration is { } duration)
         {
-            Line(note, $"{DurationProperty}: {NoteText.Quote(Length(duration))}");
+            Line(note, $"{DurationProperty}: {NoteText.Quote(DurationText(duration))}");
         }
 
         Line(note, $"{TagsProperty}:");
@@ -56,7 +55,7 @@ internal static class VideoNote
     private const string Tag = "youtube";
     private const string DateFormat = "yyyy-MM-dd";
 
-    private static string Length(TimeSpan duration) => duration.TotalHours >= 1
+    private static string DurationText(TimeSpan duration) => duration.TotalHours >= 1
         ? string.Create(CultureInfo.InvariantCulture, $"{(int)duration.TotalHours}:{duration:mm\\:ss}")
         : string.Create(CultureInfo.InvariantCulture, $"{(int)duration.TotalMinutes}:{duration:ss}");
 

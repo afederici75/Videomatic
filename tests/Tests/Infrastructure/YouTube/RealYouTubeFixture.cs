@@ -10,15 +10,13 @@ namespace Videomatic.Tests.Infrastructure.YouTube;
 /// </summary>
 public sealed class RealYouTubeFixture(PostgresContainer postgres) : ApiTest(postgres)
 {
-    private const string Asked = "VIDEOMATIC_REAL_YOUTUBE";
-
     protected override string? YtDlpPath => "yt-dlp";
 
     [Fact]
     public async Task The_details_of_a_short_video_are_fetched()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable(Asked) == "1", $"Asks the real YouTube; set {Asked}=1 to run it.");
+            Environment.GetEnvironmentVariable(Switch) == "1", $"Asks the real YouTube; set {Switch}=1 to run it.");
         var fetcher = App.Services.GetRequiredService<IVideoDetailsFetcher>();
 
         var result = await fetcher.FetchAsync(ProviderVideoId.Parse("jNQXAC9IVRw"), Cancellation);
@@ -29,4 +27,6 @@ public sealed class RealYouTubeFixture(PostgresContainer postgres) : ApiTest(pos
         Assert.Equal(new DateOnly(2005, 4, 23), result.Value.Uploaded);
         Assert.Equal(TimeSpan.FromSeconds(19), result.Value.Duration);
     }
+
+    private const string Switch = "VIDEOMATIC_REAL_YOUTUBE";
 }
