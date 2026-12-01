@@ -3,14 +3,15 @@
 One person's library of videos and their transcripts, read in Obsidian.
 What it does and how it is being built: [the first slice](docs/first-slice.md).
 
-So far the app takes a YouTube address, writes a Video note that holds only the video's ID, and lists the
-video as DetailsFetched. Nothing is asked of YouTube yet.
+So far the app takes a YouTube address, asks YouTube about the video, writes a Video note with its
+details, and lists the video as DetailsFetched. The note's file is still named by the video's ID.
 
 ## Needs
 
 - .NET 11 SDK
 - The Aspire CLI, 17.0
 - Podman, with the user's socket on (`systemctl --user enable --now podman.socket`)
+- `yt-dlp` (2026.11.23 tested) on the path, and Node, which it runs YouTube's scripts with (22 tested)
 
 ## Name your Vault
 
@@ -49,7 +50,8 @@ The first start writes two files to `~/.config/videomatic/install/`
 (set `VIDEOMATIC_CONFIG` to use another folder):
 
 - `appsettings.json`: the settings. Environment variables override it. Under `aspire run`, the
-  development tools supply the database connection and the app's address this way.
+  development tools supply the database connection and the app's address this way. If `yt-dlp` is not
+  on the path, name it: `"YtDlp": { "Path": "/full/path/to/yt-dlp" }`.
 - `access-token`: the Access token. Delete it and restart the app to replace it.
 
 The command line remembers its sign-in in `~/.config/videomatic/cli.json`.

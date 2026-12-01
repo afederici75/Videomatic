@@ -23,6 +23,7 @@ public sealed class FetchDetailsCommandFixture(PostgresContainer postgres) : Api
         var result = await SendAsync(new FetchDetailsCommand(id));
 
         Assert.True(result.IsSuccess);
+        Assert.Empty(YouTube.Asked);
         Assert.Empty(Directory.GetFileSystemEntries(Vault.At("Videomatic/Videos")));
         Assert.Contains(
             Logs.Entries,

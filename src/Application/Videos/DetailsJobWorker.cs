@@ -10,7 +10,8 @@ namespace Videomatic.Application.Videos;
 
 /// <summary>
 /// Runs the details Jobs in the background, one at a time: claims the next through its Video, sends its
-/// command, and records on the Job an attempt that failed.
+/// command, and records on the Job an attempt that failed. Each starts a while after the one before it
+/// started, so that the Provider is not asked too often.
 /// </summary>
 internal sealed class DetailsJobWorker(
     IServiceScopeFactory scopes, TimeProvider timeProvider, ILogger<DetailsJobWorker> logger)
@@ -25,6 +26,7 @@ internal sealed class DetailsJobWorker(
         while (!stoppingToken.IsCancellationRequested)
         {
             var ran = false;
+            var started = _timeProvider.GetTimestamp();
             // An exception that escaped would stop the whole app.
             try
             {
@@ -35,10 +37,11 @@ internal sealed class DetailsJobWorker(
                 _logger.LogWorkerInterrupted(exception);
             }
 
-            // After a Job the next may be waiting, so it is looked for at once.
-            if (!ran)
+            // After a Job the next may be waiting, so only what is left of the time between two is waited.
+            var wait = ran ? TimeBetweenStarts - _timeProvider.GetElapsedTime(started) : CheckInterval;
+            if (wait > TimeSpan.Zero)
             {
-                await Task.Delay(CheckInterval, _timeProvider, stoppingToken);
+                await Task.Delay(wait, _timeProvider, stoppingToken);
             }
         }
     }
@@ -48,6 +51,9 @@ internal sealed class DetailsJobWorker(
 
     // Picked, not measured.
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(1);
+
+    // Picked: downloads 5 to 10 s apart were tested and not refused, and nothing shorter was tried.
+    private static readonly TimeSpan TimeBetweenStarts = TimeSpan.FromSeconds(5);
 
     // Whether there was a Job to run.
     private async Task<bool> RunNextAsync(CancellationToken cancellationToken)

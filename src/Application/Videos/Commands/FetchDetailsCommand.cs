@@ -1,16 +1,18 @@
 namespace Videomatic.Application.Videos.Commands;
 
 /// <summary>
-/// The work of a Video's details Job: puts its details in a new Video note. So far the note holds only
-/// the Provider's ID. A Video no longer Submitted is left as it is.
+/// The work of a Video's details Job: asks the Provider about the video and puts what it says in a new
+/// Video note. A Video no longer Submitted is left as it is.
 /// </summary>
 public sealed record FetchDetailsCommand(VideoId VideoId) : ICommand<Result>
 {
     internal sealed class Handler(
-        IRepository<Video> videos, IVault vault, TimeProvider timeProvider, ILogger<Handler> logger)
+        IRepository<Video> videos, IVideoDetailsFetcher fetcher, IVault vault, TimeProvider timeProvider,
+        ILogger<Handler> logger)
         : ICommandHandler<FetchDetailsCommand, Result>
     {
         private readonly IRepository<Video> _videos = videos ?? throw new ArgumentNullException(nameof(videos));
+        private readonly IVideoDetailsFetcher _fetcher = fetcher ?? throw new ArgumentNullException(nameof(fetcher));
         private readonly IVault _vault = vault ?? throw new ArgumentNullException(nameof(vault));
         private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         private readonly ILogger<Handler> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -29,7 +31,13 @@ public sealed record FetchDetailsCommand(VideoId VideoId) : ICommand<Result>
                 return Result.Success();
             }
 
-            var note = await _vault.CreateNoteAsync(video.ProviderVideoId, cancellationToken);
+            var details = await _fetcher.FetchAsync(video.ProviderVideoId, cancellationToken);
+            if (!details.IsSuccessful())
+            {
+                return Result.Error(details.RefusalMessage());
+            }
+
+            var note = await _vault.CreateNoteAsync(video.ProviderVideoId, details.Value, cancellationToken);
             if (!note.IsSuccessful())
             {
                 return Result.Error(note.RefusalMessage());

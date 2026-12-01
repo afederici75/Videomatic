@@ -28,12 +28,17 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
 
     protected RecordedTraces Traces { get; } = new();
 
+    protected FakeProvider YouTube { get; } = new();
+
     protected string AccessTokenFile => Path.Combine(ConfigPath, ConfigFolder.AccessTokenFileName);
 
     protected string AccessToken => File.ReadAllText(AccessTokenFile).Trim();
 
     /// <summary>Whether the app runs Jobs, which only the tests of that want.</summary>
     protected virtual bool RunsJobs => false;
+
+    /// <summary>The program the app asks YouTube with. None, and YouTube is faked.</summary>
+    protected virtual string? YtDlpPath => null;
 
     public ValueTask InitializeAsync()
     {
@@ -88,5 +93,6 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     }
 
     private RunningApp Start() => RunningApp.Start(
-        ConnectionString, _config, Vault.Path, Logs, Traces, Register, runsJobs: RunsJobs);
+        ConnectionString, _config, Vault.Path, Logs, Traces, Register, runsJobs: RunsJobs, youTube: YouTube,
+        ytDlpPath: YtDlpPath);
 }

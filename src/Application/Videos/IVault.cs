@@ -7,5 +7,6 @@ public interface IVault
     /// <returns>
     /// Where the note is, or an error saying why it was not written, such as a file being in its place.
     /// </returns>
-    Task<Result<NoteLocation>> CreateNoteAsync(ProviderVideoId providerVideoId, CancellationToken cancellationToken);
+    Task<Result<NoteLocation>> CreateNoteAsync(
+        ProviderVideoId providerVideoId, VideoDetails details, CancellationToken cancellationToken);
 }

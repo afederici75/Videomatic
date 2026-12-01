@@ -1,0 +1,26 @@
+namespace Videomatic.Application.Videos;
+
+/// <summary>What the Provider says about a video, which is kept only in its Video note.</summary>
+public sealed record VideoDetails
+{
+    public VideoDetails(string title, string? channel, DateOnly? uploaded, TimeSpan? duration)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            throw new DomainException("A video's details require a title, and the one given is null or blank.");
+        }
+
+        Title = title.Trim();
+        Channel = string.IsNullOrWhiteSpace(channel) ? null : channel.Trim();
+        Uploaded = uploaded;
+        Duration = duration;
+    }
+
+    public string Title { get; }
+
+    public string? Channel { get; }
+
+    public DateOnly? Uploaded { get; }
+
+    public TimeSpan? Duration { get; }
+}
