@@ -92,6 +92,61 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
     }
 
     [Fact]
+    public async Task A_video_is_added_after_asking_youtube_about_it_once()
+    {
+        using var client = App.CreateClient(AccessToken);
+
+        await client.PostAsJsonAsync("/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation);
+
+        Assert.Equal(["BaOAjmj1Sdk"], YouTube.Asked);
+    }
+
+    [Fact]
+    public async Task A_video_that_is_live_is_refused_and_saves_nothing()
+    {
+        YouTube.RefusesNext("Cannot add a live video.");
+        using var client = App.CreateClient(AccessToken);
+
+        var response = await client.PostAsJsonAsync(
+            "/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(Cancellation);
+        Assert.Equal("Cannot add a live video.", problem!.Detail);
+        Assert.Empty((await client.GetFromJsonAsync<VideoListItem[]>("/videos", Cancellation))!);
+    }
+
+    [Fact]
+    public async Task A_video_is_refused_and_nothing_saved_when_youtube_gives_no_details()
+    {
+        YouTube.FailsNext("Unable to download webpage");
+        using var client = App.CreateClient(AccessToken);
+
+        var response = await client.PostAsJsonAsync(
+            "/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(Cancellation);
+        Assert.Equal(
+            "Could not add this video: Unable to download webpage",
+            problem!.Detail);
+        Assert.Empty((await client.GetFromJsonAsync<VideoListItem[]>("/videos", Cancellation))!);
+    }
+
+    [Fact]
+    public async Task A_known_video_is_refused_without_asking_youtube_again()
+    {
+        using var client = App.CreateClient(AccessToken);
+        await client.PostAsJsonAsync("/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation);
+
+        var second = await client.PostAsJsonAsync(
+            "/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation);
+
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Equal(["BaOAjmj1Sdk"], YouTube.Asked);
+    }
+
+    [Fact]
     public async Task Videos_whose_ids_differ_only_in_capitals_are_two_videos()
     {
         using var client = App.CreateClient(AccessToken);

@@ -50,14 +50,14 @@ public sealed class YtDlpDetailsFetcherFixture(PostgresContainer postgres) : Api
     }
 
     [Theory]
-    [InlineData("is_live", "The video is live.")]
-    [InlineData("is_upcoming", "The video is scheduled and has not started.")]
-    [InlineData("post_live", "The live stream has just ended and is still being processed.")]
-    public async Task A_video_that_is_not_finished_gets_no_details(string liveStatus, string reason)
+    [InlineData("is_live", "Cannot add a live video.")]
+    [InlineData("is_upcoming", "Cannot add a video that has not started yet.")]
+    [InlineData("post_live", "Cannot add a live stream that is still being processed.")]
+    public async Task A_video_that_is_live_or_not_started_is_refused(string liveStatus, string reason)
     {
         await AnsweringAsync($$"""{"title": "Tides", "live_status": "{{liveStatus}}"}""");
 
-        await AssertFailsAsync(reason);
+        await AssertRefusedAsync(reason);
     }
 
     [Theory]
@@ -138,6 +138,14 @@ public sealed class YtDlpDetailsFetcherFixture(PostgresContainer postgres) : Api
 
         Assert.Equal(ResultStatus.Error, result.Status);
         Assert.Equal(reason, Assert.Single(result.Errors));
+    }
+
+    private async Task AssertRefusedAsync(string reason)
+    {
+        var result = await FetchAsync();
+
+        Assert.Equal(ResultStatus.Invalid, result.Status);
+        Assert.Equal(reason, Assert.Single(result.ValidationErrors).ErrorMessage);
     }
 
     private Task AnsweringAsync(string answer) =>

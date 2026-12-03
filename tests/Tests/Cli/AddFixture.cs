@@ -28,6 +28,34 @@ public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(pos
     }
 
     [Fact]
+    public async Task A_video_that_is_live_is_not_added_and_says_why()
+    {
+        await SignIn();
+        YouTube.RefusesNext("Cannot add a live video.");
+
+        var add = await Videomatic.Run(["add", "https://youtu.be/BaOAjmj1Sdk"]);
+
+        Assert.Equal(Error, add.ExitCode);
+        Assert.Equal("Cannot add a live video.", add.Error.Trim());
+        Assert.Contains("No videos", (await Videomatic.Run(["list"])).Output);
+    }
+
+    [Fact]
+    public async Task A_video_is_not_added_when_youtube_gives_no_details_and_the_person_is_told_why()
+    {
+        await SignIn();
+        YouTube.FailsNext("Unable to download webpage");
+
+        var add = await Videomatic.Run(["add", "https://youtu.be/BaOAjmj1Sdk"]);
+
+        Assert.Equal(Error, add.ExitCode);
+        Assert.Equal(
+            "Could not add this video: Unable to download webpage",
+            add.Error.Trim());
+        Assert.Contains("No videos", (await Videomatic.Run(["list"])).Output);
+    }
+
+    [Fact]
     public async Task A_video_can_be_added_by_its_youtube_id()
     {
         await SignIn();

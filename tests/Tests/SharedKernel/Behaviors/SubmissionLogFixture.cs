@@ -40,7 +40,7 @@ public sealed partial class SubmissionLogFixture(PostgresContainer postgres) : O
         await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
 
         Assert.Contains(
-            "Finished SubmitVideoCommand with Conflict in N ms (YouTube BaOAjmj1Sdk): Already saved.", Told());
+            "Finished SubmitVideoCommand with Conflict in N ms (YouTube BaOAjmj1Sdk): Already in the library.", Told());
     }
 
     [Fact]

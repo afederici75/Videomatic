@@ -24,7 +24,11 @@ public sealed class FakeProvider : IVideoDetailsFetcher
     /// <summary>What every video is from now on.</summary>
     public void Answers(VideoDetails details) => _otherwise = _ => details;
 
-    /// <summary>The next question gets no details, for the reason given.</summary>
+    /// <summary>The next question is refused for good, as for a private video.</summary>
+    public void RefusesNext(string reason) =>
+        _next.Enqueue(_ => Task.FromResult<Result<VideoDetails>>(Result.Invalid(new ValidationError(reason))));
+
+    /// <summary>The next question gets no details, for the reason given, as when YouTube cannot be reached.</summary>
     public void FailsNext(string reason) => _next.Enqueue(_ => Task.FromResult<Result<VideoDetails>>(Result.Error(reason)));
 
     /// <summary>The next question is answered when the test says so.</summary>
