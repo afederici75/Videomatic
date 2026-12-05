@@ -12,27 +12,69 @@ internal sealed class ObsidianVault(IOptions<VaultOptions> options) : IVault
         ProviderVideoId providerVideoId, VideoDetails details, CancellationToken cancellationToken)
     {
         var vault = _options.Value;
-        // Written under a hidden name first, so that the note appears whole or not at all.
-        var temporary = TemporaryFile.NewPathIn(vault.NotesPath);
-        string fileName;
         try
         {
-            fileName = NoteFileName.For(details.Title, providerVideoId.Value, NamesIn(vault.NotesPath));
-            await File.WriteAllTextAsync(temporary, VideoNote.Write(providerVideoId, details), cancellationToken);
-            // Over nothing that appeared since the names were read.
-            File.Move(temporary, Path.Combine(vault.NotesPath, fileName), overwrite: false);
+            await SetAsideOldNotesAsync(vault.NotesPath, providerVideoId, cancellationToken);
+            var fileName = NoteFileName.For(details.Title, providerVideoId.Value, NamesIn(vault.NotesPath));
+            await WriteAsync(vault.NotesPath, fileName, VideoNote.Write(providerVideoId, details), cancellationToken);
+            return vault.LocationOfNote(fileName);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return Result.Error(exception.Message);
         }
+    }
+
+    // A copy is written before the note is removed, so that a stop in between leaves an extra old note
+    // rather than none.
+    private static async Task SetAsideOldNotesAsync(
+        string folder, ProviderVideoId providerVideoId, CancellationToken cancellationToken)
+    {
+        foreach (var file in Directory.GetFiles(folder, AnyNote))
+        {
+            var note = await ReadIfThereAsync(file, cancellationToken);
+            var setAside = note is null ? null : OldNote.SetAside(note, providerVideoId);
+            if (setAside is null)
+            {
+                continue;
+            }
+
+            var fileName = NoteFileName.ForOld(Path.GetFileName(file), NamesIn(folder));
+            await WriteAsync(folder, fileName, setAside, cancellationToken);
+            File.Delete(file);
+        }
+    }
+
+    // A note can go between the folder being listed and being read, as Obsidian and sync change it.
+    private static async Task<string?> ReadIfThereAsync(string file, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await File.ReadAllTextAsync(file, cancellationToken);
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    // Under a hidden name first, so that the note appears whole or not at all, and over nothing that
+    // appeared since the names were read.
+    private static async Task WriteAsync(string folder, string fileName, string note, CancellationToken cancellationToken)
+    {
+        var temporary = TemporaryFile.NewPathIn(folder);
+        try
+        {
+            await File.WriteAllTextAsync(temporary, note, cancellationToken);
+            File.Move(temporary, Path.Combine(folder, fileName), overwrite: false);
+        }
         finally
         {
             RemoveIfLeft(temporary);
         }
-
-        return vault.LocationOfNote(fileName);
     }
+
+    private const string AnyNote = "*" + NoteFileName.Extension;
 
     private static HashSet<string> NamesIn(string folder) => Directory.EnumerateFileSystemEntries(folder)
         .Select(entry => Path.GetFileName(entry))

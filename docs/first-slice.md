@@ -43,7 +43,8 @@ Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32
 - The app reads back only the ID and the title. A Video with no readable title is shown by its YouTube ID.
 - The app writes once more, with the Transcript: it removes the progress box, or adds the Transcript at the end if its placeholder is gone. It never replaces a Transcript or changes what the person wrote.
 - Text from outside (titles, Transcripts) must not be able to form code blocks.
-- The note is found by the Provider's ID, looking first where the database says it is, so moving or renaming it is fine.
+- The note is found by the Provider's ID, looking first where the database says it is, so renaming it in the notes folder is fine.
+- Right before a note is written, any note in the notes folder carrying the same ID is set aside: renamed with ` (old)` added (then ` (old) 2` and so on) and its ID changed to `old-<ID>`, so the app no longer takes it for the Video's note. It is never removed. A copy is written before the original is removed, so a stop in between may leave an extra old note. Notes moved out of the notes folder are not looked at.
 
 ### A note that is gone
 

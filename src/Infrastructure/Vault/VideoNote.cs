@@ -6,6 +6,12 @@ namespace Videomatic.Infrastructure.Vault;
 /// <summary>What a new Video note says.</summary>
 internal static class VideoNote
 {
+    /// <summary>The property that says which video a Video note is of.</summary>
+    public const string IdProperty = "videomatic_id";
+
+    /// <summary>The line before and after the properties.</summary>
+    public const string Fence = "---";
+
     public static string Write(ProviderVideoId providerVideoId, VideoDetails details)
     {
         var title = NoteText.OneLine(details.Title);
@@ -42,7 +48,6 @@ internal static class VideoNote
         return note.ToString();
     }
 
-    private const string IdProperty = "videomatic_id";
     private const string TitleProperty = "title";
     private const string AddressProperty = "url";
     private const string ChannelProperty = "channel";
@@ -51,7 +56,6 @@ internal static class VideoNote
     private const string TagsProperty = "tags";
     private const string OwnNotesHeading = "## My notes";
     private const string TranscriptHeading = "## Transcript";
-    private const string Fence = "---";
     private const string Tag = "youtube";
     private const string DateFormat = "yyyy-MM-dd";
 
