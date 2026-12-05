@@ -1,5 +1,5 @@
-using Videomatic.Application.Videos.Specifications;
 using System.Text.Json.Serialization;
+using Videomatic.Application.Videos.Specifications;
 
 namespace Videomatic.Application.Videos.Commands;
 
