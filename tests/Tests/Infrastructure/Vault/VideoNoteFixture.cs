@@ -23,8 +23,6 @@ public sealed class VideoNoteFixture(PostgresContainer postgres) : ApiTest(postg
               - youtube
             ---
 
-            # How Tides Really Work
-
             ## My notes
 
 
@@ -49,24 +47,21 @@ public sealed class VideoNoteFixture(PostgresContainer postgres) : ApiTest(postg
     }
 
     [Theory]
-    [InlineData("```js-engine", @"\`\`\`js-engine")]
-    [InlineData("~~~dataviewjs", @"\~\~\~dataviewjs")]
-    [InlineData("Run `BUTTON[delete]` now", @"Run \`BUTTON\[delete\]\` now")]
-    [InlineData("Tides\n```js-engine\nalert(1)\n```", @"Tides \`\`\`js-engine alert(1) \`\`\`")]
-    [InlineData("Tides\u2028```\r\n\tmore\u0007", @"Tides \`\`\` more")]
-    [InlineData(
-        "100%% ==sure== <img src=x> $x$ [[Link]] #tag",
-        @"100\%\% \=\=sure\=\= \<img src\=x\> \$x\$ \[\[Link\]\] \#tag")]
-    [InlineData(@"Back\slash *and* _under_ | pipe", @"Back\\slash \*and\* \_under\_ \| pipe")]
-    [InlineData("Salt &amp; Pepper", @"Salt \&amp; Pepper")]
-    public async Task A_title_cannot_form_code_or_anything_else_obsidian_acts_on(string title, string heading)
+    [InlineData("```js-engine")]
+    [InlineData("~~~dataviewjs")]
+    [InlineData("Run `BUTTON[delete]` now")]
+    [InlineData("Tides\n```js-engine\nalert(1)\n```")]
+    [InlineData("Tides\u2028```\r\n\tmore\u0007")]
+    [InlineData("100%% ==sure== <img src=x> $x$ [[Link]] #tag")]
+    public async Task A_title_cannot_form_code_or_anything_else_obsidian_acts_on(string title)
     {
         YouTube.Answers(new VideoDetails(title, null, null, null));
 
         var lines = (await WrittenNoteAsync()).Split('\n');
 
+        // Only among the properties, as one quoted line.
         var body = lines.Skip(1).SkipWhile(line => line != "---").Skip(1);
-        Assert.Equal(["", $"# {heading}", "", "## My notes", "", "", "## Transcript", ""], body);
+        Assert.Equal(["", "## My notes", "", "", "## Transcript", ""], body);
         Assert.DoesNotContain(lines, line => line.TrimStart().StartsWith("```", StringComparison.Ordinal)
             || line.TrimStart().StartsWith("~~~", StringComparison.Ordinal));
     }

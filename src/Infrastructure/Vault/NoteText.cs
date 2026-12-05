@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Globalization;
 using System.Text;
 
@@ -42,29 +41,7 @@ internal static class NoteText
         return line.ToString();
     }
 
-    /// <summary>One line of text as markdown that shows exactly that text.</summary>
-    public static string Escape(string line)
-    {
-        var escaped = new StringBuilder();
-        foreach (var character in line)
-        {
-            if (Markdown.Contains(character))
-            {
-                escaped.Append(EscapePrefix);
-            }
-
-            escaped.Append(character);
-        }
-
-        return escaped.ToString();
-    }
-
     /// <summary>One line of text as a quoted YAML string, so that digits or a colon are still text.</summary>
     public static string Quote(string line) =>
         $"\"{line.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
-
-    private const char EscapePrefix = '\\';
-
-    // What begins code, links, HTML and its entities, comments, maths, tags, highlights or emphasis.
-    private static readonly SearchValues<char> Markdown = SearchValues.Create("\\`*_[]<>&#%$=|~");
 }

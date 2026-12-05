@@ -39,8 +39,6 @@ internal static class VideoNote
         Line(note, $"  - {Tag}");
         Line(note, Fence);
         Line(note, string.Empty);
-        Line(note, $"# {NoteText.Escape(title)}");
-        Line(note, string.Empty);
         Line(note, OwnNotesHeading);
         Line(note, string.Empty);
         Line(note, string.Empty);
