@@ -38,7 +38,8 @@ These hold for every type. Each kind of type also has its own guide:
 - Two are thrown, and answered in one place. Handlers do not catch them.
   - `DuplicateException`: saving what may be saved only once. Only the database can tell.
   - `ValidationException`: a refused request whose response cannot carry a result.
-- `AppException`: an [event handler](domain-event-handlers.md#when-the-work-cannot-be-done) cannot do its work, so the event is published again.
+- `AppException`: a quick [event handler](domain-event-handlers.md#when-the-work-cannot-be-done) cannot do its work yet, so the event is published again.
+- `RetryLaterException`: a [slow step](domain-event-handlers.md#a-slow-step) failed an attempt that its `Job` recorded, so the event is handed out again at the `Job`'s next start.
 - `DomainException` means a rule of the domain was about to be broken, which is a mistake in the calling code.
 - An exception's message says what is wrong with what was given, such as "An Order cannot be created without an address, and none was given." A fact about the domain, such as "An Order needs an address.", leaves the reader to work the problem out.
 - A lookup in a command or query returns a result, not null.
@@ -49,6 +50,14 @@ These hold for every type. Each kind of type also has its own guide:
 - Tracing, validation and the transaction are pipeline behaviors, one for each concern. The span says who sent the request, how it ended and why it was refused.
 - Which IDs a span is about, the handler says, with one line as soon as it knows them, such as `Activity.Current.TagVideo(video)`. Messages carry nothing for telemetry, and the domain knows nothing of it.
 - A refusal's message never repeats what was sent, as it is recorded.
+
+## Services
+
+- A service is an interface for one cohesive set of operations, such as `IVideoDetailsFetcher` or `IVault`. Where it is implemented is a detail. When the implementation reaches outside the app, the interface may be called a port and the implementation an adapter.
+- Its interface goes in the layer that calls it, `Application`, in the aggregate's `Services/` folder, with the values it returns, such as `VideoDetails`. Its implementation goes in `Infrastructure`.
+- A domain service holds a pure rule over several aggregates: it reaches nothing, as the handler loads and the domain service judges. It is rare, and Videomatic has none.
+- Handlers are not services. Nothing calls them through an interface: the mediator runs them.
+- An aggregate never takes or calls a service. A handler calls it and passes the result in.
 
 ## Names
 
@@ -71,8 +80,12 @@ These hold for every type. Each kind of type also has its own guide:
     Enumerations/               EventHandlers/
     Events/                     IntegrationEvents/
     ValueObjects/               Queries/
+                                Services/
                                 Specifications/
   ```
+
+- `Services/` holds only the interfaces of services and the values they return. Background work is event handlers, in `EventHandlers/`.
+- The `Worker` project, next to `Api` and started by the AppHost, runs all background work: the lanes of [event handlers](domain-event-handlers.md#lanes), the publisher of saved events, the removal of old ones and the Vault check. A failure there, such as on the graphics card, cannot take the API down, and while it is down the API still records everything.
 
 - Each project registers itself in a `DependencyInjection` class, with a method such as `AddApplication`.
 - Namespaces used throughout a project go in its `GlobalUsings.cs`.
