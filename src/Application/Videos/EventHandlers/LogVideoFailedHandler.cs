@@ -7,6 +7,7 @@ internal sealed class LogVideoFailedHandler(ILogger<LogVideoFailedHandler> logge
 
     public Task Handle(VideoFailedEvent domainEvent, CancellationToken cancellationToken)
     {
+        Activity.Current.TagVideo(domainEvent.VideoId, domainEvent.ProviderVideoId);
         var video = domainEvent.ProviderVideoId;
         _logger.LogVideoFailed(domainEvent.VideoId, video.Provider, video.Value);
         return Task.CompletedTask;

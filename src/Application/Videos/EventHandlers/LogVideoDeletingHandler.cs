@@ -7,6 +7,7 @@ internal sealed class LogVideoDeletingHandler(ILogger<LogVideoDeletingHandler> l
 
     public Task Handle(VideoDeletingEvent domainEvent, CancellationToken cancellationToken)
     {
+        Activity.Current.TagVideo(domainEvent.VideoId, domainEvent.ProviderVideoId);
         var video = domainEvent.ProviderVideoId;
         _logger.LogVideoDeleting(domainEvent.VideoId, video.Provider, video.Value);
         return Task.CompletedTask;

@@ -7,6 +7,7 @@ internal sealed class LogVideoSubmittedHandler(ILogger<LogVideoSubmittedHandler>
 
     public Task Handle(VideoSubmittedEvent domainEvent, CancellationToken cancellationToken)
     {
+        Activity.Current.TagVideo(domainEvent.VideoId, domainEvent.ProviderVideoId);
         var video = domainEvent.ProviderVideoId;
         _logger.LogVideoSubmitted(domainEvent.VideoId, video.Provider, video.Value);
         return Task.CompletedTask;

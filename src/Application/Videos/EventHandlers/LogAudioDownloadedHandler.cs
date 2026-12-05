@@ -7,6 +7,7 @@ internal sealed class LogAudioDownloadedHandler(ILogger<LogAudioDownloadedHandle
 
     public Task Handle(AudioDownloadedEvent domainEvent, CancellationToken cancellationToken)
     {
+        Activity.Current.TagVideo(domainEvent.VideoId, domainEvent.ProviderVideoId);
         var video = domainEvent.ProviderVideoId;
         _logger.LogAudioDownloaded(domainEvent.VideoId, video.Provider, video.Value);
         return Task.CompletedTask;

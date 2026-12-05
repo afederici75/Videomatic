@@ -7,6 +7,7 @@ internal sealed class LogVideoDetailsFetchedHandler(ILogger<LogVideoDetailsFetch
 
     public Task Handle(VideoDetailsFetchedEvent domainEvent, CancellationToken cancellationToken)
     {
+        Activity.Current.TagVideo(domainEvent.VideoId, domainEvent.ProviderVideoId);
         var video = domainEvent.ProviderVideoId;
         _logger.LogVideoDetailsFetched(domainEvent.VideoId, video.Provider, video.Value);
         return Task.CompletedTask;

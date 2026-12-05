@@ -25,6 +25,8 @@ public sealed record FetchDetailsCommand(VideoId VideoId) : ICommand<Result>
                 return Result.NotFound(VideoMessages.NotFound);
             }
 
+            Activity.Current.TagVideo(video);
+
             if (video.State != VideoState.Submitted)
             {
                 _logger.LogDetailsNotWanted(video.Id, video.State);

@@ -15,9 +15,8 @@ public static class DependencyInjection
             options.RegisterServicesFromAssembly(ApplicationAssembly.Instance);
             options.NotificationPublisherType = typeof(TelemetryNotificationPublisher);
         });
-        // Tracing first, so that the log lines fall inside the span.
+        // First, so that the span holds the validation and the transaction.
         services.AddTracingBehavior(ApplicationTelemetry.Traces);
-        services.AddLoggingBehavior();
         services.AddValidationBehavior([ApplicationAssembly.Instance]);
         // Last, so that the transaction holds only the handler's work.
         services.AddUnitOfWorkBehavior();

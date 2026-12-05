@@ -72,7 +72,7 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
         Assert.Contains(
             Logs.Entries,
             entry => entry.Level == LogLevel.Warning
-                && entry.Message.StartsWith("Finished FetchDetailsCommand with Error", StringComparison.Ordinal));
+                && entry.Message.Contains("will be tried again", StringComparison.Ordinal));
         Assert.DoesNotContain(Logs.Entries, entry => entry.Level >= LogLevel.Error);
     }
 
@@ -138,11 +138,14 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
         await WaitForAsync(first, video => video.State == VideoState.DetailsFetched);
         await WaitForAsync(second, video => video.State == VideoState.DetailsFetched);
 
-        Assert.Equal(
-            [$"(VideoId {first})", $"(VideoId {second})"],
-            Logs.Entries
-                .Where(entry => entry.Message.StartsWith("Started FetchDetailsCommand", StringComparison.Ordinal))
-                .Select(entry => entry.Message[entry.Message.IndexOf('(', StringComparison.Ordinal)..]));
+        var started = Logs.Entries
+            .Where(entry => entry.Message.StartsWith("Started attempt", StringComparison.Ordinal))
+            .Select(entry => entry.Message)
+            .ToList();
+        Assert.Collection(
+            started,
+            one => Assert.Contains($" of Video {first} ", one),
+            two => Assert.Contains($" of Video {second} ", two));
     }
 
     [Fact]
@@ -199,12 +202,6 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
         Assert.Contains("already exists", attempts[1].Message);
         Assert.Equal($"Started attempt 2 of {job}", attempts[2].Message);
         Assert.StartsWith($"Finished attempt 2 of {job} in ", attempts[3].Message);
-        // What the command logs says which attempt it was part of.
-        var commands = Logs.Entries
-            .Where(entry => entry.Message.StartsWith("Started FetchDetailsCommand", StringComparison.Ordinal));
-        Assert.Equal(
-            [1, 2],
-            commands.Select(entry => entry.Values.Single(value => value.Key == "Attempt").Value));
     }
 
     [Fact]

@@ -1,14 +1,11 @@
 using System.Reflection;
-using System.Security.Claims;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Videomatic.SharedKernel.Behaviors.Logging;
 using Videomatic.SharedKernel.Behaviors.Tracing;
 using Videomatic.SharedKernel.Behaviors.UnitOfWork;
 using Videomatic.SharedKernel.Behaviors.Validation;
 using Videomatic.SharedKernel.Events;
-using Videomatic.SharedKernel.UserContext;
 using ISender = Videomatic.SharedKernel.CQRS.ISender;
 
 namespace Videomatic.SharedKernel;
@@ -23,17 +20,6 @@ public static class DependencyInjection
     public static IServiceCollection AddCore(this IServiceCollection services) => services
         .AddSingleton(TimeProvider.System)
         .AddScoped<ISender, Sender>();
-
-    /// <summary>
-    /// Says who is asking in a program that serves no requests: always the same user, who is not
-    /// authenticated.
-    /// </summary>
-    public static IServiceCollection AddStaticUserContext(this IServiceCollection services, string name)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, name)]));
-        return services.AddSingleton<IUserContext>(new StaticUserContext(user));
-    }
 
     /// <summary>
     /// Publishes the saved events in the background, and removes the published ones once they are old. Only
@@ -53,9 +39,6 @@ public static class DependencyInjection
         services
             .AddSingleton(new TracingBehaviorOptions(source))
             .AddTransient(typeof(IPipelineBehavior<,>), typeof(TracingBehavior<,>));
-
-    public static IServiceCollection AddLoggingBehavior(this IServiceCollection services) =>
-        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
 
     public static IServiceCollection AddUnitOfWorkBehavior(this IServiceCollection services) =>
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(UnitOfWorkBehavior<,>));

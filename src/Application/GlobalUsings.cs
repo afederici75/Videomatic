@@ -1,3 +1,4 @@
+global using System.Diagnostics;
 global using Ardalis.Result;
 global using Ardalis.Specification;
 global using FluentValidation;
