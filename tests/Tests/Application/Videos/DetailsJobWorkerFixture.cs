@@ -79,9 +79,9 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
     [Fact]
     public async Task A_video_whose_details_cannot_be_fetched_uses_an_attempt_and_gets_no_note()
     {
+        // Added without asking, as a Video YouTube turned against only after it was added.
         YouTube.FailsNext("The video is live.");
-
-        var id = await SubmitAsync("BaOAjmj1Sdk");
+        var id = await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), _clock));
         var video = await WaitForAsync(id, video => Details(video).LastError is not null);
 
         Assert.Equal((JobState.Waiting, 1), (Details(video).State, Details(video).Attempts));

@@ -9,6 +9,7 @@ This page says what is true now. Where an older ticket says otherwise, this page
 ### Videos and Jobs
 
 - Only openly shared YouTube videos. Other addresses are rejected.
+- Submitting a new Video asks YouTube about it first, which takes a few seconds and is one of two requests for a good video, as the details Job asks again. Nothing is saved, and no Job starts, if the video is live, scheduled or still processing, or if `yt-dlp` fails for any reason (private, removed, age-restricted or blocked videos, no connection, a bot check, a rate limit). The person is told why: for a live video the app says so, and for a failure it shows what `yt-dlp` said. A known Video is refused as a duplicate without asking.
 - A Video exists from the moment its address is submitted. It is Submitted, then Details fetched once they are in its note, then Audio downloaded, then Ready; or its Import stops and it is Failed. A Delete takes it through Deleting to Deleted.
 - Submitting a new, Failed or Deleted Video starts its Import from the beginning. A known one keeps its record. Submitting one whose Import is under way, or that is Ready, by its ID or in any link style, is refused as a duplicate and changes nothing, unless its note is gone (below). Submitting a Deleting one is always refused.
 - Three Jobs import a Video, in order: details, audio download, transcription. A fourth kind Deletes it. Each kind has its own lane, running one at a time.
@@ -72,7 +73,7 @@ Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32
 | Command | What it does |
 |---|---|
 | `videomatic login <app address>` | asks for the Access token without showing it, once per machine |
-| `videomatic add <video>` | imports a new, Failed or Deleted Video and shows progress; refused for one whose Import is under way, or that is Ready or Deleting |
+| `videomatic add <video>` | imports a new, Failed or Deleted Video and shows progress; refused for one whose Import is under way, or that is Ready or Deleting, and for one YouTube gives no details for, with the reason |
 | `videomatic list` | every Video not Deleted, with its state, and why it failed, waits or is still Deleting |
 | `videomatic delete <video>` | asks first, then Deletes; `--yes` skips the question |
 | `videomatic check` | shows the Videos whose note is gone, asks, then Deletes them; `--yes` skips the question |
@@ -97,7 +98,7 @@ Plain HTTP on the local network. Every endpoint needs the Access token.
 | `GET /videos/{id}` | progress in `add` |
 | `DELETE /videos/{id}` | `delete`, Delete and Abort buttons; does nothing if Deleting or Deleted |
 
-- A refused request answers with problem details and the reason: 400 for what names no video, 409 for adding one whose Import is under way, or that is Ready or Deleting.
+- A refused request answers with problem details and the reason: 400 for what names no video, 409 for adding one whose Import is under way, or that is Ready or Deleting. Adding a video YouTube gives no details for is a 400 with the reason.
 - A Video carries its ID, the Provider's ID, address, title once known, state, the reason when it failed, waits or is still Deleting, and its Jobs with state, progress, attempt, duration and error.
 - Progress is asked for about once a second. No streaming.
 - The progress box asks by the Provider's ID, which its note holds, because the app's own numbers restart in a rebuilt database.
@@ -110,7 +111,7 @@ Why: [API and command line](https://github.com/afederici75/Videomatic/issues/11)
 - The settings name the Vault's root (`Vault:Path`, empty by default) and the one folder in it the app writes into (`Vault:Folder`, `Videomatic` by default), with notes in `Videos/` inside it. A missing folder is created at start. The app never writes to `.obsidian`.
 - The app refuses to start if no Vault is configured; if the path is not a full one, or holds no `.obsidian`; if the Vault cannot be read or written; if the folder is not one name that starts without a dot; or if a folder name differs from its own only in capitals.
 - Scripts are overwritten at every start and hold the app's address, taken from settings. The Import page is created only if missing.
-- Import page: an address field that is not saved, a button, and the Imports with live state and reason. A Failed one has an Add again button. From step 6 it also has Delete, and one whose Import is under way has Abort. It asks for the Access token when the device has none or it is rejected, and keeps it in Obsidian's secret storage. It ends with a plain-text setup reminder.
+- Import page: an address field that is not saved, a button, and the Imports with live state and reason. A submission that is refused saves no Video, so it is not in the list: the page shows the reason beside the field. A Failed one has an Add again button. From step 6 it also has Delete, and one whose Import is under way has Abort. It asks for the Access token when the device has none or it is rejected, and keeps it in Obsidian's secret storage. It ends with a plain-text setup reminder.
 - Progress box: a script asks the app and writes nothing. It says progress is unknown if the app cannot be reached, and to set the token if there is none. It says why a Video waits. A Failed Video has no note, so it shows only on the Import page and in `list`.
 - Buttons and scripts reach the app through Obsidian's `requestUrl`.
 - By hand, per device: install Meta Bind and JS Engine, turn on JavaScript, sync all other file types, enter the token (once per Vault), and restart Obsidian after the scripts change. The README says all of this.

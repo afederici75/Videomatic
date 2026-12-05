@@ -9,7 +9,10 @@ using Microsoft.Extensions.Options;
 
 namespace Videomatic.Infrastructure.YouTube;
 
-/// <summary>Asks YouTube about a video with the <c>yt-dlp</c> program.</summary>
+/// <summary>
+/// Asks YouTube about a video with the <c>yt-dlp</c> program. A video that is live, or not yet started, is
+/// answered with an invalid result; any failure of the program is an error saying what it said.
+/// </summary>
 internal sealed partial class YtDlpDetailsFetcher(IOptions<YtDlpOptions> options) : IVideoDetailsFetcher
 {
     private readonly IOptions<YtDlpOptions> _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -48,7 +51,12 @@ internal sealed partial class YtDlpDetailsFetcher(IOptions<YtDlpOptions> options
         using (process)
         {
             var (output, error) = await FinishAsync(process, cancellationToken);
-            return process.ExitCode == 0 ? Read(output) : Result.Error(Reason(error, process.ExitCode));
+            if (process.ExitCode == 0)
+            {
+                return Read(output);
+            }
+
+            return Result.Error(Reason(error, process.ExitCode));
         }
     }
 
@@ -95,9 +103,9 @@ internal sealed partial class YtDlpDetailsFetcher(IOptions<YtDlpOptions> options
         {
             using var document = JsonDocument.Parse(output);
             var video = document.RootElement;
-            if (NotFinished(Text(video, LiveStatusField)) is { } reason)
+            if (NotFinished(Text(video, LiveStatusField)) is { } refusal)
             {
-                return Result.Error(reason);
+                return Result.Invalid(new ValidationError(refusal));
             }
 
             return Text(video, TitleField) is { } title && !string.IsNullOrWhiteSpace(title)
@@ -115,12 +123,12 @@ internal sealed partial class YtDlpDetailsFetcher(IOptions<YtDlpOptions> options
         }
     }
 
-    // Why a video cannot be imported yet, or null.
+    // Why a video cannot be imported, or null. Said by the video's own live status, not by any message.
     private static string? NotFinished(string? liveStatus) => liveStatus switch
     {
-        LiveStatus => "The video is live.",
-        ScheduledStatus => "The video is scheduled and has not started.",
-        ProcessingStatus => "The live stream has just ended and is still being processed.",
+        LiveStatus => "Cannot add a live video.",
+        ScheduledStatus => "Cannot add a video that has not started yet.",
+        ProcessingStatus => "Cannot add a live stream that is still being processed.",
         _ => null,
     };
 
