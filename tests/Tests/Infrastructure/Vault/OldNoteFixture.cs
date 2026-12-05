@@ -14,7 +14,6 @@ public sealed class OldNoteFixture(PostgresContainer postgres) : ApiTest(postgre
     [Theory]
     [InlineData("videomatic_id: BaOAjmj1Sdk")]
     [InlineData("videomatic_id: \"BaOAjmj1Sdk\"")]
-    [InlineData("videomatic_id: 'BaOAjmj1Sdk'")]
     [InlineData("videomatic_id:   BaOAjmj1Sdk  ")]
     public async Task An_older_note_of_the_video_is_set_aside_and_a_new_one_is_written(string idLine)
     {
@@ -86,6 +85,19 @@ public sealed class OldNoteFixture(PostgresContainer postgres) : ApiTest(postgre
         {
             Assert.Equal(text, await File.ReadAllTextAsync(Vault.At(file), Cancellation));
         }
+    }
+
+    [Fact]
+    public async Task A_note_that_is_gone_once_listed_is_passed_over()
+    {
+        // Listed in the folder, but there is nothing to read, as with a note Obsidian removes meanwhile.
+        Directory.CreateDirectory(Vault.At(Notes));
+        File.CreateSymbolicLink(Vault.At($"{Notes}/Gone.md"), Vault.At("Nowhere.md"));
+        YouTube.Answers(new VideoDetails("Tides", null, null, null));
+
+        await SubmitAsync("BaOAjmj1Sdk");
+
+        Assert.Equal(["Gone.md", "Tides.md"], await WaitForNotesAsync());
     }
 
     protected override void Register(IServiceCollection services) => services.AddSingleton<TimeProvider>(_clock);

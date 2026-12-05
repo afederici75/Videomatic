@@ -32,7 +32,8 @@ internal sealed class ObsidianVault(IOptions<VaultOptions> options) : IVault
     {
         foreach (var file in Directory.GetFiles(folder, AnyNote))
         {
-            var setAside = OldNote.SetAside(await File.ReadAllTextAsync(file, cancellationToken), providerVideoId);
+            var note = await ReadIfThereAsync(file, cancellationToken);
+            var setAside = note is null ? null : OldNote.SetAside(note, providerVideoId);
             if (setAside is null)
             {
                 continue;
@@ -41,6 +42,19 @@ internal sealed class ObsidianVault(IOptions<VaultOptions> options) : IVault
             var fileName = NoteFileName.ForOld(Path.GetFileName(file), NamesIn(folder));
             await WriteAsync(folder, fileName, setAside, cancellationToken);
             File.Delete(file);
+        }
+    }
+
+    // A note can go between the folder being listed and being read, as Obsidian and sync change it.
+    private static async Task<string?> ReadIfThereAsync(string file, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await File.ReadAllTextAsync(file, cancellationToken);
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
         }
     }
 

@@ -1,12 +1,12 @@
 namespace Videomatic.Infrastructure.Vault;
 
 /// <summary>
-/// An older note of a video, set aside before a new one is written: its ID is marked old, so that the app
-/// no longer takes it for the Video's note. Everything else in it stays as it was.
+/// An older Video note, set aside before a new one is written: its ID is marked old, so that the app no
+/// longer takes it for the Video's note. Everything else in it stays as it was.
 /// </summary>
 internal static class OldNote
 {
-    /// <summary>The note with its ID marked old, or null when it is not a note of that video.</summary>
+    /// <summary>The note with its ID marked old, or null when it is not a Video note of that video.</summary>
     /// <param name="note">A note's text, whoever wrote it.</param>
     public static string? SetAside(string note, ProviderVideoId providerVideoId)
     {
@@ -49,9 +49,9 @@ internal static class OldNote
 
     private const string IdPrefix = VideoNote.IdProperty + ":";
     private const string OldPrefix = "old-";
-    private static readonly char[] Quotes = ['"', '\''];
+    private const char Quote = '"';
 
-    // As Obsidian may write the ID with either quotes or none.
+    // Written in quotes, and without them once Obsidian has rewritten the properties.
     private static string Unquoted(string value) =>
-        value.Length >= 2 && Quotes.Contains(value[0]) && value[^1] == value[0] ? value[1..^1] : value;
+        value.Length >= 2 && value[0] == Quote && value[^1] == Quote ? value[1..^1] : value;
 }

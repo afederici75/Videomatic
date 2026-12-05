@@ -8,6 +8,7 @@ namespace Videomatic.Infrastructure.Vault;
 /// </summary>
 internal static class NoteFileName
 {
+    /// <summary>What every Video note's name ends with, so that Obsidian takes the file for a note.</summary>
     public const string Extension = ".md";
 
     // Refused by some file system, or taking part in Obsidian's links.
