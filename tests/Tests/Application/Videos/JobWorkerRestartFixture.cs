@@ -129,6 +129,19 @@ public sealed class JobWorkerRestartFixture(PostgresContainer postgres) : ApiTes
     }
 
     [Fact]
+    public async Task A_provider_stopped_by_the_same_ctrl_c_as_the_app_hands_the_attempt_back()
+    {
+        YouTube.InterruptedWithTheAppNext();
+        var id = await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), _clock));
+        await WaitForAsync(id, video => Details(video).State == JobState.Running);
+        await Wait.UntilAsync(() => YouTube.Asked.Count == 1);
+
+        await App.DisposeAsync();
+
+        Assert.Equal(("Waiting", 0, true), await SavedDetailsJobAsync());
+    }
+
+    [Fact]
     public async Task A_failed_attempt_is_recorded_once_the_database_is_back()
     {
         var held = YouTube.HoldsNext();

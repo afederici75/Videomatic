@@ -41,6 +41,15 @@ public sealed class FakeProvider : IVideoDetailsFetcher
     public void InterruptedNext() =>
         _next.Enqueue(_ => Task.FromResult<Result<VideoDetails>>(Result.Unavailable("Interrupted by user")));
 
+    /// <summary>
+    /// The next question is cut short as the app stops, as when Ctrl+C reaches both at once.
+    /// </summary>
+    public void InterruptedWithTheAppNext() => _next.Enqueue(async cancellationToken =>
+    {
+        await Task.Delay(Timeout.Infinite, cancellationToken).ContinueWith(_ => { }, TaskScheduler.Default);
+        return Result.Unavailable("Interrupted by user");
+    });
+
     /// <summary>The next question is answered when the test says so.</summary>
     public TaskCompletionSource<Result<VideoDetails>> HoldsNext()
     {

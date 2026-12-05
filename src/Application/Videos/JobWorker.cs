@@ -152,6 +152,13 @@ internal sealed class JobWorker<TLane>(
         if (result.Status == ResultStatus.Unavailable)
         {
             _logger.LogAttemptHandedBack(attempt, job.Id, video.Id, provider, providerVideoId, reason);
+            // Ctrl+C usually stops the app too, and then there is only the one try.
+            if (stoppingToken.IsCancellationRequested)
+            {
+                await HandBackAtStopAsync(video.Id);
+                return;
+            }
+
             await SaveOutcomeAsync(video.Id, video => video.JobReleased(TLane.Kind, null, _timeProvider), stoppingToken);
             return;
         }
