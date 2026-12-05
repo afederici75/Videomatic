@@ -256,7 +256,7 @@ Why: [build steps](https://github.com/afederici75/Videomatic/issues/12), [testin
 - yt-dlp (2026.11.23 tested) needs a JavaScript runtime. Name it with `--js-runtimes node`; `deno` is not installed.
 - No cookies or PO token plugin are needed at one download at a time, 5 to 10 s apart, with the VPN off ([download test](https://github.com/afederici75/Videomatic/issues/14)).
 - A Failed or Deleted Video starts over on the same record. YouTube is asked first, so one it still refuses stays Failed with its old reason.
-- What yt-dlp says decides whether a Job gives up at once: private, removed, "Video unavailable", age sign-in, members only, paid, blocked in this country, and live events not yet begun. A bot check is not among them. The words were taken from yt-dlp's messages, not from tries against YouTube.
+- What yt-dlp says decides whether a Job gives up at once: private, removed, "Video unavailable", age sign-in, members only, paid, blocked in this country, and live events not yet begun. A bot check, and anything that says "try again later", is not among them. The words were taken from yt-dlp's messages, not from tries against YouTube.
 - An unmounted Vault must never look like an empty one, so a folder counts as the Vault only while it holds `.obsidian`.
 
 **Step 3** ([cancellation test](https://github.com/afederici75/Videomatic/issues/19))

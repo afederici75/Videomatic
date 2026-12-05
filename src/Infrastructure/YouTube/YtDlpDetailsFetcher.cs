@@ -168,8 +168,12 @@ internal sealed partial class YtDlpDetailsFetcher(IOptions<YtDlpOptions> options
         "Premieres in",
     ];
 
+    // Said by YouTube when it is asked too often, alongside words that would otherwise mean a lasting refusal.
+    private const string PassingRefusal = "try again later";
+
     private static bool IsLasting(string reason) =>
-        LastingRefusals.Any(refusal => reason.Contains(refusal, StringComparison.OrdinalIgnoreCase));
+        !reason.Contains(PassingRefusal, StringComparison.OrdinalIgnoreCase)
+        && LastingRefusals.Any(refusal => reason.Contains(refusal, StringComparison.OrdinalIgnoreCase));
 
     // The program's own message, which may run over several lines, or else the last thing it said.
     private static string Reason(string error, int exitCode)

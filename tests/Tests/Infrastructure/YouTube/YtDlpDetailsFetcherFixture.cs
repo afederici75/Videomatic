@@ -105,6 +105,9 @@ public sealed class YtDlpDetailsFetcherFixture(PostgresContainer postgres) : Api
     [InlineData(
         "ERROR: [youtube] BaOAjmj1Sdk: Sign in to confirm you’re not a bot. Use --cookies-from-browser",
         "Sign in to confirm you’re not a bot. Use --cookies-from-browser")]
+    [InlineData(
+        "ERROR: [youtube] BaOAjmj1Sdk: Video unavailable. This content isn't available, try again later.",
+        "Video unavailable. This content isn't available, try again later.")]
     [InlineData("ERROR: Unable to download webpage", "Unable to download webpage")]
     [InlineData("Traceback (most recent call last):\nKeyError: 'title'", "KeyError: 'title'")]
     [InlineData("", "yt-dlp stopped with exit code 1.")]
