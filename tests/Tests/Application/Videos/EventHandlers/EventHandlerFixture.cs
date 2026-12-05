@@ -1,3 +1,4 @@
+using Videomatic.Application;
 using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.Enumerations;
 using Videomatic.Domain.Videos.ValueObjects;
@@ -5,6 +6,7 @@ using Videomatic.Domain.Videos.ValueObjects;
 namespace Videomatic.Tests.Application.Videos.EventHandlers;
 
 /// <summary>Every event of a Video has a handler, which so far only says what happened.</summary>
+[Collection(AloneCollection.Name)]
 public sealed class EventHandlerFixture(PostgresContainer postgres) : OutboxTest(postgres)
 {
     private readonly StoppedClock _clock = new();
@@ -69,5 +71,15 @@ public sealed class EventHandlerFixture(PostgresContainer postgres) : OutboxTest
         Assert.Single(LoggedBy("LogJobReleasedHandler"));
         Assert.Single(LoggedBy("LogJobAttemptFailedHandler"));
         Assert.Single(LoggedBy("LogJobGaveUpHandler"));
+        // Other apps running in the test process share the source, so only this run's are told apart by running alone.
+        var handlers = Traces.Spans.Where(span => span.Source.Name == ApplicationTelemetry.Name
+            && span.OperationName.EndsWith("Handler", StringComparison.Ordinal)).ToList();
+        Assert.Equal(12, handlers.Select(span => span.OperationName).Distinct().Count());
+        Assert.All(handlers, span => Assert.Equal(
+            [id.Value, "BaOAjmj1Sdk"],
+            new[] { "videomatic.video.id", "videomatic.video.provider_id" }.Select(span.GetTagItem)));
+        Assert.All(
+            handlers.Where(span => span.OperationName.StartsWith("LogJob", StringComparison.Ordinal)),
+            span => Assert.NotNull(span.GetTagItem("videomatic.job.id")));
     }
 }

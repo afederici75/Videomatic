@@ -30,6 +30,7 @@ public sealed class DetailsJobWorkerTraceFixture(PostgresContainer postgres) : A
         var command = Span("FetchDetailsCommand");
         Assert.Equal((submission.TraceId, submission.SpanId), (job.TraceId, job.ParentSpanId));
         Assert.Equal(job.SpanId, command.ParentSpanId);
+        Assert.Equal(1, command.GetTagItem("videomatic.video.id"));
         Assert.Equal(job.SpanId, Span("Publish JobClaimedEvent").ParentSpanId);
         Assert.Equal(command.SpanId, Span("Publish VideoDetailsFetchedEvent").ParentSpanId);
         Assert.All(
@@ -56,15 +57,15 @@ public sealed class DetailsJobWorkerTraceFixture(PostgresContainer postgres) : A
 
         var submission = Span("SubmitVideoCommand");
         var attempts = Traces.Spans.Where(span => span.OperationName == "Details Job")
-            .OrderBy(span => span.GetTagItem("Attempt"))
+            .OrderBy(span => span.GetTagItem("videomatic.job.attempt"))
             .ToList();
-        Assert.Equal([1, 2], attempts.Select(span => span.GetTagItem("Attempt")));
+        Assert.Equal([1, 2], attempts.Select(span => span.GetTagItem("videomatic.job.attempt")));
         Assert.All(attempts, attempt =>
         {
             Assert.Equal((submission.TraceId, submission.SpanId), (attempt.TraceId, attempt.ParentSpanId));
-            Assert.Equal(1, attempt.GetTagItem("VideoId"));
-            Assert.Equal(1, attempt.GetTagItem("JobId"));
-            Assert.Equal("BaOAjmj1Sdk", attempt.GetTagItem("YouTube"));
+            Assert.Equal(1, attempt.GetTagItem("videomatic.video.id"));
+            Assert.Equal(1, attempt.GetTagItem("videomatic.job.id"));
+            Assert.Equal("BaOAjmj1Sdk", attempt.GetTagItem("videomatic.video.provider_id"));
         });
         Assert.Equal(ActivityStatusCode.Error, attempts[0].Status);
         Assert.Contains("already exists", attempts[0].StatusDescription);
@@ -114,8 +115,12 @@ public sealed class DetailsJobWorkerTraceFixture(PostgresContainer postgres) : A
 
         var attempt = Traces.Spans.First(span => span.OperationName == "Details Job");
         Assert.Equal(
-            [1, "BaOAjmj1Sdk", 1, 1],
-            new[] { "VideoId", "YouTube", "JobId", "Attempt" }.Select(attempt.GetTagItem));
+            [1, "youtube", "BaOAjmj1Sdk", 1, "Details", 1],
+            new[]
+            {
+                "videomatic.video.id", "videomatic.video.provider", "videomatic.video.provider_id",
+                "videomatic.job.id", "videomatic.job.kind", "videomatic.job.attempt",
+            }.Select(attempt.GetTagItem));
     }
 
     [Fact]

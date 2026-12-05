@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Videomatic.SharedKernel.Behaviors;
 using Videomatic.SharedKernel.Behaviors.Tracing;
 using Videomatic.SharedKernel.Behaviors.UnitOfWork;
 
@@ -75,19 +74,9 @@ internal sealed class BackgroundDomainEventPublisherService(
         // Around saving a failure too, so that it is in the trace.
         using var span = _tracing.Source.StartActivity(
             $"Publish {message.Type}", ActivityKind.Internal, message.TraceParent);
-        // None until the event has been read, which may be what fails.
-        var ids = string.Empty;
-        IDisposable? about = null;
         try
         {
-            var domainEvent = message.ToDomainEvent();
-            var carried = MessageIds.Of(domainEvent);
-            span.SetTags(carried);
-            ids = carried.Described();
-            about = _logger.BeginScope(carried);
-            _logger.LogPublishing(message.Type, message.Id, attempt, MaxAttempts, ids);
-            await PublishInUnitOfWorkAsync(message, domainEvent, cancellationToken);
-            _logger.LogPublished(message.Type, message.Id, Elapsed(started), ids);
+            await PublishInUnitOfWorkAsync(message, message.ToDomainEvent(), cancellationToken);
         }
         catch (Exception exception) when (!exception.IsStoppingFor(cancellationToken))
         {
@@ -96,22 +85,18 @@ internal sealed class BackgroundDomainEventPublisherService(
             // Logged before it is saved, so that the reason is on record even if saving it fails too.
             if (message.Status == OutboxMessageStatus.Dead)
             {
-                _logger.LogGivenUp(exception, message.Type, message.Id, attempt, Elapsed(started), ids);
+                _logger.LogGivenUp(exception, message.Type, message.Id, attempt, Elapsed(started));
             }
             else
             {
                 _logger.LogToBeTriedAgain(
-                    exception, message.Type, message.Id, attempt, MaxAttempts, Elapsed(started), ids);
+                    exception, message.Type, message.Id, attempt, MaxAttempts, Elapsed(started));
             }
 
             // A new scope, as the failed attempt's may still hold what was undone.
             await using var scope = _scopes.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<IDomainEventReader>()
                 .SaveAsync(message, cancellationToken);
-        }
-        finally
-        {
-            about?.Dispose();
         }
     }
 

@@ -7,7 +7,7 @@ namespace Videomatic.Domain.Videos.ValueObjects;
 /// What makes two submissions the same Video: the Provider and the Provider's own ID. It is never the
 /// key, which the database assigns. It reads what a person pastes, so that no client has to.
 /// </summary>
-public sealed partial record ProviderVideoId(Provider Provider, string Value) : IExternalId
+public sealed partial record ProviderVideoId(Provider Provider, string Value)
 {
     private const char Separator = ':';
     private const string ShortHost = "youtu.be";
@@ -37,9 +37,6 @@ public sealed partial record ProviderVideoId(Provider Provider, string Value) : 
     private static readonly HashSet<string> IdPaths = ["shorts", "live", "embed", "v"];
 
     public string ProviderName => Provider.ToString().ToLowerInvariant();
-
-    // Explicit, so that a saved event does not hold it too.
-    string IExternalId.Issuer => Provider.ToString();
 
     /// <summary>Reads a YouTube ID, or any address of a YouTube video.</summary>
     /// <returns>Whether the text names a video.</returns>

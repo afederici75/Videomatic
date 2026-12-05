@@ -1,9 +1,7 @@
-using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Videomatic.Application.Videos.Commands;
 using Videomatic.Application.Videos.Specifications;
-using Videomatic.SharedKernel.Behaviors;
 using ISender = Videomatic.SharedKernel.CQRS.ISender;
 
 namespace Videomatic.Application.Videos;
@@ -47,7 +45,6 @@ internal sealed class DetailsJobWorker(
     }
 
     private const string SpanName = "Details Job";
-    private const string AttemptName = "Attempt";
 
     // Picked, not measured.
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(1);
@@ -71,10 +68,8 @@ internal sealed class DetailsJobWorker(
             SpanName, ActivityKind.Internal, job.TraceParent);
         video.JobClaimed(JobKind.Details, _timeProvider);
         // Before the claim is saved, so that the span says what it was for even if saving it fails.
-        var carried = Carried(video, job);
-        span.SetTags(carried);
-        // So that every line logged during the attempt says which it is.
-        using var about = _logger.BeginScope(carried);
+        span.TagVideo(video);
+        span.TagJob(job);
         // Saved before any work starts.
         await videos.UpdateAsync(video, cancellationToken);
         // Logged inside the new trace's span, so that the warning leads to it.
@@ -113,13 +108,6 @@ internal sealed class DetailsJobWorker(
     }
 
     private static Job DetailsJob(Video video) => video.Jobs.Single(job => job.Kind == JobKind.Details);
-
-    // What the attempt's span says it was about: the IDs, named as everywhere else, and which attempt it is.
-    private static IReadOnlyList<KeyValuePair<string, object>> Carried(Video video, Job job) =>
-    [
-        .. MessageIds.Of(new { VideoId = video.Id, video.ProviderVideoId, JobId = job.Id }),
-        new(AttemptName, job.Attempts),
-    ];
 
     // Makes one attempt. Why it failed, or null if it did not.
     private async Task<string?> AttemptAsync(VideoId videoId, CancellationToken cancellationToken)

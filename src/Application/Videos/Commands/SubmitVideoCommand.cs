@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Videomatic.Application.Videos.Specifications;
 
 namespace Videomatic.Application.Videos.Commands;
@@ -11,11 +10,6 @@ namespace Videomatic.Application.Videos.Commands;
 /// </summary>
 public sealed record SubmitVideoCommand(string Address) : ICommand<Result<SubmitVideoResponse>>
 {
-    /// <summary>The video the address names, for logs and spans. Null if it names none.</summary>
-    [JsonIgnore]
-    public ProviderVideoId? ProviderVideoId =>
-        Domain.Videos.ValueObjects.ProviderVideoId.TryParse(Address, out var named) ? named : null;
-
     internal sealed class Validator : AbstractValidator<SubmitVideoCommand>
     {
         public Validator() => RuleFor(command => command.Address).NamesAVideo();
@@ -34,6 +28,7 @@ public sealed record SubmitVideoCommand(string Address) : ICommand<Result<Submit
             SubmitVideoCommand command, CancellationToken cancellationToken)
         {
             var providerVideoId = ProviderVideoId.Parse(command.Address);
+            Activity.Current.TagVideo(providerVideoId);
             // Before asking the Provider, which takes seconds and may say something else about it.
             if (await _known.AnyAsync(new VideosSpecification(providerVideoId), cancellationToken))
             {
@@ -51,6 +46,7 @@ public sealed record SubmitVideoCommand(string Address) : ICommand<Result<Submit
             var video = Video.Create(providerVideoId, _timeProvider);
             // Saves at once, which is when the database gives the Video its ID.
             await _videos.AddAsync(video, cancellationToken);
+            Activity.Current.TagVideo(video);
             return Result.Created(SubmitVideoResponse.From(video));
         }
     }

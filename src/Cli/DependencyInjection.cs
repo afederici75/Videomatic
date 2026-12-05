@@ -1,5 +1,3 @@
-using Videomatic.SharedKernel.UserContext;
-
 namespace Videomatic.Cli;
 
 public static class DependencyInjection
@@ -21,10 +19,8 @@ public static class DependencyInjection
         services.AddCore();
         services.AddMediatR(options => options.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
         services.AddLogging();
-        // The logging says who is asking. Here it is whoever runs the command line, whom the app knows
-        // only by the token.
-        services.AddStaticUserContext(IUserContext.UnknownName);
-        services.AddLoggingBehavior();
+        // Who is asking: whoever is signed in to the computer that runs the command line.
+        services.AddStaticUserContext(Environment.UserName);
         services.AddSingleton(_ => new AppClient(signIn, refusedMessage, patience ?? DefaultPatience));
         return services;
     }

@@ -212,16 +212,17 @@ Why: [foundation](https://github.com/afederici75/Videomatic/issues/7), [queue te
 
 ### Telemetry
 
-- Pipeline behaviors do it, one for each concern: tracing and logging around commands, with queries logged only for debugging. Event handlers get the same through our own `INotificationPublisher`. Handlers contain no tracing or logging code.
+- A pipeline behavior gives each command a span: its name, who sent it (`user.name`), how it ended, why it was refused, and the exception of a crash. Event handlers get a span each through our own `INotificationPublisher`. Queries leave no trace. Every trace is kept, so there is no logging behavior: the span holds what start and finish lines would say.
+- Handlers, event handlers and the details worker tag their span with the IDs they know, one line each, through `ApplicationTelemetry`: `videomatic.video.id`, `.video.provider`, `.video.provider_id`, `videomatic.job.id`, `.job.kind`, `.job.attempt`.
 - There are no generic metrics. A step adds the ones it needs, recorded where the number is known, preferably in an event handler.
-- Logs and spans carry names, IDs (those typed as IDs, and the Provider's, in a request, its result or an event), outcome and, for Jobs, the attempt; never other message contents. Errors are recorded in full, so Transcript text and the Access token are never put in one.
-- A log line says its IDs in its message too. A command's lines also say who sent it, how long it took and why it was refused, so a refusal's message never repeats what was sent. An event's lines say its number, its attempt and how long that took.
+- Spans carry names, IDs, outcome and, for Jobs, the attempt; never other message contents. Errors are recorded in full, so Transcript text and the Access token are never put in one. A refusal's reason never repeats what was sent.
+- The shared kernel logs only what goes wrong. A log line about a Video or a Job names it in its message. An event's lines say its number, its attempt and how long that took.
 - One trace per Import, carried on outbox and Job rows. Submitting a Video again starts a new trace.
 - Each attempt to publish an event has a span of its own, under the span the event was saved in, and its handlers' spans fall inside it.
 - Each attempt at a Job has a span of its own, under the span the Job was added in, and the claim, the command and the record of a failure fall inside it. A Job saved without one starts a new trace.
 - Not traced: `GET` requests, queue checks, the removal of old events, lease renewals, health checks and database connection opening. Their errors are still logged.
-- Information: start and finish. Warning: an attempt that will retry, a rejected request, or a Job saved without a trace. Error: a Job gives up, or a crash.
-- The dashboard shows the trace, logs filtered by Video ID, the standard web request metrics, the metrics the steps add (such as how long Jobs waited), and health checks for the database and the Vault.
+- Information: what an event handler says happened, and the start and finish of a Job's attempt. Warning: an attempt that will retry, a rejected request, or a Job saved without a trace. Error: a Job or an event gives up, or a crash.
+- The dashboard shows the trace, traces filtered by Video ID (such as `@videomatic.video.provider_id:BaOAjmj1Sdk`), the standard web request metrics, the metrics the steps add (such as how long Jobs waited), and health checks for the database and the Vault.
 
 Why: [logging and telemetry](https://github.com/afederici75/Videomatic/issues/10).
 

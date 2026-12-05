@@ -9,62 +9,10 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
 {
     private const string Address = "https://youtu.be/BaOAjmj1Sdk";
 
-    // What the logging behavior writes about commands. Queries are only logged for debugging.
-    private IEnumerable<RecordedLog> Recorded => Logs.Entries.Where(entry =>
-        entry.Category.Contains("LoggingBehavior", StringComparison.Ordinal)
-        && entry.Level >= LogLevel.Information);
-
-    [Fact]
-    public async Task A_command_is_logged_when_it_starts_and_when_it_finishes()
-    {
-        using var client = App.CreateClient(AccessToken);
-
-        var response = await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
-
-        var video = await response.Content.ReadFromJsonAsync<SubmitVideoResponse>(Cancellation);
-        Assert.Collection(
-            Recorded,
-            started =>
-            {
-                Assert.Equal(LogLevel.Information, started.Level);
-                Assert.Contains("SubmitVideoCommand", started.Message);
-            },
-            finished =>
-            {
-                Assert.Equal(LogLevel.Information, finished.Level);
-                Assert.Contains("SubmitVideoCommand", finished.Message);
-                Assert.Contains(new KeyValuePair<string, object?>("VideoId", video!.Id.Value), finished.Values);
-            });
-    }
-
-    [Fact]
-    public async Task A_command_logs_nothing_of_what_it_was_sent()
-    {
-        using var client = App.CreateClient(AccessToken);
-
-        await client.PostAsJsonAsync("/videos", new { address = Address + "?si=private" }, Cancellation);
-        await client.PostAsJsonAsync("/videos", new { address = "https://example.org/private" }, Cancellation);
-
-        Assert.NotEmpty(Recorded);
-        Assert.DoesNotContain(Recorded, entry => entry.Text.Contains("private", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task A_refused_command_is_logged_as_a_warning()
-    {
-        using var client = App.CreateClient(AccessToken);
-
-        await client.PostAsJsonAsync("/videos", new { address = "https://example.org/" }, Cancellation);
-
-        var warning = Assert.Single(Recorded, entry => entry.Level == LogLevel.Warning);
-        Assert.Contains("SubmitVideoCommand", warning.Message);
-        Assert.Contains("Invalid", warning.Message);
-    }
-
     [Theory]
-    [InlineData("/videos?video=nonsense", "ListVideosQuery")]
-    [InlineData(null, "SubmitVideoCommand")]
-    public async Task A_refusal_made_by_exception_is_logged_as_a_warning_not_a_crash(string? query, string request)
+    [InlineData("/videos?video=nonsense")]
+    [InlineData(null)]
+    public async Task A_refusal_made_by_exception_is_not_logged_as_a_crash(string? query)
     {
         using var client = App.CreateClient(AccessToken);
         if (query is null)
@@ -77,23 +25,7 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
             await client.GetAsync(query, Cancellation);
         }
 
-        var warning = Assert.Single(Logs.Entries, entry => entry.Level == LogLevel.Warning);
-        Assert.Contains(request, warning.Message);
         Assert.DoesNotContain(Logs.Entries, entry => entry.Level >= LogLevel.Error);
-    }
-
-    [Fact]
-    public async Task A_duplicates_span_says_it_was_a_conflict()
-    {
-        using var client = App.CreateClient(AccessToken);
-        await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
-        Traces.Clear();
-
-        await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
-        await Traces.WaitForAsync(spans => spans.Any(IsRequest));
-
-        var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
-        Assert.Equal("Conflict", command.GetTagItem("outcome"));
     }
 
     [Theory]
@@ -112,7 +44,7 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
     }
 
     [Fact]
-    public async Task A_crash_is_logged_as_an_error_with_the_whole_exception()
+    public async Task A_crash_leaves_the_whole_exception_on_the_span()
     {
         await using (var database = NpgsqlDataSource.Create(ConnectionString))
         {
@@ -121,13 +53,16 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         }
 
         using var client = App.CreateClient(AccessToken);
+        Traces.Clear();
 
         var response = await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
+        await Traces.WaitForAsync(spans => spans.Any(IsRequest));
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        var error = Assert.Single(Recorded, entry => entry.Level == LogLevel.Error);
-        Assert.Contains("SubmitVideoCommand", error.Message);
-        Assert.Contains("PostgresException", error.Error);
+        var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
+        Assert.Equal(ActivityStatusCode.Error, command.Status);
+        var exception = Assert.Single(command.Events, happened => happened.Name == "exception");
+        Assert.Contains(exception.Tags, tag => tag.Value?.ToString()?.Contains("PostgresException") == true);
     }
 
     [Fact]
@@ -151,8 +86,20 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         Assert.Contains(Traces.Spans, span => span.Source.Name == "Npgsql" && span.ParentSpanId == command.SpanId);
         // Marking the event as published.
         Assert.Contains(Traces.Spans, span => span.Source.Name == "Npgsql" && span.ParentSpanId == publishing.SpanId);
-        Assert.Equal("BaOAjmj1Sdk", publishing.GetTagItem("YouTube"));
         Assert.All(Traces.Spans, span => Assert.Equal(request.TraceId, span.TraceId));
+    }
+
+    [Fact]
+    public async Task A_commands_span_says_who_sent_it()
+    {
+        using var client = App.CreateClient(AccessToken);
+        Traces.Clear();
+
+        await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
+        await Traces.WaitForAsync(spans => spans.Any(IsRequest));
+
+        var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
+        Assert.Equal("owner", command.GetTagItem("user.name"));
     }
 
     [Theory]
@@ -182,21 +129,6 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Empty(Traces.Spans);
-    }
-
-    [Fact]
-    public async Task A_query_is_logged_only_for_debugging()
-    {
-        using var client = App.CreateClient(AccessToken);
-
-        await client.GetAsync("/videos", Cancellation);
-
-        var entries = Logs.Entries
-            .Where(entry => entry.Message.Contains("ListVideosQuery", StringComparison.Ordinal)
-                && entry.Category.Contains("LoggingBehavior", StringComparison.Ordinal))
-            .ToList();
-        Assert.NotEmpty(entries);
-        Assert.All(entries, entry => Assert.Equal(LogLevel.Debug, entry.Level));
     }
 
     private static bool IsRequest(Activity span) =>

@@ -3,7 +3,6 @@ using System.Security.Claims;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Videomatic.SharedKernel.Behaviors.Logging;
 using Videomatic.SharedKernel.Behaviors.Tracing;
 using Videomatic.SharedKernel.Behaviors.UnitOfWork;
 using Videomatic.SharedKernel.Behaviors.Validation;
@@ -53,9 +52,6 @@ public static class DependencyInjection
         services
             .AddSingleton(new TracingBehaviorOptions(source))
             .AddTransient(typeof(IPipelineBehavior<,>), typeof(TracingBehavior<,>));
-
-    public static IServiceCollection AddLoggingBehavior(this IServiceCollection services) =>
-        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
 
     public static IServiceCollection AddUnitOfWorkBehavior(this IServiceCollection services) =>
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(UnitOfWorkBehavior<,>));

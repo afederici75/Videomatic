@@ -7,6 +7,8 @@ internal sealed class LogJobReleasedHandler(ILogger<LogJobReleasedHandler> logge
 
     public Task Handle(JobReleasedEvent domainEvent, CancellationToken cancellationToken)
     {
+        Activity.Current.TagVideo(domainEvent.VideoId, domainEvent.ProviderVideoId);
+        Activity.Current.TagJob(domainEvent.JobId);
         var video = domainEvent.ProviderVideoId;
         _logger.LogJobReleased(domainEvent.JobId, domainEvent.VideoId, video.Provider, video.Value);
         return Task.CompletedTask;

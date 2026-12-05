@@ -46,9 +46,9 @@ These hold for every type. Each kind of type also has its own guide:
 
 ## What every request needs
 
-- Tracing, logging, validation and the transaction are pipeline behaviors, one for each concern. Handlers contain none of it.
-- Messages carry nothing for telemetry: logs and spans take the typed IDs they hold, and those another system gave. The one exception: a message that names something only inside other text, such as an address, offers that ID in a property marked `[JsonIgnore]`.
-- A refusal's message never repeats what was sent, as it is logged.
+- Tracing, validation and the transaction are pipeline behaviors, one for each concern. The span says who sent the request, how it ended and why it was refused.
+- Which IDs a span is about, the handler says, with one line as soon as it knows them, such as `Activity.Current.TagVideo(video)`. Messages carry nothing for telemetry, and the domain knows nothing of it.
+- A refusal's message never repeats what was sent, as it is recorded.
 
 ## Names
 

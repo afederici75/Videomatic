@@ -23,31 +23,20 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
         await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
 
         var span = Assert.Single(HandlerSpans("LogVideoCreatedHandler"));
-        Assert.Equal(id.Value, span.GetTagItem("VideoId"));
-        Assert.Equal("BaOAjmj1Sdk", span.GetTagItem("YouTube"));
+        Assert.Equal(id.Value, span.GetTagItem("videomatic.video.id"));
+        Assert.Equal("BaOAjmj1Sdk", span.GetTagItem("videomatic.video.provider_id"));
         Assert.Equal(ActivityStatusCode.Unset, span.Status);
     }
 
     [Fact]
-    public async Task Each_handler_is_logged_when_it_starts_and_when_it_finishes()
+    public async Task Publishing_an_event_logs_nothing_while_all_goes_well()
     {
-        var id = await AddAsync(NewVideo());
+        await AddAsync(NewVideo());
 
         await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
 
-        var entries = Logs.Entries
-            .Where(entry => entry.Category.EndsWith(".TelemetryNotificationPublisher", StringComparison.Ordinal))
-            .ToList();
-        Assert.Collection(
-            entries,
-            started => Assert.StartsWith("Started LogVideoCreatedHandler (", started.Message),
-            finished => Assert.StartsWith("Finished LogVideoCreatedHandler in ", finished.Message));
-        Assert.All(entries, entry =>
-        {
-            Assert.Contains(new KeyValuePair<string, object?>("VideoId", id.Value), entry.Values);
-            Assert.Contains(new KeyValuePair<string, object?>("YouTube", "BaOAjmj1Sdk"), entry.Values);
-            Assert.Contains(new KeyValuePair<string, object?>("EventName", "VideoCreatedEvent"), entry.Values);
-        });
+        Assert.DoesNotContain(
+            Logs.Entries, entry => entry.Category.StartsWith("Videomatic.SharedKernel.", StringComparison.Ordinal));
     }
 
     [Fact]
