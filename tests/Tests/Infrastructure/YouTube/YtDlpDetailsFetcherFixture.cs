@@ -119,6 +119,18 @@ public sealed class YtDlpDetailsFetcherFixture(PostgresContainer postgres) : Api
     }
 
     [Theory]
+    [InlineData("printf '\\nERROR: Interrupted by user\\n' >&2\nexit 1")]
+    [InlineData("kill -INT $$\nsleep 5")]
+    public async Task A_program_stopped_by_ctrl_c_is_unavailable(string script)
+    {
+        await WriteProgramAsync(script);
+
+        var result = await FetchAsync();
+
+        Assert.Equal(ResultStatus.Unavailable, result.Status);
+    }
+
+    [Theory]
     [InlineData("<html>")]
     [InlineData("[]")]
     [InlineData("""{"channel": "Someone"}""")]

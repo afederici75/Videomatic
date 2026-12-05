@@ -7,7 +7,7 @@ using Videomatic.SharedKernel.CQRS;
 
 namespace Videomatic.Tests.Application.Videos;
 
-public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTest(postgres)
+public sealed class JobWorkerFixture(PostgresContainer postgres) : ApiTest(postgres)
 {
     private readonly StoppedClock _clock = new();
 
@@ -213,7 +213,7 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
         var attempts = Logs.Entries
             .Where(entry => entry.Message.Contains($" {job}", StringComparison.Ordinal)
                 && entry.Message.Contains("ttempt ", StringComparison.Ordinal)
-                && entry.Category.EndsWith("DetailsJobWorker", StringComparison.Ordinal))
+                && entry.Category.Contains("JobWorker", StringComparison.Ordinal))
             .ToList();
         Assert.Equal(
             [LogLevel.Information, LogLevel.Warning, LogLevel.Information, LogLevel.Information],

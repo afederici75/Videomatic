@@ -186,6 +186,9 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         RegisterDomainEvent(new JobReleasedEvent(Id, ProviderVideoId, job.Id));
     }
 
+    /// <summary>The state in which a Video calls for that kind of Job, the only one it may be claimed in.</summary>
+    public static VideoState StateCallingFor(JobKind kind) => ClaimableIn.Single(pair => pair.Value == kind).Key;
+
     private static readonly IReadOnlyList<JobKind> ImportKinds =
         [JobKind.Details, JobKind.Download, JobKind.Transcription];
 

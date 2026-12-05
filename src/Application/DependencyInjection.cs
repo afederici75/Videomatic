@@ -28,5 +28,5 @@ public static class DependencyInjection
     /// repositories and the Vault.
     /// </summary>
     public static IServiceCollection AddJobWorker(this IServiceCollection services) =>
-        services.AddHostedService<DetailsJobWorker>();
+        services.AddHostedService<JobWorker<DetailsLane>>();
 }

@@ -255,6 +255,8 @@ Why: [build steps](https://github.com/afederici75/Videomatic/issues/12), [testin
 **Step 2**
 - yt-dlp (2026.11.23 tested) needs a JavaScript runtime. Name it with `--js-runtimes node`; `deno` is not installed.
 - No cookies or PO token plugin are needed at one download at a time, 5 to 10 s apart, with the VPN off ([download test](https://github.com/afederici75/Videomatic/issues/14)).
+- One `JobWorker` per lane runs the Jobs. A lane names its kind, its command and the time between starts (5 s for details), so later steps add only a lane. The worker renews the claim every 20 s, saves how an attempt went again every 5 s while that fails, and hands back an attempt that a stop or Ctrl+C cut short. yt-dlp stopped by Ctrl+C says "Interrupted by user" or exits with 130. The 20 s and 5 s were picked, not measured.
+- A Job left Running holds its lane until its claim runs out, then is claimed again, or given up with "The app stopped during the last attempt." if that was its last.
 - A Failed or Deleted Video starts over on the same record. YouTube is asked first, so one it still refuses stays Failed with its old reason.
 - What yt-dlp says decides whether a Job gives up at once: private, removed, "Video unavailable", age sign-in, members only, paid, blocked in this country, and live events not yet begun. A bot check, and anything that says "try again later", is not among them. The words were taken from yt-dlp's messages, not from tries against YouTube.
 - An unmounted Vault must never look like an empty one, so a folder counts as the Vault only while it holds `.obsidian`.

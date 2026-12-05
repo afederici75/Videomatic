@@ -8,7 +8,7 @@ using Videomatic.Domain.Videos.ValueObjects;
 namespace Videomatic.Tests.Application.Videos;
 
 [Collection(AloneCollection.Name)]
-public sealed class DetailsJobWorkerTraceFixture(PostgresContainer postgres) : ApiTest(postgres)
+public sealed class JobWorkerTraceFixture(PostgresContainer postgres) : ApiTest(postgres)
 {
     private const string Notes = "Videomatic/Videos";
 

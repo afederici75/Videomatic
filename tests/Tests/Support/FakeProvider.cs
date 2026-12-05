@@ -35,6 +35,12 @@ public sealed class FakeProvider : IVideoDetailsFetcher
     /// <summary>The next question gets no details, for the reason given, as when YouTube cannot be reached.</summary>
     public void FailsNext(string reason) => _next.Enqueue(_ => Task.FromResult<Result<VideoDetails>>(Result.Error(reason)));
 
+    /// <summary>
+    /// The next question is cut short, as when Ctrl+C reaches the Provider's program before the app.
+    /// </summary>
+    public void InterruptedNext() =>
+        _next.Enqueue(_ => Task.FromResult<Result<VideoDetails>>(Result.Unavailable("Interrupted by user")));
+
     /// <summary>The next question is answered when the test says so.</summary>
     public TaskCompletionSource<Result<VideoDetails>> HoldsNext()
     {

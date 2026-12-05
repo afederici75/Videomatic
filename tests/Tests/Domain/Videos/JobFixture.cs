@@ -72,6 +72,21 @@ public sealed class JobFixture
     }
 
     [Fact]
+    public void A_job_has_attempts_left_until_it_claims_its_third()
+    {
+        Assert.True(JobOf(Claimed(attempt: 2), JobKind.Details).HasAttemptsLeft);
+        Assert.False(JobOf(Claimed(attempt: 3), JobKind.Details).HasAttemptsLeft);
+    }
+
+    [Theory]
+    [InlineData(JobKind.Details, VideoState.Submitted)]
+    [InlineData(JobKind.Download, VideoState.DetailsFetched)]
+    [InlineData(JobKind.Transcription, VideoState.AudioDownloaded)]
+    [InlineData(JobKind.Delete, VideoState.Deleting)]
+    public void Each_kind_of_job_is_called_for_in_one_state(JobKind kind, VideoState state) =>
+        Assert.Equal(state, Video.StateCallingFor(kind));
+
+    [Fact]
     public void A_job_whose_last_attempt_never_finished_is_not_claimed_again()
     {
         var video = Claimed(attempt: 3);

@@ -12,7 +12,8 @@ namespace Videomatic.Infrastructure.YouTube;
 /// <summary>
 /// Asks YouTube about a video with the <c>yt-dlp</c> program. A video that is live, or not yet started, is
 /// answered with an invalid result. A failure of the program is forbidden if YouTube will never give the
-/// video, such as a private or removed one, and otherwise an error; either says what the program said.
+/// video, such as a private or removed one; unavailable if Ctrl+C stopped it; and otherwise an error. Each
+/// says what the program said.
 /// </summary>
 internal sealed partial class YtDlpDetailsFetcher(IOptions<YtDlpOptions> options) : IVideoDetailsFetcher
 {
@@ -58,6 +59,11 @@ internal sealed partial class YtDlpDetailsFetcher(IOptions<YtDlpOptions> options
             }
 
             var reason = Reason(error, process.ExitCode);
+            if (WasInterrupted(reason, process.ExitCode))
+            {
+                return Result.Unavailable(reason);
+            }
+
             return IsLasting(reason) ? Result.Forbidden(reason) : Result.Error(reason);
         }
     }
@@ -150,6 +156,13 @@ internal sealed partial class YtDlpDetailsFetcher(IOptions<YtDlpOptions> options
         video.TryGetProperty(DurationField, out var duration) && duration.ValueKind == JsonValueKind.Number
             ? TimeSpan.FromSeconds(Math.Round(duration.GetDouble()))
             : null;
+
+    // What yt-dlp says when Ctrl+C reaches it, and the exit code of a program the signal stopped outright.
+    private const string InterruptedByUser = "Interrupted by user";
+    private const int StoppedByCtrlC = 130;
+
+    private static bool WasInterrupted(string reason, int exitCode) =>
+        exitCode == StoppedByCtrlC || reason.Contains(InterruptedByUser, StringComparison.Ordinal);
 
     // What YouTube says of a video it will never give, as yt-dlp passes it on. Anything else may pass, such
     // as a bot check or a lost connection.

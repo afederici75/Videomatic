@@ -34,6 +34,9 @@ public sealed class Job : Entity<JobId>, ITraceable
     /// <summary>Why the last attempt failed.</summary>
     public string? LastError { get; private set; }
 
+    /// <summary>Whether another attempt may be claimed. The Delete is never given up, so it always has one.</summary>
+    public bool HasAttemptsLeft => Kind == JobKind.Delete || Attempts < ImportAttempts;
+
     /// <summary>The span the Job was added in, which every attempt at it carries on from.</summary>
     public string? TraceParent { get; private set; }
 
@@ -184,8 +187,6 @@ public sealed class Job : Entity<JobId>, ITraceable
     private static readonly IReadOnlyList<TimeSpan> RetryDelays =
         [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)];
 
-    // The Delete is never given up, so it has no last attempt.
-    private bool HasAttemptsLeft => Kind == JobKind.Delete || Attempts < ImportAttempts;
 
     // Each state, and the states it can be entered from. Only ChangeState reads it.
     private static readonly IReadOnlyDictionary<JobState, IReadOnlyList<JobState>> AllowedFrom =
