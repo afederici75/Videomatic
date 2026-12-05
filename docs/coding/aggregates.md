@@ -192,7 +192,7 @@ Nothing of a Deleted `Video` is kept, so submitting it again imports it as a new
 
 A soft delete keeps the row and marks it deleted with a flag. It is often used to undo a mistake or to keep an audit trail. It has costs: every query must leave the marked rows out, and a unique index must allow for them.
 
-When the business needs to keep something, it is often not a deletion at all but a state with a name of its own, such as an order that is Cancelled or a product that is Discontinued. Such a state is part of the model, with its own rules and events, and is not a delete. We use no soft deletes: a video the person does not want back is taken out of its YouTube playlist, not remembered as deleted.
+When the business needs to keep something, it is often not a deletion at all but a state with a name of its own, such as an order that is Cancelled or a product that is Discontinued. Such a state is part of the model, with its own rules and events, and is not a delete. We use no soft deletes: a video the person does not want back is taken out of its YouTube playlist, not remembered as deleted. What is kept in the Vault, such as a `Hook`, needs none either: Obsidian's trash and its file recovery already bring back a page removed or spoiled by mistake.
 
 ## Shape
 
