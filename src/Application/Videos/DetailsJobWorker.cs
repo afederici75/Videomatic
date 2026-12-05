@@ -8,7 +8,7 @@ namespace Videomatic.Application.Videos;
 
 /// <summary>
 /// Runs the details Jobs in the background, one at a time: claims the next through its Video, sends its
-/// command, and records on the Job an attempt that failed. Each starts a while after the one before it
+/// command, and records on the Job an attempt that failed, giving up at once if the command was forbidden. Each starts a while after the one before it
 /// started, so that the Provider is not asked too often.
 /// </summary>
 internal sealed class DetailsJobWorker(
@@ -90,14 +90,15 @@ internal sealed class DetailsJobWorker(
         var providerVideoId = video.ProviderVideoId.Value;
         var started = _timeProvider.GetTimestamp();
         _logger.LogAttemptStarted(job.Attempts, job.Id, video.Id, provider, providerVideoId);
-        if (await AttemptAsync(video.Id, cancellationToken) is not { } error)
+        var result = await AttemptAsync(video.Id, cancellationToken);
+        if (result.IsSuccessful())
         {
             _logger.LogAttemptFinished(job.Attempts, job.Id, video.Id, provider, providerVideoId, Elapsed(started));
             return;
         }
 
-        span?.SetStatus(ActivityStatusCode.Error, error);
-        await RecordFailureAsync(video.Id, error, Elapsed(started), cancellationToken);
+        span?.SetStatus(ActivityStatusCode.Error, result.RefusalMessage());
+        await RecordFailureAsync(video.Id, result, Elapsed(started), cancellationToken);
     }
 
     // Null if no Job is to be run now.
@@ -109,32 +110,40 @@ internal sealed class DetailsJobWorker(
 
     private static Job DetailsJob(Video video) => video.Jobs.Single(job => job.Kind == JobKind.Details);
 
-    // Makes one attempt. Why it failed, or null if it did not.
-    private async Task<string?> AttemptAsync(VideoId videoId, CancellationToken cancellationToken)
+    // Makes one attempt. A crash is an error, as any other failure that may pass.
+    private async Task<Result> AttemptAsync(VideoId videoId, CancellationToken cancellationToken)
     {
         await using var scope = _scopes.CreateAsyncScope();
         var sender = scope.ServiceProvider.GetRequiredService<ISender>();
         try
         {
-            var result = await sender.Send(new FetchDetailsCommand(videoId), cancellationToken);
-            return result.IsSuccessful() ? null : result.RefusalMessage();
+            return await sender.Send(new FetchDetailsCommand(videoId), cancellationToken);
         }
         catch (Exception exception) when (!exception.IsStoppingFor(cancellationToken))
         {
             // The command's own log line holds the whole of it.
-            return exception.GetBaseException().Message;
+            return Result.Error(exception.GetBaseException().Message);
         }
     }
 
     // In a scope of its own, so that nothing the failed attempt changed is saved.
     private async Task RecordFailureAsync(
-        VideoId videoId, string error, long elapsedMilliseconds, CancellationToken cancellationToken)
+        VideoId videoId, Result failure, long elapsedMilliseconds, CancellationToken cancellationToken)
     {
         await using var scope = _scopes.CreateAsyncScope();
         var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
         var video = await videos.GetByIdAsync(videoId, cancellationToken)
             ?? throw new InvalidOperationException($"Video {videoId} was claimed and cannot be found.");
-        video.JobAttemptFailed(JobKind.Details, error, _timeProvider);
+        var error = failure.RefusalMessage();
+        if (failure.Status == ResultStatus.Forbidden)
+        {
+            video.JobGaveUp(JobKind.Details, error, _timeProvider);
+        }
+        else
+        {
+            video.JobAttemptFailed(JobKind.Details, error, _timeProvider);
+        }
+
         LogFailure(video, error, elapsedMilliseconds);
         await videos.UpdateAsync(video, cancellationToken);
     }

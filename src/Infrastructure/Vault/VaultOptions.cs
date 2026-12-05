@@ -28,4 +28,7 @@ internal sealed class VaultOptions
 
     /// <summary>Where a file of that name in the folder for the Video notes is, from the Vault's root.</summary>
     public NoteLocation LocationOfNote(string fileName) => new($"{Folder}/{NotesFolder}/{fileName}");
+
+    /// <summary>The full path of a note, from where it is in the Vault.</summary>
+    public string PathOf(NoteLocation noteLocation) => System.IO.Path.Combine(Path, noteLocation.Value);
 }

@@ -25,6 +25,25 @@ internal sealed class ObsidianVault(IOptions<VaultOptions> options) : IVault
         }
     }
 
+    public Task<Result> RemoveNoteAsync(NoteLocation noteLocation, CancellationToken cancellationToken)
+    {
+        try
+        {
+            // Saying nothing if the note is already gone.
+            File.Delete(_options.Value.PathOf(noteLocation));
+            return Task.FromResult(Result.Success());
+        }
+        catch (DirectoryNotFoundException)
+        {
+            // Its folder went with it.
+            return Task.FromResult(Result.Success());
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Task.FromResult(Result.Error(exception.Message));
+        }
+    }
+
     // A copy is written before the note is removed, so that a stop in between leaves an extra old note
     // rather than none.
     private static async Task SetAsideOldNotesAsync(

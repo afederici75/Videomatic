@@ -37,4 +37,7 @@ internal static partial class VideoEventHandlerLogging
 
     [LoggerMessage(LogLevel.Information, "Job {JobId} of Video {VideoId} ({Provider} {ProviderVideoId}) was released")]
     public static partial void LogJobReleased(this ILogger logger, JobId jobId, VideoId videoId, Provider provider, string providerVideoId);
+
+    [LoggerMessage(LogLevel.Information, "Video {VideoId} was not failed, as it is {State} and its Import did not stop there")]
+    public static partial void LogFailingNotWanted(this ILogger logger, VideoId videoId, VideoState state);
 }

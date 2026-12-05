@@ -67,6 +67,44 @@ public sealed class YtDlpDetailsFetcherFixture(PostgresContainer postgres) : Api
     [InlineData(
         "WARNING: Something else\nERROR: [youtube] BaOAjmj1Sdk: Video unavailable.\nIt was removed.",
         "Video unavailable. It was removed.")]
+    [InlineData(
+        "ERROR: [youtube] BaOAjmj1Sdk: Video unavailable. This video has been removed by the uploader",
+        "Video unavailable. This video has been removed by the uploader")]
+    [InlineData(
+        "ERROR: [youtube] BaOAjmj1Sdk: This video is no longer available because the YouTube account associated with this video has been terminated.",
+        "This video is no longer available because the YouTube account associated with this video has been terminated.")]
+    [InlineData(
+        "ERROR: [youtube] BaOAjmj1Sdk: Sign in to confirm your age. This video may be inappropriate for some users.",
+        "Sign in to confirm your age. This video may be inappropriate for some users.")]
+    [InlineData(
+        "ERROR: [youtube] BaOAjmj1Sdk: Join this channel to get access to members-only content like this video, and other exclusive perks.",
+        "Join this channel to get access to members-only content like this video, and other exclusive perks.")]
+    [InlineData(
+        "ERROR: [youtube] BaOAjmj1Sdk: This video requires payment to watch.",
+        "This video requires payment to watch.")]
+    [InlineData(
+        "ERROR: [youtube] BaOAjmj1Sdk: Video unavailable. The uploader has not made this video available in your country",
+        "Video unavailable. The uploader has not made this video available in your country")]
+    [InlineData(
+        "ERROR: [youtube] BaOAjmj1Sdk: This live event will begin in 3 hours.",
+        "This live event will begin in 3 hours.")]
+    [InlineData(
+        "ERROR: [youtube] BaOAjmj1Sdk: Premieres in 2 days",
+        "Premieres in 2 days")]
+    public async Task A_video_the_provider_will_never_give_is_forbidden(string error, string reason)
+    {
+        await WriteProgramAsync($"cat >&2 <<'END'\n{error}\nEND\nexit 1");
+
+        var result = await FetchAsync();
+
+        Assert.Equal(ResultStatus.Forbidden, result.Status);
+        Assert.Equal(reason, Assert.Single(result.Errors));
+    }
+
+    [Theory]
+    [InlineData(
+        "ERROR: [youtube] BaOAjmj1Sdk: Sign in to confirm you’re not a bot. Use --cookies-from-browser",
+        "Sign in to confirm you’re not a bot. Use --cookies-from-browser")]
     [InlineData("ERROR: Unable to download webpage", "Unable to download webpage")]
     [InlineData("Traceback (most recent call last):\nKeyError: 'title'", "KeyError: 'title'")]
     [InlineData("", "yt-dlp stopped with exit code 1.")]

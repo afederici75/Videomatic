@@ -74,7 +74,7 @@ public sealed class EventHandlerFixture(PostgresContainer postgres) : OutboxTest
         // Other apps running in the test process share the source, so only this run's are told apart by running alone.
         var handlers = Traces.Spans.Where(span => span.Source.Name == ApplicationTelemetry.Name
             && span.OperationName.EndsWith("Handler", StringComparison.Ordinal)).ToList();
-        Assert.Equal(12, handlers.Select(span => span.OperationName).Distinct().Count());
+        Assert.Equal(13, handlers.Select(span => span.OperationName).Distinct().Count());
         Assert.All(handlers, span => Assert.Equal(
             [id.Value, "BaOAjmj1Sdk"],
             new[] { "videomatic.video.id", "videomatic.video.provider_id" }.Select(span.GetTagItem)));

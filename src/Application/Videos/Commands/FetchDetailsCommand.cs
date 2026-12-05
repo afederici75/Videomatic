@@ -2,7 +2,8 @@ namespace Videomatic.Application.Videos.Commands;
 
 /// <summary>
 /// The work of a Video's details Job: asks the Provider about the video and puts what it says in a new
-/// Video note. A Video no longer Submitted is left as it is.
+/// Video note. A Video no longer Submitted is left as it is. A video the Provider will never give, or
+/// cannot be imported as it stands, is forbidden, so that the Job gives up at once.
 /// </summary>
 public sealed record FetchDetailsCommand(VideoId VideoId) : ICommand<Result>
 {
@@ -36,7 +37,9 @@ public sealed record FetchDetailsCommand(VideoId VideoId) : ICommand<Result>
             var details = await _fetcher.FetchAsync(video.ProviderVideoId, cancellationToken);
             if (!details.IsSuccessful())
             {
-                return Result.Error(details.RefusalMessage());
+                return details.Status is ResultStatus.Forbidden or ResultStatus.Invalid
+                    ? Result.Forbidden(details.RefusalMessage())
+                    : Result.Error(details.RefusalMessage());
             }
 
             var note = await _vault.CreateNoteAsync(video.ProviderVideoId, details.Value, cancellationToken);

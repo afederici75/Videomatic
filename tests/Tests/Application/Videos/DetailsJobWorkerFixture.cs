@@ -88,6 +88,31 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
     }
 
     [Fact]
+    public async Task A_video_youtube_will_never_give_fails_on_its_first_attempt()
+    {
+        YouTube.ForbidsNext("Private video. Sign in if you've been granted access to this video");
+        var id = await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), _clock));
+
+        var video = await WaitForAsync(id, video => video.State == VideoState.Failed);
+
+        Assert.Equal((JobState.Failed, 1), (Details(video).State, Details(video).Attempts));
+        Assert.Equal("Private video. Sign in if you've been granted access to this video", video.FailureReason);
+        Assert.Single(YouTube.Asked);
+    }
+
+    [Fact]
+    public async Task A_video_gone_live_since_it_was_added_fails_on_its_first_attempt()
+    {
+        YouTube.RefusesNext("Cannot add a live video.");
+        var id = await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), _clock));
+
+        var video = await WaitForAsync(id, video => video.State == VideoState.Failed);
+
+        Assert.Equal((JobState.Failed, 1), (Details(video).State, Details(video).Attempts));
+        Assert.Equal("Cannot add a live video.", video.FailureReason);
+    }
+
+    [Fact]
     public async Task The_next_video_starts_five_seconds_after_the_one_before_started()
     {
         await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), _clock));

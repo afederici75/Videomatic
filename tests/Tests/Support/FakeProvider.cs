@@ -25,6 +25,10 @@ public sealed class FakeProvider : IVideoDetailsFetcher
     public void Answers(VideoDetails details) => _otherwise = _ => details;
 
     /// <summary>The next question is refused for good, as for a private video.</summary>
+    public void ForbidsNext(string reason) =>
+        _next.Enqueue(_ => Task.FromResult<Result<VideoDetails>>(Result.Forbidden(reason)));
+
+    /// <summary>The next question is refused as the video stands now, as for a live one.</summary>
     public void RefusesNext(string reason) =>
         _next.Enqueue(_ => Task.FromResult<Result<VideoDetails>>(Result.Invalid(new ValidationError(reason))));
 

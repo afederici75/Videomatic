@@ -1,7 +1,49 @@
+using Microsoft.Extensions.DependencyInjection;
+using Videomatic.Domain.Videos;
+using Videomatic.Domain.Videos.Enumerations;
+using Videomatic.Domain.Videos.ValueObjects;
+using Videomatic.SharedKernel.CQRS;
+
 namespace Videomatic.Tests.Api.Videos;
 
 public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest(postgres)
 {
+    private readonly StoppedClock _clock = new();
+
+    [Fact]
+    public async Task A_failed_video_submitted_again_starts_over_and_shows_nothing_of_its_failure()
+    {
+        var id = await AddFailedAsync();
+        using var client = App.CreateClient(AccessToken);
+
+        var response = await client.PostAsJsonAsync("/videos", new { address = "BaOAjmj1Sdk" }, Cancellation);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var submitted = await response.Content.ReadFromJsonAsync<SubmitVideoResponse>(Cancellation);
+        Assert.Equal((id, "Submitted"), (submitted!.Id, submitted.State));
+        var video = await ReadAsync(id);
+        Assert.Equal((VideoState.Submitted, null), (video.State, video.FailureReason));
+        Assert.All(video.Jobs, job => Assert.Equal(
+            (JobState.Waiting, 0, null), (job.State, job.Attempts, job.LastError)));
+        Assert.Equal(["BaOAjmj1Sdk"], YouTube.Asked);
+    }
+
+    [Fact]
+    public async Task A_failed_video_youtube_still_refuses_is_refused_and_stays_failed()
+    {
+        var id = await AddFailedAsync();
+        YouTube.ForbidsNext("Private video.");
+        using var client = App.CreateClient(AccessToken);
+
+        var response = await client.PostAsJsonAsync("/videos", new { address = "BaOAjmj1Sdk" }, Cancellation);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(Cancellation);
+        Assert.Equal("Could not add this video: Private video.", problem!.Detail);
+        var video = await ReadAsync(id);
+        Assert.Equal((VideoState.Failed, "Removed by the uploader."), (video.State, video.FailureReason));
+    }
+
     [Fact]
     public async Task A_submitted_video_is_listed_as_submitted()
     {
@@ -200,5 +242,24 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(Cancellation);
         Assert.Equal("Only YouTube addresses and IDs are accepted.", problem!.Detail);
         Assert.Empty((await client.GetFromJsonAsync<VideoListItem[]>("/videos", Cancellation))!);
+    }
+
+    private async Task<VideoId> AddFailedAsync()
+    {
+        var id = await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), _clock));
+        await ChangeAsync(id, video =>
+        {
+            video.JobClaimed(JobKind.Details, _clock);
+            video.JobGaveUp(JobKind.Details, "Removed by the uploader.", _clock);
+            video.Failed();
+        });
+        return id;
+    }
+
+    private async Task<Video> ReadAsync(VideoId id)
+    {
+        await using var scope = App.Services.CreateAsyncScope();
+        var videos = scope.ServiceProvider.GetRequiredService<IReadRepository<Video>>();
+        return (await videos.GetByIdAsync(id, Cancellation))!;
     }
 }
