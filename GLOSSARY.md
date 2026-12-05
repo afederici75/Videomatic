@@ -13,7 +13,7 @@ The Obsidian vault an Install writes its notes into.
 _Avoid_: Library folder
 
 **Video**:
-An online video an Install has been asked to keep, from the moment its address is submitted. Once it is Deleted, only its record is kept.
+An online video an Install has been asked to keep, from the moment its address is submitted. Once it is Deleted, nothing of it is kept, so submitting it again imports it as a new Video.
 _Avoid_: Entry
 
 **Provider**:
@@ -54,7 +54,7 @@ _Avoid_: Remove, forget, cancel
 The state of a Video whose Delete is still under way. It cannot be submitted again until the Delete has finished.
 
 **Deleted**:
-The state of a Video whose Delete has finished. Nothing brings it back unless the person submits it again.
+What a Video is once its Delete has finished: gone, record and all. Submitting it again, or a playlist that still holds it, imports it as a new Video.
 
 **Check**:
 Looking for Video notes that are gone from the Vault, and Deleting those Videos. The person asks for it, and the Install also does it by itself every so often.

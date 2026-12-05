@@ -51,7 +51,7 @@ public sealed class Job : Entity<JobId>, ITraceable
         };
     }
 
-    internal void BecameNext(DateTimeOffset now)
+    internal void ScheduleNext(DateTimeOffset now)
     {
         if (State != JobState.Waiting)
         {

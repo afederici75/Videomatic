@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.Enumerations;
 using Videomatic.Domain.Videos.Events;
@@ -214,19 +215,20 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     }
 
     [Fact]
-    public async Task A_delete_adds_its_job_and_a_finished_one_leaves_none()
+    public async Task A_delete_adds_its_job_and_a_finished_one_removes_the_video_with_its_jobs()
     {
         var id = await AddAsync(Video.Create(ProviderId, _clock));
 
         await ChangeAsync(id, video => video.Deleting(_clock));
         Assert.Equal(4, (await ReadAsync(id)).Jobs.Count);
-        await ChangeAsync(id, video =>
+        await RemoveAsync(id, video =>
         {
             video.JobClaimed(JobKind.Delete, _clock);
             video.Deleted();
         });
 
-        Assert.Empty((await ReadAsync(id)).Jobs);
+        Assert.Null(await FindAsync(id));
+        Assert.Equal(0L, await CountJobsAsync());
     }
 
     [Fact]
@@ -501,6 +503,15 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
 
     private async Task<Job> ReadJobAsync(VideoId id, JobKind kind) =>
         (await ReadAsync(id)).Jobs.Single(job => job.Kind == kind);
+
+    // Read from the table, as a Job is never loaded without its Video.
+    private async Task<long> CountJobsAsync()
+    {
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync(Cancellation);
+        await using var command = new NpgsqlCommand("""SELECT COUNT(*) FROM "Jobs" """, connection);
+        return (long)(await command.ExecuteScalarAsync(Cancellation))!;
+    }
 
     private async Task<Video> ReadAsync(VideoId id)
     {

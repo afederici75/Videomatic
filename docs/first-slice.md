@@ -10,8 +10,8 @@ This page says what is true now. Where an older ticket says otherwise, this page
 
 - Only openly shared YouTube videos. Other addresses are rejected.
 - Submitting a new Video asks YouTube about it first, which takes a few seconds and is one of two requests for a good video, as the details Job asks again. Nothing is saved, and no Job starts, if the video is live, scheduled or still processing, or if `yt-dlp` fails for any reason (private, removed, age-restricted or blocked videos, no connection, a bot check, a rate limit). The person is told why: for a live video the app says so, and for a failure it shows what `yt-dlp` said. A known Video is refused as a duplicate without asking.
-- A Video exists from the moment its address is submitted. It is Submitted, then Details fetched once they are in its note, then Audio downloaded, then Ready; or its Import stops and it is Failed. A Delete takes it through Deleting to Deleted.
-- Submitting a new, Failed or Deleted Video starts its Import from the beginning. A known one keeps its record. Submitting one whose Import is under way, or that is Ready, by its ID or in any link style, is refused as a duplicate and changes nothing, unless its note is gone (below). Submitting a Deleting one is always refused.
+- A Video exists from the moment its address is submitted. It is Submitted, then Details fetched once they are in its note, then Audio downloaded, then Ready; or its Import stops and it is Failed. A Delete takes it through Deleting, and then removes it.
+- Submitting a new or Failed Video starts its Import from the beginning, and a Deleted one is new again. A known one keeps its record. Submitting one whose Import is under way, or that is Ready, by its ID or in any link style, is refused as a duplicate and changes nothing, unless its note is gone (below). Submitting a Deleting one is always refused.
 - Three Jobs import a Video, in order: details, audio download, transcription. A fourth kind Deletes it. Each kind has its own lane, running one at a time.
 - A Video gets its three import Jobs when it is submitted, and has at most one Job of each kind. Only the one its state calls for runs.
 - A Job is Waiting, Running, Succeeded, Failed or Stopped. An Import Job has 3 attempts with growing delays, so a short loss of the connection fails nothing. Private, removed and still-live videos fail at once.
@@ -28,10 +28,10 @@ Why: [domain model](https://github.com/afederici75/Videomatic/issues/9), [what t
 - Asked for by `videomatic delete`, by the Delete or Abort button, or by removing the note. It works while the Import is under way, and while the Video is Ready or Failed.
 - The typed command and the Delete button ask first. Abort acts at once.
 - A Delete that cannot reach the Vault or the media folder is refused and changes nothing.
-- Otherwise the Video is saved as Deleting, which stops its Import Jobs. Its delete Job then stops any work still running, removes the note and the audio, and marks the Video Deleted. What is already gone counts as removed.
+- Otherwise the Video is saved as Deleting, which stops its Import Jobs. Its delete Job then stops any work still running, removes the note and the audio, and removes the Video's record. What is already gone counts as removed.
 - A part that fails is run again, with no limit on attempts and also after a restart, until the Delete has finished. Nothing is put back, and the person never has to ask again. Meanwhile the Video shows Deleting and why.
 - The note is removed for good: the app keeps no copy and moves it to no trash. Links to it are left alone.
-- A Deleted Video keeps only its record: the Provider's ID, the state, where its note was, and who changed it and when. Nothing brings it back unless the person submits it again.
+- Nothing of a Deleted Video is kept, not even its record. Submitting it again, or a playlist that still holds it, imports it as a new Video.
 
 Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32), [why the database changes first and last](adr/0004-deletes-finish-by-themselves.md).
 
@@ -49,7 +49,7 @@ Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32
 ### A note that is gone
 
 - Removing a Video note Deletes the Video. A note that was deleted, is in the trash, or lost its ID property is gone. A moved or renamed one is not.
-- A Video has a note to lose from when the details Job writes it. Failed, Deleting and Deleted Videos are not looked at.
+- A Video has a note to lose from when the details Job writes it. Failed and Deleting Videos are not looked at.
 - The app does not watch the Vault. It looks:
   - on `videomatic check`;
   - in an automatic check, every hour by default, first an hour after the app starts;
@@ -74,8 +74,8 @@ Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32
 | Command | What it does |
 |---|---|
 | `videomatic login <app address>` | asks for the Access token without showing it, once per machine |
-| `videomatic add <video>` | imports a new, Failed or Deleted Video and shows progress; refused for one whose Import is under way, or that is Ready or Deleting, and for one YouTube gives no details for, with the reason |
-| `videomatic list` | every Video not Deleted, with its state, and why it failed, waits or is still Deleting |
+| `videomatic add <video>` | imports a new or Failed Video and shows progress; refused for one whose Import is under way, or that is Ready or Deleting, and for one YouTube gives no details for, with the reason |
+| `videomatic list` | every Video, with its state, and why it failed, waits or is still Deleting |
 | `videomatic delete <video>` | asks first, then Deletes; `--yes` skips the question |
 | `videomatic check` | shows the Videos whose note is gone, asks, then Deletes them; `--yes` skips the question |
 
@@ -97,7 +97,7 @@ Plain HTTP on the local network. Every endpoint needs the Access token.
 | `GET /videos` | `list`, Import page |
 | `GET /videos?video=<YouTube ID or address>` | `delete`, progress box |
 | `GET /videos/{id}` | progress in `add` |
-| `DELETE /videos/{id}` | `delete`, Delete and Abort buttons; does nothing if Deleting or Deleted |
+| `DELETE /videos/{id}` | `delete`, Delete and Abort buttons; does nothing if Deleting or already gone |
 
 - A refused request answers with problem details and the reason: 400 for what names no video, 409 for adding one whose Import is under way, or that is Ready or Deleting. Adding a video YouTube gives no details for is a 400 with the reason.
 - A Video carries its ID, the Provider's ID, address, title once known, state, the reason when it failed, waits or is still Deleting, and its Jobs with state, progress, attempt, duration and error.
@@ -155,7 +155,7 @@ A Video changes only through these. Any other change throws. Events carry the `V
 | `Transcribed()` | Audio downloaded, with the transcription Job Running | Ready | `VideoTranscribedEvent` | | transcription succeeds |
 | `Failed()` | Submitted, Details fetched, Audio downloaded, with a Failed Job | Failed | `VideoFailedEvent` | keeps that Job's error as the reason, forgets the note location | stops the Waiting ones |
 | `Deleting()` | Submitted, Details fetched, Audio downloaded, Ready, Failed | Deleting | `VideoDeletingEvent` | forgets the reason | stops the Waiting and Running ones, adds the delete Job |
-| `Deleted()` | Deleting, with the delete Job Running | Deleted | `VideoDeletedEvent` | keeps the note location | drops them all |
+| `Deleted()` | Deleting, with the delete Job Running | none: it is removed in the same save | `VideoDeletedEvent` | | removed with it |
 
 A Job holds its kind (details, download, transcription or Delete), state, attempts, earliest next start, lease, start time, duration, progress and last error. The kind is its lane, and the app picks the command from it. Only its `Video` changes it, and only these ways:
 
@@ -203,7 +203,7 @@ The details command creates the note and the transcription command adds the Tran
 - A claim is a lease of about 1 minute, renewed while the work runs. A unique index allows one Running Job per lane.
 - The worker gives up a Job whose lease expired on the last attempt. The delete Job has no last attempt.
 - Keep retrying the save of a finished Job while the database is away.
-- The database record exists before anything is made elsewhere, and says Deleting before anything is removed, and Deleted only afterwards ([decision](adr/0004-deletes-finish-by-themselves.md)).
+- The database record exists before anything is made elsewhere, and says Deleting before anything is removed, and is removed only afterwards ([decision](adr/0004-deletes-finish-by-themselves.md)).
 - Repeats are harmless through, in order: state checks, unique keys, and files written under a temporary name then renamed.
 - Background work runs in a scope of its own and, as there is no request to say who it is, acts as `videomatic`. Worker loops catch everything. A Job's last error is cleared on success or when its Video is submitted again.
 - Slow work must honour cancellation.
@@ -285,4 +285,4 @@ Why: [build steps](https://github.com/afederici75/Videomatic/issues/12), [testin
 
 A transcript endpoint, a configuration endpoint, HTTPS (the token travels unencrypted on the local network until then), job priority, and filters and pages for `list`.
 
-**Later slices, in no set order:** playlist syncing (it skips Deleted Videos; whether it adds Failed ones again, and how a person stops a whole playlist's Imports, are open), filters and pages for `list`, summaries, saved media, handling YouTube refusals, HTTPS, a configuration endpoint with an Obsidian setup note, Installs on one machine taking turns, access from outside the local network, trying a phone, tables in Obsidian, and installing on a home server.
+**Later slices, in no set order:** playlist syncing (it imports again a Video Deleted while the playlist still holds it; whether it adds Failed ones again, and how a person stops a whole playlist's Imports, are open), filters and pages for `list`, summaries, saved media, handling YouTube refusals, HTTPS, a configuration endpoint with an Obsidian setup note, Installs on one machine taking turns, access from outside the local network, trying a phone, tables in Obsidian, and installing on a home server.
