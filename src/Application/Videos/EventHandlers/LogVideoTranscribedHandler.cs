@@ -13,3 +13,9 @@ internal sealed class LogVideoTranscribedHandler(ILogger<LogVideoTranscribedHand
         return Task.CompletedTask;
     }
 }
+
+internal static partial class LogVideoTranscribedHandlerLogging
+{
+    [LoggerMessage(LogLevel.Information, "Video {VideoId} ({Provider} {ProviderVideoId}) has its Transcript")]
+    public static partial void LogVideoTranscribed(this ILogger logger, VideoId videoId, Provider provider, string providerVideoId);
+}

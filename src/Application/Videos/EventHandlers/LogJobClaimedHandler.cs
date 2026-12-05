@@ -14,3 +14,9 @@ internal sealed class LogJobClaimedHandler(ILogger<LogJobClaimedHandler> logger)
         return Task.CompletedTask;
     }
 }
+
+internal static partial class LogJobClaimedHandlerLogging
+{
+    [LoggerMessage(LogLevel.Information, "Job {JobId} of Video {VideoId} ({Provider} {ProviderVideoId}) started an attempt")]
+    public static partial void LogJobClaimed(this ILogger logger, JobId jobId, VideoId videoId, Provider provider, string providerVideoId);
+}

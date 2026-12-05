@@ -13,7 +13,8 @@ These hold for every type. Each kind of type also has its own guide:
 
 ## C#
 
-- One type per file. A nested `Validator` or `Handler` stays with its command or query.
+- One type per file. A nested `Validator` or `Handler` stays with its command or query, and a class's source-generated log messages go at the bottom of its file, in a class named after it, such as `ReserveStockHandlerLogging`.
+- One `…Extensions` class per aggregate in `Application`, such as `OrderExtensions`, for whatever more than one place asks of it.
 - Classes and records are `sealed` by default.
 - Give each type and member the least visibility that works. Never use `InternalsVisibleTo`: test internal code through what is public, such as by sending a command or query.
 - Primary constructors, with each dependency copied into a read-only field that refuses null, declared on one line:
@@ -25,7 +26,7 @@ These hold for every type. Each kind of type also has its own guide:
 - A method that returns a task ends in `Async`. Names a library sets stay as they are, such as `Handle`, and `ISender.Send`, which mirrors it.
 - Pass the `CancellationToken` through every call.
 - Time comes from `TimeProvider`. A point in time is a `DateTimeOffset` in UTC.
-- Log through source-generated methods.
+- Log through source-generated methods, kept with the class that logs them.
 - No magic strings or numbers.
 - An enumeration numbers its members from 0, leaving none out, and writes each number.
 - What is not meant to change is typed read-only, such as `IReadOnlyList<T>` or `IReadOnlyDictionary<TKey, TValue>`, its values too.
@@ -71,8 +72,13 @@ These hold for every type. Each kind of type also has its own guide:
     Enumerations/               EventHandlers/
     Events/                     IntegrationEvents/
     ValueObjects/               Queries/
+                                Services/
                                 Specifications/
+                                OrderExtensions.cs
+                                OrderMessages.cs
   ```
+
+- In `Application`, a feature folder holds only folders and its one extensions and messages classes. Background workers, the work of each Job, and the interfaces of what lies outside the app, such as a Provider or the Vault, go in `Services/`.
 
 - Each project registers itself in a `DependencyInjection` class, with a method such as `AddApplication`.
 - Namespaces used throughout a project go in its `GlobalUsings.cs`.

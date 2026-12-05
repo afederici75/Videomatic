@@ -13,3 +13,9 @@ internal sealed class LogVideoDeletedHandler(ILogger<LogVideoDeletedHandler> log
         return Task.CompletedTask;
     }
 }
+
+internal static partial class LogVideoDeletedHandlerLogging
+{
+    [LoggerMessage(LogLevel.Information, "Video {VideoId} ({Provider} {ProviderVideoId}) was Deleted")]
+    public static partial void LogVideoDeleted(this ILogger logger, VideoId videoId, Provider provider, string providerVideoId);
+}

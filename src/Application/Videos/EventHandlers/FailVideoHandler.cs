@@ -38,3 +38,9 @@ internal sealed class FailVideoHandler(
         await _videos.UpdateAsync(video, cancellationToken);
     }
 }
+
+internal static partial class FailVideoHandlerLogging
+{
+    [LoggerMessage(LogLevel.Information, "Video {VideoId} was not failed, as it is {State} and its Import did not stop there")]
+    public static partial void LogFailingNotWanted(this ILogger logger, VideoId videoId, VideoState state);
+}

@@ -157,7 +157,7 @@ A Video changes only through these. Any other change throws. Events carry the `V
 | `Deleting()` | Submitted, Details fetched, Audio downloaded, Ready, Failed | Deleting | `VideoDeletingEvent` | forgets the reason | stops the Waiting and Running ones, adds the delete Job |
 | `Deleted()` | Deleting, with the delete Job Running | Deleted | `VideoDeletedEvent` | keeps the note location | drops them all |
 
-A Job holds its kind (details, download, transcription or Delete), state, attempts, earliest next start, lease, start time, duration, progress and last error. The kind is its lane, and the app picks the command from it. Only its `Video` changes it, and only these ways:
+A Job holds its kind (details, download, transcription or Delete), state, attempts, earliest next start, lease, start time, duration, progress and last error. The kind is its lane, and the app picks the Job's runner from it. Only its `Video` changes it, and only these ways:
 
 | `Video` | The Job goes | Event |
 |---|---|---|
@@ -174,7 +174,7 @@ A Job holds its kind (details, download, transcription or Delete), state, attemp
 - A Job's progress is a percentage with a message, and it always has one: 0 and "Waiting" when added or waiting for another attempt, 0 and "Starting" when claimed, 100 and "Done" when it succeeds. A released Job says why it waits. One that gives up or is stopped keeps the percentage it reached.
 - Every event carries the `VideoId` and the `ProviderVideoId`, and Job events the `JobId` too. A Job being added, succeeding or stopping files no event of its own.
 
-Commands from the person: `SubmitVideoCommand`, `DeleteVideoCommand`; those of the check are named in step 6. Sent by the worker: `FetchDetailsCommand`, `DownloadAudioCommand`, `TranscribeVideoCommand`, `FinishDeleteCommand`.
+Commands only start a flow: `SubmitVideoCommand`, `DeleteVideoCommand`; those of the check are named in step 6. The work of each Job is a runner in `Videos/Services`, which the worker starts: `DetailsJobRunner`, then the download, transcription and Delete runners. What a Provider does, such as fetching details or downloading audio, is behind `IVideoProvider`, so another site such as Vimeo adds only its own provider; YouTube's is `YouTubeProvider`.
 
 | Event | What happens next |
 |---|---|
@@ -182,12 +182,12 @@ Commands from the person: `SubmitVideoCommand`, `DeleteVideoCommand`; those of t
 | `JobGaveUpEvent` | remove the note and the audio, then mark the Video Failed |
 | every other event | only logged, for now: the `Video` adds and moves its own Jobs |
 
-The details command creates the note and the transcription command adds the Transcript. The database keeps the Video's ID, Provider's ID, state, reason, note location and Jobs, with who made and changed each row; details and Transcript live only in the note. The address is not kept: it is built from the Provider's ID.
+The details runner creates the note and the transcription runner adds the Transcript. The database keeps the Video's ID, Provider's ID, state, reason, note location and Jobs, with who made and changed each row; details and Transcript live only in the note. The address is not kept: it is built from the Provider's ID.
 
 ### Queue and events
 
 - Our own outbox and Job table. No queue library or broker.
-- An event handler does no slow work and never sends a command. The worker claims a Job through its Video and sends the command for its kind. A Video and its Jobs are saved in one transaction, which writes only what changed, and always the Video's row.
+- An event handler does no slow work and never sends a command. The worker claims a Job through its Video and starts the runner for its kind, without knowing what the runner does. A Video and its Jobs are saved in one transaction, which writes only what changed, and always the Video's row.
 - The database refuses to save a Video whose state changed since it was loaded, also when only progress or a lease is being saved. So work that finishes after a Delete is thrown away. A save of Jobs that a new submission has replaced is refused too, as is the second of two Deletes or new submissions made at once. Nothing retries a refused save:
 
   | Whose save is refused | What happens |
@@ -220,7 +220,7 @@ Why: [foundation](https://github.com/afederici75/Videomatic/issues/7), [queue te
 - The shared kernel logs only what goes wrong. A log line about a Video or a Job names it in its message. An event's lines say its number, its attempt and how long that took.
 - One trace per Import, carried on outbox and Job rows. Submitting a Video again starts a new trace.
 - Each attempt to publish an event has a span of its own, under the span the event was saved in, and its handlers' spans fall inside it.
-- Each attempt at a Job has a span of its own, under the span the Job was added in, and the claim, the command and the record of a failure fall inside it. A Job saved without one starts a new trace.
+- Each attempt at a Job has a span of its own, under the span the Job was added in, and the claim, the runner's work and the record of a failure fall inside it. A Job saved without one starts a new trace.
 - Not traced: `GET` requests, queue checks, the removal of old events, lease renewals, health checks and database connection opening. Their errors are still logged.
 - Information: what an event handler says happened, and the start and finish of a Job's attempt. Warning: an attempt that will retry, a rejected request, or a Job saved without a trace. Error: a Job or an event gives up, or a crash.
 - The dashboard shows the trace, traces filtered by Video ID (such as `@videomatic.video.provider_id:BaOAjmj1Sdk`), the standard web request metrics, the metrics the steps add (such as how long Jobs waited), and health checks for the database and the Vault.
@@ -255,7 +255,7 @@ Why: [build steps](https://github.com/afederici75/Videomatic/issues/12), [testin
 **Step 2**
 - yt-dlp (2026.11.23 tested) needs a JavaScript runtime. Name it with `--js-runtimes node`; `deno` is not installed.
 - No cookies or PO token plugin are needed at one download at a time, 5 to 10 s apart, with the VPN off ([download test](https://github.com/afederici75/Videomatic/issues/14)).
-- One `JobWorker` per lane runs the Jobs. A lane names its kind, its command and the time between starts (5 s for details), so later steps add only a lane. The worker renews the claim every 20 s, saves how an attempt went again every 5 s while that fails, and hands back an attempt that a stop or Ctrl+C cut short. yt-dlp stopped by Ctrl+C says "Interrupted by user" or exits with 130. The 20 s and 5 s were picked, not measured.
+- One `JobWorker` per lane starts the Jobs. Its runner names the kind and the time between starts (5 s for details) and does the work, so later steps add only a runner. The worker renews the claim every 20 s, saves how an attempt went again every 5 s while that fails, and hands back an attempt that a stop or Ctrl+C cut short. yt-dlp stopped by Ctrl+C says "Interrupted by user" or exits with 130. The 20 s and 5 s were picked, not measured.
 - A Job left Running holds its lane until its claim runs out, then is claimed again, or given up with "The app stopped during the last attempt." if that was its last.
 - A Failed or Deleted Video starts over on the same record. YouTube is asked first, so one it still refuses stays Failed with its old reason.
 - What yt-dlp says decides whether a Job gives up at once: private, removed, "Video unavailable", age sign-in, members only, paid, blocked in this country, and live events not yet begun. A bot check, and anything that says "try again later", is not among them. The words were taken from yt-dlp's messages, not from tries against YouTube.

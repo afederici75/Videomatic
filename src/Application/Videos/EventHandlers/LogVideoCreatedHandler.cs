@@ -13,3 +13,9 @@ internal sealed class LogVideoCreatedHandler(ILogger<LogVideoCreatedHandler> log
         return Task.CompletedTask;
     }
 }
+
+internal static partial class LogVideoCreatedHandlerLogging
+{
+    [LoggerMessage(LogLevel.Information, "Video {VideoId} ({Provider} {ProviderVideoId}) was created")]
+    public static partial void LogVideoCreated(this ILogger logger, VideoId videoId, Provider provider, string providerVideoId);
+}

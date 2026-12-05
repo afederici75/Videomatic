@@ -73,6 +73,6 @@ public static class DependencyInjection
     private static void AddYouTube(this IServiceCollection services)
     {
         services.AddOptions<YtDlpOptions>().BindConfiguration(YtDlpOptions.SectionName);
-        services.AddSingleton<IVideoDetailsFetcher, YtDlpDetailsFetcher>();
+        services.AddSingleton<IVideoProvider, YouTubeProvider>();
     }
 }

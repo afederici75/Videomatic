@@ -14,3 +14,9 @@ internal sealed class LogJobAttemptFailedHandler(ILogger<LogJobAttemptFailedHand
         return Task.CompletedTask;
     }
 }
+
+internal static partial class LogJobAttemptFailedHandlerLogging
+{
+    [LoggerMessage(LogLevel.Information, "Job {JobId} of Video {VideoId} ({Provider} {ProviderVideoId}) failed an attempt")]
+    public static partial void LogJobAttemptFailed(this ILogger logger, JobId jobId, VideoId videoId, Provider provider, string providerVideoId);
+}

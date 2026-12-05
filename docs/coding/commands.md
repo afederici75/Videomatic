@@ -1,6 +1,6 @@
 # Commands
 
-A command is a request to change something.
+A command is a request to change something, sent by the person to start a flow. The work done during a flow, such as a Job's, is not a command: it is a service in `Services/`, started by whatever runs the flow.
 
 ```csharp
 public sealed record CreateOrderCommand(CustomerId CustomerId, string Street, string City)

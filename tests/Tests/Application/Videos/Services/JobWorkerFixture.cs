@@ -5,7 +5,7 @@ using Videomatic.Domain.Videos.Enumerations;
 using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.SharedKernel.CQRS;
 
-namespace Videomatic.Tests.Application.Videos;
+namespace Videomatic.Tests.Application.Videos.Services;
 
 public sealed class JobWorkerFixture(PostgresContainer postgres) : ApiTest(postgres)
 {

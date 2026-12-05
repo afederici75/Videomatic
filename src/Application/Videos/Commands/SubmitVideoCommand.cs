@@ -16,11 +16,11 @@ public sealed record SubmitVideoCommand(string Address) : ICommand<Result<Submit
         public Validator() => RuleFor(command => command.Address).NamesAVideo();
     }
 
-    internal sealed class Handler(IRepository<Video> videos, IVideoDetailsFetcher fetcher, TimeProvider timeProvider)
+    internal sealed class Handler(IRepository<Video> videos, IVideoProvider provider, TimeProvider timeProvider)
         : ICommandHandler<SubmitVideoCommand, Result<SubmitVideoResponse>>
     {
         private readonly IRepository<Video> _videos = videos ?? throw new ArgumentNullException(nameof(videos));
-        private readonly IVideoDetailsFetcher _fetcher = fetcher ?? throw new ArgumentNullException(nameof(fetcher));
+        private readonly IVideoProvider _provider = provider ?? throw new ArgumentNullException(nameof(provider));
         private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
 
         public async Task<Result<SubmitVideoResponse>> Handle(
@@ -40,7 +40,7 @@ public sealed record SubmitVideoCommand(string Address) : ICommand<Result<Submit
                 }
             }
 
-            var details = await _fetcher.FetchAsync(providerVideoId, cancellationToken);
+            var details = await _provider.FetchDetailsAsync(providerVideoId, cancellationToken);
             if (!details.IsSuccessful())
             {
                 return details.Status == ResultStatus.Invalid

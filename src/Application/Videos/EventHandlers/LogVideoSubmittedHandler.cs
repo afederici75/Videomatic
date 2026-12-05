@@ -13,3 +13,9 @@ internal sealed class LogVideoSubmittedHandler(ILogger<LogVideoSubmittedHandler>
         return Task.CompletedTask;
     }
 }
+
+internal static partial class LogVideoSubmittedHandlerLogging
+{
+    [LoggerMessage(LogLevel.Information, "Video {VideoId} ({Provider} {ProviderVideoId}) was submitted again")]
+    public static partial void LogVideoSubmitted(this ILogger logger, VideoId videoId, Provider provider, string providerVideoId);
+}

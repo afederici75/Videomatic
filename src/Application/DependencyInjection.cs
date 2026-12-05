@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Videomatic.Application.Videos.Services;
 
 namespace Videomatic.Application;
 
@@ -27,6 +28,7 @@ public static class DependencyInjection
     /// Runs the Jobs in the background. Only the program that is to do that work adds it, along with the
     /// repositories and the Vault.
     /// </summary>
-    public static IServiceCollection AddJobWorker(this IServiceCollection services) =>
-        services.AddHostedService<JobWorker<DetailsLane>>();
+    public static IServiceCollection AddJobWorker(this IServiceCollection services) => services
+        .AddScoped<DetailsJobRunner>()
+        .AddHostedService<JobWorker<DetailsJobRunner>>();
 }

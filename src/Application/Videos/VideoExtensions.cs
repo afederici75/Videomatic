@@ -1,8 +1,13 @@
 namespace Videomatic.Application.Videos;
 
-/// <summary>What the handler that fails a Video asks of it.</summary>
-internal static class VideoFailingExtensions
+/// <summary>What more than one part of the app asks of a Video, or of what names one.</summary>
+internal static class VideoExtensions
 {
+    /// <summary>A rule that more than one validator applies.</summary>
+    public static IRuleBuilderOptions<T, string?> NamesAVideo<T>(this IRuleBuilder<T, string?> rule) => rule
+        .Must(text => ProviderVideoId.TryParse(text, out _))
+        .WithMessage(VideoMessages.NotAVideo);
+
     /// <summary>
     /// Whether the Video's Import stopped at that Job and is not yet Failed. A Video submitted again since,
     /// Failed already, or being Deleted, is not.

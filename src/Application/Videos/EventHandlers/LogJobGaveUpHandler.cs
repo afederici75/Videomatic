@@ -14,3 +14,9 @@ internal sealed class LogJobGaveUpHandler(ILogger<LogJobGaveUpHandler> logger)
         return Task.CompletedTask;
     }
 }
+
+internal static partial class LogJobGaveUpHandlerLogging
+{
+    [LoggerMessage(LogLevel.Information, "Job {JobId} of Video {VideoId} ({Provider} {ProviderVideoId}) gave up")]
+    public static partial void LogJobGaveUp(this ILogger logger, JobId jobId, VideoId videoId, Provider provider, string providerVideoId);
+}

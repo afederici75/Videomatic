@@ -17,9 +17,9 @@ public sealed class RealYouTubeFixture(PostgresContainer postgres) : ApiTest(pos
     {
         Assert.SkipUnless(
             Environment.GetEnvironmentVariable(Switch) == "1", $"Asks the real YouTube; set {Switch}=1 to run it.");
-        var fetcher = App.Services.GetRequiredService<IVideoDetailsFetcher>();
+        var provider = App.Services.GetRequiredService<IVideoProvider>();
 
-        var result = await fetcher.FetchAsync(ProviderVideoId.Parse("jNQXAC9IVRw"), Cancellation);
+        var result = await provider.FetchDetailsAsync(ProviderVideoId.Parse("jNQXAC9IVRw"), Cancellation);
 
         Assert.True(result.IsSuccess, string.Join(' ', result.Errors));
         Assert.Equal("Me at the zoo", result.Value.Title);

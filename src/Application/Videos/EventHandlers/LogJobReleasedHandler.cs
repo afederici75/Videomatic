@@ -14,3 +14,9 @@ internal sealed class LogJobReleasedHandler(ILogger<LogJobReleasedHandler> logge
         return Task.CompletedTask;
     }
 }
+
+internal static partial class LogJobReleasedHandlerLogging
+{
+    [LoggerMessage(LogLevel.Information, "Job {JobId} of Video {VideoId} ({Provider} {ProviderVideoId}) was released")]
+    public static partial void LogJobReleased(this ILogger logger, JobId jobId, VideoId videoId, Provider provider, string providerVideoId);
+}

@@ -13,3 +13,9 @@ internal sealed class LogVideoDetailsFetchedHandler(ILogger<LogVideoDetailsFetch
         return Task.CompletedTask;
     }
 }
+
+internal static partial class LogVideoDetailsFetchedHandlerLogging
+{
+    [LoggerMessage(LogLevel.Information, "Video {VideoId} ({Provider} {ProviderVideoId}) has its details")]
+    public static partial void LogVideoDetailsFetched(this ILogger logger, VideoId videoId, Provider provider, string providerVideoId);
+}

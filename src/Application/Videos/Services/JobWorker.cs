@@ -1,25 +1,24 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Videomatic.Application.Videos.Specifications;
-using ISender = Videomatic.SharedKernel.CQRS.ISender;
 
-namespace Videomatic.Application.Videos;
+namespace Videomatic.Application.Videos.Services;
 
 /// <summary>
-/// Runs one lane's Jobs in the background, one at a time. It claims the next through its Video, keeps the
-/// claim while the lane's command runs, and saves how the attempt went: a failure waits for another
+/// Starts one kind of Job in the background, one at a time, and leaves the work to its runner. It claims
+/// the next through its Video, keeps the claim while the runner works, and saves how the attempt went: a failure waits for another
 /// attempt, a forbidden one gives up at once, and one cut short from outside or by a normal stop is handed
 /// back unused. A Job left Running by a crash is claimed again once its claim runs out, or given up if that
 /// was its last attempt. How an attempt went is saved again and again while the database is away.
 /// </summary>
-internal sealed class JobWorker<TLane>(
-    IServiceScopeFactory scopes, TimeProvider timeProvider, ILogger<JobWorker<TLane>> logger)
+internal sealed class JobWorker<TRunner>(
+    IServiceScopeFactory scopes, TimeProvider timeProvider, ILogger<JobWorker<TRunner>> logger)
     : BackgroundService
-    where TLane : IJobLane
+    where TRunner : class, IJobRunner
 {
     private readonly IServiceScopeFactory _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
     private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
-    private readonly ILogger<JobWorker<TLane>> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    private readonly ILogger<JobWorker<TRunner>> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -34,11 +33,11 @@ internal sealed class JobWorker<TLane>(
             }
             catch (Exception exception) when (!exception.IsStoppingFor(stoppingToken))
             {
-                _logger.LogWorkerInterrupted(TLane.Kind, exception);
+                _logger.LogWorkerInterrupted(TRunner.Kind, exception);
             }
 
             // After a Job the next may be waiting, so only what is left of the time between two is waited.
-            var wait = ran ? TLane.TimeBetweenStarts - _timeProvider.GetElapsedTime(started) : CheckInterval;
+            var wait = ran ? TRunner.TimeBetweenStarts - _timeProvider.GetElapsedTime(started) : CheckInterval;
             if (wait > TimeSpan.Zero)
             {
                 await Task.Delay(wait, _timeProvider, stoppingToken);
@@ -46,7 +45,7 @@ internal sealed class JobWorker<TLane>(
         }
     }
 
-    private static readonly string SpanName = $"{TLane.Kind} Job";
+    private static readonly string SpanName = $"{TRunner.Kind} Job";
 
     private const string VideoGone = "The Video is gone.";
 
@@ -81,7 +80,7 @@ internal sealed class JobWorker<TLane>(
             return true;
         }
 
-        video.JobClaimed(TLane.Kind, _timeProvider);
+        video.JobClaimed(TRunner.Kind, _timeProvider);
         // Before the claim is saved, so that the span says what it was for even if saving it fails.
         span.TagVideo(video);
         span.TagJob(job);
@@ -98,18 +97,18 @@ internal sealed class JobWorker<TLane>(
         return true;
     }
 
-    // Null if no Job is to be run now. A Running one holds the lane until its claim runs out.
+    // Null if no Job is to be run now. A Running one holds back the others of its kind until its claim runs out.
     private async Task<Video?> FindNextAsync(IRepository<Video> videos, CancellationToken cancellationToken)
     {
         var now = _timeProvider.GetUtcNow();
         if (await videos.FirstOrDefaultAsync(
-                new VideoWithRunningJobSpecification(TLane.Kind), cancellationToken) is { } running)
+                new VideoWithRunningJobSpecification(TRunner.Kind), cancellationToken) is { } running)
         {
             return JobOf(running).LeaseUntil <= now ? running : null;
         }
 
         return await videos.FirstOrDefaultAsync(
-            new NextVideoWaitingForJobSpecification(TLane.Kind, now), cancellationToken);
+            new NextVideoWaitingForJobSpecification(TRunner.Kind, now), cancellationToken);
     }
 
     private async Task GiveUpAfterStopAsync(
@@ -118,7 +117,7 @@ internal sealed class JobWorker<TLane>(
         span.TagVideo(video);
         span.TagJob(job);
         span?.SetStatus(ActivityStatusCode.Error, StoppedDuringLastAttempt);
-        video.JobGaveUp(TLane.Kind, StoppedDuringLastAttempt, _timeProvider);
+        video.JobGaveUp(TRunner.Kind, StoppedDuringLastAttempt, _timeProvider);
         _logger.LogGaveUpAfterStop(job.Id, video.Id, video.ProviderVideoId.Provider, video.ProviderVideoId.Value);
         await videos.UpdateAsync(video, cancellationToken);
     }
@@ -159,7 +158,7 @@ internal sealed class JobWorker<TLane>(
                 return;
             }
 
-            await SaveOutcomeAsync(video.Id, video => video.JobReleased(TLane.Kind, null, _timeProvider), stoppingToken);
+            await SaveOutcomeAsync(video.Id, video => video.JobReleased(TRunner.Kind, null, _timeProvider), stoppingToken);
             return;
         }
 
@@ -200,14 +199,15 @@ internal sealed class JobWorker<TLane>(
     private async Task<Result> AttemptAsync(VideoId videoId, CancellationToken cancellationToken)
     {
         await using var scope = _scopes.CreateAsyncScope();
-        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        var runner = scope.ServiceProvider.GetRequiredService<TRunner>();
         try
         {
-            return await sender.Send(TLane.CommandFor(videoId), cancellationToken);
+            return await runner.RunAsync(videoId, cancellationToken);
         }
         catch (Exception exception) when (!exception.IsStoppingFor(cancellationToken))
         {
-            // The command's own log line holds the whole of it.
+            // The span keeps the whole of it; the log line of the failure, only its message.
+            Activity.Current.MarkFailed(exception);
             return Result.Error(exception.GetBaseException().Message);
         }
     }
@@ -225,12 +225,12 @@ internal sealed class JobWorker<TLane>(
                 var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
                 // The attempt may have ended, or the Video been Deleted, since the delay began.
                 if (await videos.GetByIdAsync(videoId, attemptToken) is not { } video
-                    || video.Jobs.SingleOrDefault(job => job.Kind == TLane.Kind)?.State != JobState.Running)
+                    || video.Jobs.SingleOrDefault(job => job.Kind == TRunner.Kind)?.State != JobState.Running)
                 {
                     return;
                 }
 
-                video.JobLeaseRenewed(TLane.Kind, _timeProvider);
+                video.JobLeaseRenewed(TRunner.Kind, _timeProvider);
                 await videos.UpdateAsync(video, attemptToken);
             }
             catch (Exception exception) when (exception.IsStoppingFor(attemptToken))
@@ -239,7 +239,7 @@ internal sealed class JobWorker<TLane>(
             }
             catch (Exception exception)
             {
-                _logger.LogLeaseNotRenewed(TLane.Kind, videoId, exception);
+                _logger.LogLeaseNotRenewed(TRunner.Kind, videoId, exception);
             }
         }
     }
@@ -250,15 +250,15 @@ internal sealed class JobWorker<TLane>(
         try
         {
             await SaveOutcomeOnceAsync(
-                videoId, video => video.JobReleased(TLane.Kind, null, _timeProvider), CancellationToken.None);
+                videoId, video => video.JobReleased(TRunner.Kind, null, _timeProvider), CancellationToken.None);
         }
         catch (DomainException exception)
         {
-            _logger.LogOutcomeNotWanted(TLane.Kind, videoId, exception.Message);
+            _logger.LogOutcomeNotWanted(TRunner.Kind, videoId, exception.Message);
         }
         catch (Exception exception)
         {
-            _logger.LogOutcomeToBeSavedAgain(TLane.Kind, videoId, exception);
+            _logger.LogOutcomeToBeSavedAgain(TRunner.Kind, videoId, exception);
         }
     }
 
@@ -274,12 +274,12 @@ internal sealed class JobWorker<TLane>(
             }
             catch (DomainException exception)
             {
-                _logger.LogOutcomeNotWanted(TLane.Kind, videoId, exception.Message);
+                _logger.LogOutcomeNotWanted(TRunner.Kind, videoId, exception.Message);
                 return;
             }
             catch (Exception exception) when (!exception.IsStoppingFor(stoppingToken))
             {
-                _logger.LogOutcomeToBeSavedAgain(TLane.Kind, videoId, exception);
+                _logger.LogOutcomeToBeSavedAgain(TRunner.Kind, videoId, exception);
             }
 
             await Task.Delay(SaveRetryInterval, _timeProvider, stoppingToken);
@@ -293,7 +293,7 @@ internal sealed class JobWorker<TLane>(
         var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
         if (await videos.GetByIdAsync(videoId, cancellationToken) is not { } video)
         {
-            _logger.LogOutcomeNotWanted(TLane.Kind, videoId, VideoGone);
+            _logger.LogOutcomeNotWanted(TRunner.Kind, videoId, VideoGone);
             return;
         }
 
@@ -305,11 +305,11 @@ internal sealed class JobWorker<TLane>(
     {
         if (status == ResultStatus.Forbidden)
         {
-            video.JobGaveUp(TLane.Kind, reason, _timeProvider);
+            video.JobGaveUp(TRunner.Kind, reason, _timeProvider);
         }
         else
         {
-            video.JobAttemptFailed(TLane.Kind, reason, _timeProvider);
+            video.JobAttemptFailed(TRunner.Kind, reason, _timeProvider);
         }
     }
 
@@ -330,7 +330,50 @@ internal sealed class JobWorker<TLane>(
         }
     }
 
-    private static Job JobOf(Video video) => video.Jobs.Single(job => job.Kind == TLane.Kind);
+    private static Job JobOf(Video video) => video.Jobs.Single(job => job.Kind == TRunner.Kind);
 
     private long Elapsed(long started) => (long)_timeProvider.GetElapsedTime(started).TotalMilliseconds;
+}
+
+internal static partial class JobWorkerLogging
+{
+    [LoggerMessage(LogLevel.Error, "The worker of the {Kind} Jobs was interrupted and carries on")]
+    public static partial void LogWorkerInterrupted(this ILogger logger, JobKind kind, Exception exception);
+
+    [LoggerMessage(LogLevel.Warning, "Job {JobId} of Video {VideoId} ({Provider} {ProviderVideoId}) has no saved trace, so attempt {Attempt} starts a new one")]
+    public static partial void LogJobWithoutTrace(
+        this ILogger logger, JobId jobId, VideoId videoId, Provider provider, string providerVideoId, int attempt);
+
+    [LoggerMessage(LogLevel.Information, "Started attempt {Attempt} of Job {JobId} of Video {VideoId} ({Provider} {ProviderVideoId})")]
+    public static partial void LogAttemptStarted(
+        this ILogger logger, int attempt, JobId jobId, VideoId videoId, Provider provider, string providerVideoId);
+
+    [LoggerMessage(LogLevel.Information, "Finished attempt {Attempt} of Job {JobId} of Video {VideoId} ({Provider} {ProviderVideoId}) in {ElapsedMilliseconds} ms")]
+    public static partial void LogAttemptFinished(
+        this ILogger logger, int attempt, JobId jobId, VideoId videoId, Provider provider, string providerVideoId, long elapsedMilliseconds);
+
+    [LoggerMessage(LogLevel.Warning, "Attempt {Attempt} of Job {JobId} of Video {VideoId} ({Provider} {ProviderVideoId}) failed after {ElapsedMilliseconds} ms and will be tried again: {Error}")]
+    public static partial void LogAttemptToBeTriedAgain(
+        this ILogger logger, int attempt, JobId jobId, VideoId videoId, Provider provider, string providerVideoId, long elapsedMilliseconds, string error);
+
+    [LoggerMessage(LogLevel.Error, "Attempt {Attempt} of Job {JobId} of Video {VideoId} ({Provider} {ProviderVideoId}) failed after {ElapsedMilliseconds} ms, and the Job gave up: {Error}")]
+    public static partial void LogAttemptGaveUp(
+        this ILogger logger, int attempt, JobId jobId, VideoId videoId, Provider provider, string providerVideoId, long elapsedMilliseconds, string error);
+
+    [LoggerMessage(LogLevel.Information, "Attempt {Attempt} of Job {JobId} of Video {VideoId} ({Provider} {ProviderVideoId}) was handed back unused: {Reason}")]
+    public static partial void LogAttemptHandedBack(
+        this ILogger logger, int attempt, JobId jobId, VideoId videoId, Provider provider, string providerVideoId, string reason);
+
+    [LoggerMessage(LogLevel.Error, "Job {JobId} of Video {VideoId} ({Provider} {ProviderVideoId}) gave up, as the app stopped during its last attempt")]
+    public static partial void LogGaveUpAfterStop(
+        this ILogger logger, JobId jobId, VideoId videoId, Provider provider, string providerVideoId);
+
+    [LoggerMessage(LogLevel.Warning, "How the attempt at the {Kind} Job of Video {VideoId} went could not be saved, and will be saved again")]
+    public static partial void LogOutcomeToBeSavedAgain(this ILogger logger, JobKind kind, VideoId videoId, Exception exception);
+
+    [LoggerMessage(LogLevel.Information, "How the attempt at the {Kind} Job of Video {VideoId} went was not saved, as the Video changed meanwhile: {Reason}")]
+    public static partial void LogOutcomeNotWanted(this ILogger logger, JobKind kind, VideoId videoId, string reason);
+
+    [LoggerMessage(LogLevel.Warning, "The claim on the {Kind} Job of Video {VideoId} could not be renewed")]
+    public static partial void LogLeaseNotRenewed(this ILogger logger, JobKind kind, VideoId videoId, Exception exception);
 }

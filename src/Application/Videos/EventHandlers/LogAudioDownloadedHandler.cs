@@ -13,3 +13,9 @@ internal sealed class LogAudioDownloadedHandler(ILogger<LogAudioDownloadedHandle
         return Task.CompletedTask;
     }
 }
+
+internal static partial class LogAudioDownloadedHandlerLogging
+{
+    [LoggerMessage(LogLevel.Information, "Video {VideoId} ({Provider} {ProviderVideoId}) has its audio")]
+    public static partial void LogAudioDownloaded(this ILogger logger, VideoId videoId, Provider provider, string providerVideoId);
+}

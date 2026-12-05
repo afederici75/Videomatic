@@ -13,3 +13,9 @@ internal sealed class LogVideoFailedHandler(ILogger<LogVideoFailedHandler> logge
         return Task.CompletedTask;
     }
 }
+
+internal static partial class LogVideoFailedHandlerLogging
+{
+    [LoggerMessage(LogLevel.Information, "Video {VideoId} ({Provider} {ProviderVideoId}) failed")]
+    public static partial void LogVideoFailed(this ILogger logger, VideoId videoId, Provider provider, string providerVideoId);
+}

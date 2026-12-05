@@ -7,7 +7,7 @@ using Videomatic.Domain.Videos.Enumerations;
 using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.SharedKernel.CQRS;
 
-namespace Videomatic.Tests.Application.Videos;
+namespace Videomatic.Tests.Application.Videos.Services;
 
 /// <summary>What becomes of a Job when the app stops, crashes or loses its database.</summary>
 public sealed class JobWorkerRestartFixture(PostgresContainer postgres) : ApiTest(postgres)

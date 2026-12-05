@@ -65,7 +65,7 @@ public sealed class RunningApp : IAsyncDisposable
 
                 if (ytDlpPath is null)
                 {
-                    services.Replace(ServiceDescriptor.Singleton<IVideoDetailsFetcher>(youTube ?? new FakeProvider()));
+                    services.Replace(ServiceDescriptor.Singleton<IVideoProvider>(youTube ?? new FakeProvider()));
                 }
 
                 alsoRegister?.Invoke(services);

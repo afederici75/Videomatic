@@ -10,16 +10,16 @@ using Microsoft.Extensions.Options;
 namespace Videomatic.Infrastructure.YouTube;
 
 /// <summary>
-/// Asks YouTube about a video with the <c>yt-dlp</c> program. A video that is live, or not yet started, is
+/// YouTube, reached through the <c>yt-dlp</c> program, which it asks about a video. A video that is live, or not yet started, is
 /// answered with an invalid result. A failure of the program is forbidden if YouTube will never give the
 /// video, such as a private or removed one; unavailable if Ctrl+C stopped it; and otherwise an error. Each
 /// says what the program said.
 /// </summary>
-internal sealed partial class YtDlpDetailsFetcher(IOptions<YtDlpOptions> options) : IVideoDetailsFetcher
+internal sealed partial class YouTubeProvider(IOptions<YtDlpOptions> options) : IVideoProvider
 {
     private readonly IOptions<YtDlpOptions> _options = options ?? throw new ArgumentNullException(nameof(options));
 
-    public async Task<Result<VideoDetails>> FetchAsync(
+    public async Task<Result<VideoDetails>> FetchDetailsAsync(
         ProviderVideoId providerVideoId, CancellationToken cancellationToken)
     {
         var start = new ProcessStartInfo(_options.Value.Path)

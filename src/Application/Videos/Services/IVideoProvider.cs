@@ -1,7 +1,10 @@
-namespace Videomatic.Application.Videos;
+namespace Videomatic.Application.Videos.Services;
 
-/// <summary>Asks the Provider about a video.</summary>
-public interface IVideoDetailsFetcher
+/// <summary>
+/// What the app asks of a Provider, such as YouTube. Each Provider answers in its own way, so the Jobs
+/// stay the same whichever site a video comes from.
+/// </summary>
+public interface IVideoProvider
 {
     /// <returns>
     /// The details; an invalid result saying why the video cannot be imported, such as its being live; a
@@ -9,5 +12,5 @@ public interface IVideoDetailsFetcher
     /// question was cut short from outside, as by Ctrl+C; or an error saying why there are none. The last
     /// three are in the Provider's own words.
     /// </returns>
-    Task<Result<VideoDetails>> FetchAsync(ProviderVideoId providerVideoId, CancellationToken cancellationToken);
+    Task<Result<VideoDetails>> FetchDetailsAsync(ProviderVideoId providerVideoId, CancellationToken cancellationToken);
 }

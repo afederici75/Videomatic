@@ -5,7 +5,7 @@ using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.Enumerations;
 using Videomatic.Domain.Videos.ValueObjects;
 
-namespace Videomatic.Tests.Application.Videos;
+namespace Videomatic.Tests.Application.Videos.Services;
 
 [Collection(AloneCollection.Name)]
 public sealed class JobWorkerTraceFixture(PostgresContainer postgres) : ApiTest(postgres)
@@ -27,12 +27,11 @@ public sealed class JobWorkerTraceFixture(PostgresContainer postgres) : ApiTest(
 
         var submission = Span("SubmitVideoCommand");
         var job = Span("Details Job");
-        var command = Span("FetchDetailsCommand");
         Assert.Equal((submission.TraceId, submission.SpanId), (job.TraceId, job.ParentSpanId));
-        Assert.Equal(job.SpanId, command.ParentSpanId);
-        Assert.Equal(1, command.GetTagItem("videomatic.video.id"));
+        Assert.Equal(1, job.GetTagItem("videomatic.video.id"));
         Assert.Equal(job.SpanId, Span("Publish JobClaimedEvent").ParentSpanId);
-        Assert.Equal(command.SpanId, Span("Publish VideoDetailsFetchedEvent").ParentSpanId);
+        // The work is the Job's own, with no span of its own.
+        Assert.Equal(job.SpanId, Span("Publish VideoDetailsFetchedEvent").ParentSpanId);
         Assert.All(
             Traces.Spans.Where(span => span.OperationName.StartsWith("Publish ", StringComparison.Ordinal)),
             span => Assert.Equal(submission.TraceId, span.TraceId));
@@ -86,7 +85,7 @@ public sealed class JobWorkerTraceFixture(PostgresContainer postgres) : ApiTest(
 
         var job = Span("Details Job");
         Assert.Equal(default, job.ParentSpanId);
-        Assert.Equal((job.TraceId, job.SpanId), (Span("FetchDetailsCommand").TraceId, Span("FetchDetailsCommand").ParentSpanId));
+        Assert.Equal((job.TraceId, job.SpanId), (Span("Publish VideoDetailsFetchedEvent").TraceId, Span("Publish VideoDetailsFetchedEvent").ParentSpanId));
         var warning = Assert.Single(Logs.Entries, entry => entry.Level >= LogLevel.Warning);
         Assert.Equal(
             $"Job 1 of Video {id} (YouTube BaOAjmj1Sdk) has no saved trace, so attempt 1 starts a new one",
