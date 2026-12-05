@@ -10,7 +10,7 @@ namespace Videomatic.Tests.Application.Videos;
 [Collection(AloneCollection.Name)]
 public sealed class DetailsJobWorkerTraceFixture(PostgresContainer postgres) : ApiTest(postgres)
 {
-    private const string Note = "Videomatic/Videos/BaOAjmj1Sdk.md";
+    private const string Notes = "Videomatic/Videos";
 
     private readonly StoppedClock _clock = new();
 
@@ -42,15 +42,15 @@ public sealed class DetailsJobWorkerTraceFixture(PostgresContainer postgres) : A
     [Fact]
     public async Task Each_attempt_has_a_span_of_its_own_and_a_failed_one_says_why()
     {
-        // A file where the note would go, which is never written over.
-        Directory.CreateDirectory(Vault.At("Videomatic/Videos"));
-        await File.WriteAllTextAsync(Vault.At(Note), "Mine", Cancellation);
+        // The app can still read the folder, but no note can be written in it.
+        Directory.CreateDirectory(Vault.At(Notes));
+        var blocked = Vault.LimitRights(Notes, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         Traces.Clear();
 
         await SubmitAsync();
         await WaitForSpansAsync(spans => spans.Any(span => span.OperationName == "Publish JobAttemptFailedEvent")
             && spans.Any(span => span.OperationName == "Details Job"));
-        File.Delete(Vault.At(Note));
+        blocked.Dispose();
         _clock.Advance(TimeSpan.FromMinutes(1));
         await WaitForSpansAsync(spans => spans.Count(span => span.OperationName == "Details Job") == 2
             && spans.Any(span => span.OperationName == "Publish VideoDetailsFetchedEvent"));
@@ -68,7 +68,7 @@ public sealed class DetailsJobWorkerTraceFixture(PostgresContainer postgres) : A
             Assert.Equal("BaOAjmj1Sdk", attempt.GetTagItem("videomatic.video.provider_id"));
         });
         Assert.Equal(ActivityStatusCode.Error, attempts[0].Status);
-        Assert.Contains("already exists", attempts[0].StatusDescription);
+        Assert.Contains("denied", attempts[0].StatusDescription);
         Assert.NotEqual(ActivityStatusCode.Error, attempts[1].Status);
         // Recording that it failed is part of the attempt.
         Assert.Equal(attempts[0].SpanId, Span("Publish JobAttemptFailedEvent").ParentSpanId);

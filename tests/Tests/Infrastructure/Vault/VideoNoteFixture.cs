@@ -88,6 +88,9 @@ public sealed class VideoNoteFixture(PostgresContainer postgres) : ApiTest(postg
         using var client = App.CreateClient(AccessToken);
         var response = await client.PostAsJsonAsync("/videos", new { address = "BaOAjmj1Sdk" }, Cancellation);
         response.EnsureSuccessStatusCode();
-        return await Vault.WaitForNoteAsync("Videomatic/Videos/BaOAjmj1Sdk.md");
+        // Named after the title, which differs from test to test.
+        var notes = Vault.At("Videomatic/Videos");
+        await Wait.UntilAsync(() => Directory.Exists(notes) && Directory.EnumerateFiles(notes, "*.md").Any());
+        return await File.ReadAllTextAsync(Assert.Single(Directory.GetFiles(notes, "*.md")), Cancellation);
     }
 }
