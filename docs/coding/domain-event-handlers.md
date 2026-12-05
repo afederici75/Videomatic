@@ -2,29 +2,58 @@
 
 A handler reacts to one [domain event](domain-events.md). Most take milliseconds. Some are slow steps, such as fetching a `Video`'s details from YouTube or transcribing its audio: they are ordinary handlers too, run in a lane of their own so that they hold up nothing else.
 
-A quick one fails a `Video` whose `Job` gave up. As [ADR 0004](../adr/0004-deletes-finish-by-themselves.md) asks, its note is removed before it is marked Failed:
+A new `Video` needs its details. This handler fetches them and writes the Video note:
 
 ```csharp
-internal sealed class FailVideoHandler(
-    IRepository<Video> videos, IVault vault, TimeProvider timeProvider, ILogger<FailVideoHandler> logger)
-    : IDomainEventHandler<JobGaveUpEvent>
+internal sealed class FetchDetailsHandler(
+    IRepository<Video> videos,
+    IVideoDetailsFetcher fetcher,
+    IVault vault,
+    TimeProvider timeProvider,
+    ILogger<FetchDetailsHandler> logger)
+    : IDomainEventHandler<VideoCreatedEvent>
 {
     private readonly IRepository<Video> _videos = videos ?? throw new ArgumentNullException(nameof(videos));
+    private readonly IVideoDetailsFetcher _fetcher = fetcher ?? throw new ArgumentNullException(nameof(fetcher));
     private readonly IVault _vault = vault ?? throw new ArgumentNullException(nameof(vault));
     private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
-    private readonly ILogger<FailVideoHandler> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    private readonly ILogger<FetchDetailsHandler> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
-    public async Task Handle(JobGaveUpEvent domainEvent, CancellationToken cancellationToken)
+    public async Task Handle(VideoCreatedEvent domainEvent, CancellationToken cancellationToken)
     {
         var video = await _videos.GetByIdAsync(domainEvent.VideoId, cancellationToken);
-        if (video is null || video.State is VideoState.Failed or VideoState.Deleting)
+        if (video is not { State: VideoState.Submitted })
         {
-            _logger.LogNothingToFail(domainEvent.VideoId);
+            // Deleted, Deleting, or its details already fetched by an earlier run.
+            _logger.LogDetailsNotNeeded(domainEvent.VideoId);
             return;
         }
 
-        await _vault.RemoveNoteAsync(video.NoteLocation, cancellationToken);
-        video.Failed();
+        // Saved before any work starts.
+        video.JobClaimed(JobKind.Details, _timeProvider);
+        await _videos.UpdateAsync(video, cancellationToken);
+
+        var details = await _fetcher.FetchAsync(video.ProviderVideoId, cancellationToken);
+        if (!details.IsSuccess)
+        {
+            await AttemptFailedAsync(video, details.RefusalMessage(), cancellationToken);
+            return;
+        }
+
+        var note = await _vault.CreateNoteAsync(video.ProviderVideoId, details.Value, cancellationToken);
+        if (!note.IsSuccess)
+        {
+            await AttemptFailedAsync(video, note.RefusalMessage(), cancellationToken);
+            return;
+        }
+
+        video.DetailsFetched(note.Value, _timeProvider);
+        await _videos.UpdateAsync(video, cancellationToken);
+    }
+
+    private async Task AttemptFailedAsync(Video video, string error, CancellationToken cancellationToken)
+    {
+        video.JobAttemptFailed(JobKind.Details, error, _timeProvider);
         await _videos.UpdateAsync(video, cancellationToken);
     }
 }
@@ -32,9 +61,9 @@ internal sealed class FailVideoHandler(
 
 ## Shape
 
-- An `internal sealed` class that implements `IDomainEventHandler<TEvent>`.
+- An `internal sealed` class that implements `IDomainEventHandler<TEvent>`. The mediator finds internal handlers by itself, and tests reach them through what is public, such as by sending a command and waiting for its events. Nothing needs `InternalsVisibleTo`, which [we never use](general.md#c).
 - Named for what it does, ending in `Handler`, so that two handlers of one event can differ.
-- In `Application/<aggregate>/EventHandlers/`, under the aggregate that raised the event.
+- In `Application/<feature>/EventHandlers/`, under the feature whose event it handles, such as `Application/Videos/EventHandlers/`.
 - Does one thing.
 
 ## What it may do
@@ -44,6 +73,7 @@ internal sealed class FailVideoHandler(
 - Never sends a command. Commands come only from outside, through the API and the command line. A service it calls must not just forward to a command in the same app.
 - Never raises or publishes a domain event itself. The aggregates it changes do.
 - Runs after the command's changes are saved, in a transaction of its own, so it cannot keep two aggregates in step at once. For that, see [commands](commands.md).
+- Saves what it changed through the repository, each time the change must be kept before going on, such as a claim before the work starts.
 
 ## Lanes
 
@@ -60,64 +90,50 @@ Handlers run in the `Worker` process, which reads saved events in three lanes. E
 
 ## A slow step
 
-A slow step does its work through the `Job` of its `Video`, which records the claim, the attempts, the progress and the last error. The handler:
+The handler does the step; the lane looks after the `Job` around it.
 
-1. loads the `Video`, and ends quietly if it is gone or its state calls for another `Job`,
+The handler:
+
+1. loads the `Video`, and ends quietly if it is gone or its state calls for another step,
 2. claims the `Job` and saves, before any work starts,
-3. holds the `Job`'s lease while it works,
+3. does the work, passing the `CancellationToken` through every call,
 4. on success, calls the change the work brings, which raises the event for the next step,
-5. on failure, records the attempt on the `Job`, and throws `RetryLaterException` if the `Job` has attempts left.
+5. on failure, which comes back as a result, records the attempt with `JobAttemptFailed` and returns normally. The `Job` waits for its next attempt, or gives up if that was the last.
+
+The lane, while the handler runs:
+
+- renews the lease of the `Video`'s Running `Job` every 20 seconds. If the `Job` is no longer Running, because a Delete stopped it, the lane cancels the handler's token, as Ctrl+C does.
+- on shutdown, cancels the token and hands the attempt back with `JobReleased`, so it uses no attempt.
+
+and after it:
+
+- if the `Job` is Waiting for another attempt, hands the same event out again at the `Job`'s next start. The `Job` alone counts the attempts and spaces them.
+
+A step stopped by a Delete ends there, not Failed, and removes what it wrote. A `Job` that gave up raises `JobGaveUpEvent`, and the quick lane fails the `Video`.
+
+## A quick handler
+
+Failing a `Video` whose `Job` gave up takes a moment. As [ADR 0004](../adr/0004-deletes-finish-by-themselves.md) asks, its note is removed before it is marked Failed:
 
 ```csharp
-public async Task Handle(VideoCreatedEvent domainEvent, CancellationToken cancellationToken)
+public async Task Handle(JobGaveUpEvent domainEvent, CancellationToken cancellationToken)
 {
     var video = await _videos.GetByIdAsync(domainEvent.VideoId, cancellationToken);
-    if (video?.State != Video.StateCallingFor(JobKind.Details))
+    if (video is null || video.State is VideoState.Failed or VideoState.Deleting)
     {
-        _logger.LogDetailsNotNeeded(domainEvent.VideoId);
+        _logger.LogNothingToFail(domainEvent.VideoId);
         return;
     }
 
-    video.JobClaimed(JobKind.Details, _timeProvider);
+    await _vault.RemoveNoteAsync(video.NoteLocation, cancellationToken);
+    video.Failed();
     await _videos.UpdateAsync(video, cancellationToken);
-    await using var lease = _leases.Hold(video.Id, JobKind.Details, cancellationToken);
-
-    var written = await FetchAndWriteNoteAsync(video.ProviderVideoId, lease.Token);
-    if (written.IsSuccess)
-    {
-        video.DetailsFetched(written.Value, _timeProvider);
-    }
-    else if (written.IsInvalid())
-    {
-        // Such as a live video: no other attempt would do better.
-        video.JobGaveUp(JobKind.Details, written.RefusalMessage(), _timeProvider);
-    }
-    else
-    {
-        video.JobAttemptFailed(JobKind.Details, written.RefusalMessage(), _timeProvider);
-    }
-
-    await _videos.UpdateAsync(video, cancellationToken);
-    if (video.Jobs.Single(job => job.Kind == JobKind.Details) is { State: JobState.Waiting } details)
-    {
-        throw new RetryLaterException(details.EarliestStart);
-    }
 }
 ```
 
-- An expected failure, such as YouTube not answering, comes back as a result, as everywhere else. An exception is a mistake, and is answered as one, under [when the work cannot be done](#when-the-work-cannot-be-done).
-- `RetryLaterException` makes the lane hand the same event out again at the `Job`'s next start. The `Job` alone counts the attempts and spaces them; the lane only knows events and when each is due.
-- A `Job` that gave up raises `JobGaveUpEvent`, and the quick lane fails the `Video`.
-
-### Stopping
-
-- While the work runs, the lease is renewed every 20 seconds. Renewing loads the `Video`; if the `Job` is no longer Running, because a Delete stopped it, the lease cancels its token, as Ctrl+C does.
-- A step stopped by a Delete ends quietly, not Failed, and removes what it wrote. So does one that finds its `Video` Deleting, or gone.
-- A step cut short because the `Worker` is shutting down hands its attempt back with `JobReleased`, and the event is handed out again at the next start. It uses no attempt.
-
 ## Logging
 
-- A handler that does real work logs its own decisions, such as that there was nothing to do, through [source-generated methods](general.md#c).
+- A handler that does real work logs its own decisions, such as that there was nothing to do, through source-generated methods.
 - It does so inside the span the publisher already starts for each event, `Publish {Type}`, which carries on the command's trace. A handler adds the IDs the span is about, as soon as it knows them, such as `Activity.Current.TagVideo(video)`.
 - No handler exists only to log an event.
 
@@ -130,15 +146,6 @@ public async Task Handle(VideoCreatedEvent domainEvent, CancellationToken cancel
 
 ## When the work cannot be done
 
-A quick handler throws an `AppException`, our own exception in the `Application` project, when the work cannot be done yet, such as the Vault being out of reach for a moment. The event is then published again within 5 seconds. After 3 failed attempts it is given up, so this is only for what passes quickly.
-
-```csharp
-if (!await _vault.IsReachableAsync(cancellationToken))
-{
-    throw new AppException("The Vault cannot be reached.");
-}
-```
-
-An aggregate that is not found has been deleted, and its events need nothing more: the handler logs it and returns normally.
-
-A slow step does not throw `AppException`: its `Job` counts its attempts, and it throws `RetryLaterException`.
+- An aggregate that is not found has been deleted, and its events need nothing more: the handler logs it and returns normally.
+- A slow step's failure is an attempt its `Job` records, as above.
+- A quick handler throws an `AppException`, our own exception in the `Application` project, when the work cannot be done yet, such as the Vault being out of reach for a moment. The event is then published again within 5 seconds. After 3 failed attempts it is given up, so this is only for what passes quickly.

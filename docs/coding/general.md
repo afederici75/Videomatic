@@ -38,8 +38,6 @@ These hold for every type. Each kind of type also has its own guide:
 - Two are thrown, and answered in one place. Handlers do not catch them.
   - `DuplicateException`: saving what may be saved only once. Only the database can tell.
   - `ValidationException`: a refused request whose response cannot carry a result.
-- `AppException`: a quick [event handler](domain-event-handlers.md#when-the-work-cannot-be-done) cannot do its work yet, so the event is published again.
-- `RetryLaterException`: a [slow step](domain-event-handlers.md#a-slow-step) failed an attempt that its `Job` recorded, so the event is handed out again at the `Job`'s next start.
 - `DomainException` means a rule of the domain was about to be broken, which is a mistake in the calling code.
 - An exception's message says what is wrong with what was given, such as "An Order cannot be created without an address, and none was given." A fact about the domain, such as "An Order needs an address.", leaves the reader to work the problem out.
 - A lookup in a command or query returns a result, not null.
