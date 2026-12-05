@@ -37,7 +37,7 @@ Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32
 
 ### The Video note
 
-- Created when the details are known, named after the title. Titles are made safe and unique as file names.
+- Created when the details are known, named after the title, all in one folder. Titles are made safe and unique as file names: characters some file system refuses or Obsidian links use (`\ / : * ? " < > | # ^ [ ]`) become spaces, leading and trailing dots and spaces go, the name is cut to 150 bytes between characters, a name Windows reserves gets the Provider's ID in front, and an empty one is the Provider's ID. A name already there, in any capitals, gets ` 2`, ` 3` and so on.
 - Properties, written once: the Provider's ID, title, address, channel, upload date, duration and the `youtube` tag. No state or progress.
 - Body: title, a button that reads Abort while the Import is under way and Delete once Ready, progress box (while the Import is under way), My notes, Transcript with timestamp links. The button is added in step 6.
 - The app reads back only the ID and the title. A Video with no readable title is shown by its YouTube ID.

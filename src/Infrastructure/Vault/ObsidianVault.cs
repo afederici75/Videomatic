@@ -12,12 +12,14 @@ internal sealed class ObsidianVault(IOptions<VaultOptions> options) : IVault
         ProviderVideoId providerVideoId, VideoDetails details, CancellationToken cancellationToken)
     {
         var vault = _options.Value;
-        var fileName = providerVideoId.Value + NoteExtension;
         // Written under a hidden name first, so that the note appears whole or not at all.
         var temporary = TemporaryFile.NewPathIn(vault.NotesPath);
+        string fileName;
         try
         {
+            fileName = NoteFileName.For(details.Title, providerVideoId.Value, NamesIn(vault.NotesPath));
             await File.WriteAllTextAsync(temporary, VideoNote.Write(providerVideoId, details), cancellationToken);
+            // Over nothing that appeared since the names were read.
             File.Move(temporary, Path.Combine(vault.NotesPath, fileName), overwrite: false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -32,7 +34,9 @@ internal sealed class ObsidianVault(IOptions<VaultOptions> options) : IVault
         return vault.LocationOfNote(fileName);
     }
 
-    private const string NoteExtension = ".md";
+    private static HashSet<string> NamesIn(string folder) => Directory.EnumerateFileSystemEntries(folder)
+        .Select(entry => Path.GetFileName(entry))
+        .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     // Without a folder there is nothing to remove, and saying so would hide what went wrong first.
     private static void RemoveIfLeft(string file)

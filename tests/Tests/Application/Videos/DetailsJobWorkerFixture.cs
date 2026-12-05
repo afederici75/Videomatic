@@ -46,16 +46,16 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
 
             """,
             await File.ReadAllTextAsync(Vault.At(Note), Cancellation));
-        Assert.Equal([Vault.At(Note)], Directory.GetFileSystemEntries(Vault.At("Videomatic/Videos")));
+        Assert.Equal([Vault.At(Note)], Directory.GetFileSystemEntries(Vault.At(Notes)));
         Assert.Equal((JobState.Succeeded, 1), (Details(video).State, Details(video).Attempts));
         Assert.Equal("videomatic", video.UpdatedBy);
         Assert.DoesNotContain(Logs.Entries, entry => entry.Level >= LogLevel.Warning);
     }
 
     [Fact]
-    public async Task A_note_that_cannot_be_written_uses_an_attempt_and_leaves_what_is_there()
+    public async Task A_note_that_cannot_be_written_uses_an_attempt_and_leaves_nothing_behind()
     {
-        await WriteInThePlaceOfTheNoteAsync();
+        using var blocked = BlockTheNotesFolder();
         var before = _clock.Now;
 
         var id = await SubmitAsync("BaOAjmj1Sdk");
@@ -63,11 +63,10 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
 
         var details = Details(video);
         Assert.Equal((JobState.Waiting, 1), (details.State, details.Attempts));
-        Assert.Contains("already exists", details.LastError);
+        Assert.Contains("denied", details.LastError);
         Assert.InRange(details.EarliestStart, before.AddMinutes(1), _clock.Now.AddMinutes(1));
         Assert.Equal((VideoState.Submitted, null), (video.State, video.NoteLocation));
-        Assert.Equal("Mine", await File.ReadAllTextAsync(Vault.At(Note), Cancellation));
-        Assert.Equal([Vault.At(Note)], Directory.GetFileSystemEntries(Vault.At("Videomatic/Videos")));
+        Assert.Empty(Directory.GetFileSystemEntries(Vault.At(Notes)));
         // An attempt that will be tried again is a warning, not a crash.
         Assert.Contains(
             Logs.Entries,
@@ -87,7 +86,7 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
         Assert.Equal((JobState.Waiting, 1), (Details(video).State, Details(video).Attempts));
         Assert.Equal("The video is live.", Details(video).LastError);
         Assert.Equal((VideoState.Submitted, null), (video.State, video.NoteLocation));
-        Assert.Empty(Directory.GetFileSystemEntries(Vault.At("Videomatic/Videos")));
+        Assert.Empty(Directory.GetFileSystemEntries(Vault.At(Notes)));
     }
 
     [Fact]
@@ -151,8 +150,8 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
     [Fact]
     public async Task Another_video_gets_its_note_while_a_failed_one_waits()
     {
-        await WriteInThePlaceOfTheNoteAsync();
-        var failing = await SubmitAsync("BaOAjmj1Sdk");
+        YouTube.FailsNext("The video is live.");
+        var failing = await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), _clock));
         await WaitForAsync(failing, video => Details(video).LastError is not null);
 
         var other = await SubmitAsync("dQw4w9WgXcQ");
@@ -164,10 +163,10 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
     [Fact]
     public async Task A_failed_attempt_is_followed_by_another_once_its_time_comes()
     {
-        await WriteInThePlaceOfTheNoteAsync();
+        var blocked = BlockTheNotesFolder();
         var id = await SubmitAsync("BaOAjmj1Sdk");
         await WaitForAsync(id, video => Details(video).LastError is not null);
-        File.Delete(Vault.At(Note));
+        blocked.Dispose();
 
         _clock.Advance(TimeSpan.FromMinutes(1));
         var video = await WaitForAsync(id, video => video.State == VideoState.DetailsFetched);
@@ -178,10 +177,10 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
     [Fact]
     public async Task The_log_says_each_attempt_as_it_starts_and_ends()
     {
-        await WriteInThePlaceOfTheNoteAsync();
+        var blocked = BlockTheNotesFolder();
         var id = await SubmitAsync("BaOAjmj1Sdk");
         await WaitForAsync(id, video => Details(video).LastError is not null);
-        File.Delete(Vault.At(Note));
+        blocked.Dispose();
         _clock.Advance(TimeSpan.FromMinutes(1));
         await WaitForAsync(id, video => video.State == VideoState.DetailsFetched);
         await Logs.WaitForAsync(
@@ -199,7 +198,7 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
         Assert.Equal($"Started attempt 1 of {job}", attempts[0].Message);
         Assert.StartsWith($"Attempt 1 of {job} failed after ", attempts[1].Message);
         Assert.Contains("and will be tried again: ", attempts[1].Message);
-        Assert.Contains("already exists", attempts[1].Message);
+        Assert.Contains("denied", attempts[1].Message);
         Assert.Equal($"Started attempt 2 of {job}", attempts[2].Message);
         Assert.StartsWith($"Finished attempt 2 of {job} in ", attempts[3].Message);
     }
@@ -207,7 +206,7 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
     [Fact]
     public async Task A_job_that_gives_up_is_logged_as_an_error()
     {
-        await WriteInThePlaceOfTheNoteAsync();
+        using var blocked = BlockTheNotesFolder();
         var id = await SubmitAsync("BaOAjmj1Sdk");
         await WaitForAsync(id, video => Details(video).Attempts == 1 && Details(video).LastError is not null);
         _clock.Advance(TimeSpan.FromMinutes(1));
@@ -218,23 +217,25 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
         var error = Assert.Single(Logs.Entries, entry => entry.Level >= LogLevel.Error);
         Assert.StartsWith("Attempt 3 of Job ", error.Message);
         Assert.Contains("and the Job gave up: ", error.Message);
-        Assert.Contains("already exists", error.Message);
+        Assert.Contains("denied", error.Message);
     }
 
     protected override void Register(IServiceCollection services) => services.AddSingleton<TimeProvider>(_clock);
 
-    private const string Note = "Videomatic/Videos/BaOAjmj1Sdk.md";
+    private const string Notes = "Videomatic/Videos";
+
+    private const string Note = $"{Notes}/How Tides Really Work.md";
 
     private static Job Details(Video video) => video.Jobs.Single(job => job.Kind == JobKind.Details);
 
     private static bool FirstAttemptFinished(RecordedLog entry) =>
         entry.Message.StartsWith("Finished attempt 1 ", StringComparison.Ordinal);
 
-    // A file where the note would go, which is never written over.
-    private async Task WriteInThePlaceOfTheNoteAsync()
+    // The app can still read the folder, but no note can be written in it until this is disposed.
+    private IDisposable BlockTheNotesFolder()
     {
-        Directory.CreateDirectory(Vault.At("Videomatic/Videos"));
-        await File.WriteAllTextAsync(Vault.At(Note), "Mine", Cancellation);
+        Directory.CreateDirectory(Vault.At(Notes));
+        return Vault.LimitRights(Notes, UnixFileMode.UserRead | UnixFileMode.UserExecute);
     }
 
     private async Task<VideoId> SubmitAsync(string address)
