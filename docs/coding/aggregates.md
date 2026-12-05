@@ -145,6 +145,55 @@ Deleting a `Playlist` together with its folder must wait until all its `Video`s 
 
 Most flows need none. Syncing a `Playlist`, and the Vault check, act on each `Video` alone.
 
+## Removing an aggregate
+
+An aggregate that is deleted is removed: its row goes, and its child entities with it. When removing takes work outside the database, the aggregate first moves to a state that says so, and is removed only once that work has finished.
+
+A `Video` is deleted in two steps, as its note and audio must go first:
+
+```csharp
+/// <exception cref="DomainException">The Video is already Deleting.</exception>
+public void Deleting(TimeProvider timeProvider)
+{
+    var now = timeProvider.GetUtcNow();
+    ChangeState(VideoState.Deleting);
+    FailureReason = null;
+    StopUnfinishedJobs();
+    _jobs.Add(Job.Create(JobKind.Delete, now));
+    RegisterDomainEvent(new VideoDeletingEvent(Id, ProviderVideoId));
+}
+
+/// <exception cref="DomainException">The delete Job is not Running.</exception>
+public void Deleted()
+{
+    GetJob(JobKind.Delete).MustBeRunning();
+    _jobs.Clear();
+    RegisterDomainEvent(new VideoDeletedEvent(Id, ProviderVideoId, NoteLocation));
+}
+```
+
+1. The Delete command's handler calls `video.Deleting(timeProvider)` and saves. The `Video` is Deleting: its Import `Job`s stop, and a delete `Job` is added to record the attempts at removing the rest, which is tried until it finishes.
+2. The handler of `VideoDeletingEvent` claims the delete `Job`, removes the note and the audio, then calls `video.Deleted()` and removes the `Video` through its repository, in one save:
+
+   ```csharp
+   // Each is safe to run again, as a Delete that failed part way is tried again.
+   await _vault.RemoveNoteAsync(video.NoteLocation, cancellationToken);
+   await _audio.RemoveAsync(video.Id, cancellationToken);
+
+   video.Deleted();
+   await _videos.DeleteAsync(video, cancellationToken);
+   ```
+
+`Deleted` moves to no state, as there is no row left to hold one. It still checks that the delete `Job` is Running, and files `VideoDeletedEvent`, which carries what the handlers after it need, such as where the note was, since they can no longer load the `Video`. The event is saved in the same transaction as the removal.
+
+Nothing of a Deleted `Video` is kept, so submitting it again imports it as a new one.
+
+### Soft deletes
+
+A soft delete keeps the row and marks it deleted with a flag. It is often used to undo a mistake or to keep an audit trail. It has costs: every query must leave the marked rows out, and a unique index must allow for them.
+
+When the business needs to keep something, it is often not a deletion at all but a state with a name of its own, such as an order that is Cancelled or a product that is Discontinued. Such a state is part of the model, with its own rules and events, and is not a delete. We use no soft deletes: a video the person does not want back is taken out of its YouTube playlist, not remembered as deleted.
+
 ## Shape
 
 - Inherits `Entity<TId>` with a [typed ID](typed-ids.md), and implements `IAggregateRoot`.
