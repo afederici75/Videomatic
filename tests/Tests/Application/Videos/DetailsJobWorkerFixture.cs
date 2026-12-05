@@ -37,8 +37,6 @@ public sealed class DetailsJobWorkerFixture(PostgresContainer postgres) : ApiTes
               - youtube
             ---
 
-            # How Tides Really Work
-
             ## My notes
 
 
