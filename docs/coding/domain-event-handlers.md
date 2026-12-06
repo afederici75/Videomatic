@@ -133,9 +133,8 @@ public async Task Handle(JobGaveUpEvent domainEvent, CancellationToken cancellat
 
 ## Logging
 
-- A handler that does real work logs its own decisions, such as that there was nothing to do, through source-generated methods.
-- It does so inside the span the publisher already starts for each event, `Publish {Type}`, which carries on the command's trace. A handler adds the IDs the span is about, as soon as it knows them, such as `Activity.Current.TagVideo(video)`.
-- No handler exists only to log an event.
+- A handler that does real work logs its own decisions, such as that there was nothing to do. No handler exists only to log an event.
+- It runs inside the span the publisher starts for it, under the command's trace, and adds the IDs it is about as soon as it knows them, such as `Activity.Current.TagVideo(video)`. See [telemetry](telemetry.md).
 
 ## Safe to run twice
 
@@ -146,6 +145,6 @@ public async Task Handle(JobGaveUpEvent domainEvent, CancellationToken cancellat
 
 ## When the work cannot be done
 
-- An aggregate that is not found has been deleted, and its events need nothing more: the handler logs it and returns normally.
+- An aggregate that is not found has been deleted: the handler logs it and returns normally.
 - A slow step's failure is an attempt its `Job` records, as above.
-- A quick handler throws an `AppException`, our own exception in the `Application` project, when the work cannot be done yet, such as the Vault being out of reach for a moment. The event is then published again within 5 seconds. After 3 failed attempts it is given up, so this is only for what passes quickly.
+- A quick handler that cannot do its work yet lets the exception rise, and the publisher tries the event again. See [failures](failures.md#in-event-handlers).

@@ -57,7 +57,7 @@ public sealed record ListOrdersQuery(CustomerId CustomerId) : IQuery<IAsyncEnume
 - A sealed record ending in `Query`. Its inputs are constructor parameters.
 - One thing returns `Result<T>`. A list returns `IAsyncEnumerable<T>`, not wrapped in a result, and empty when nothing matches.
 - Nested `Handler` and `Validator` as in [commands](commands.md). The handler implements `IQueryHandler`.
-- A refused list query cannot return a result, so the validation behavior throws. See [failures](general.md#failures).
+- A refused list query cannot return a result, so the validation behavior throws. See [failures](failures.md#thrown-refusals).
 - Uses `IReadRepository` only. It saves nothing and raises nothing.
 - Loads by ID with `GetByIdAsync`, and everything else with a [specification](specifications.md).
 

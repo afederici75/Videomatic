@@ -11,6 +11,8 @@ These hold for every type. Each kind of type also has its own guide:
 | [Domain events](domain-events.md) | [Integration events](integration-events.md) | |
 | | [Integration event handlers](integration-event-handlers.md) | |
 
+Two more hold across the layers: [failures](failures.md) and [telemetry](telemetry.md).
+
 ## C#
 
 - One type per file. A nested `Validator` or `Handler` stays with its command or query.
@@ -25,29 +27,11 @@ These hold for every type. Each kind of type also has its own guide:
 - A method that returns a task ends in `Async`. Names a library sets stay as they are, such as `Handle`, and `ISender.Send`, which mirrors it.
 - Pass the `CancellationToken` through every call.
 - Time comes from `TimeProvider`. A point in time is a `DateTimeOffset` in UTC.
-- Log through source-generated methods.
 - No magic strings or numbers.
 - An enumeration numbers its members from 0, leaving none out, and writes each number.
 - What is not meant to change is typed read-only, such as `IReadOnlyList<T>` or `IReadOnlyDictionary<TKey, TValue>`, its values too.
 - Private constants, static tables, properties and methods go below the public and internal members, so a class opens with what it does. Only a constructor that Entity Framework requires comes after them. A dependency's field, and the field behind a property, stay at the top or beside that property.
 - Use `[DebuggerDisplay]` to help debugging. Only [typed IDs](typed-ids.md) override `ToString()`.
-
-## Failures
-
-- An expected failure is returned as a result, not thrown.
-- Two are thrown, and answered in one place. Handlers do not catch them.
-  - `DuplicateException`: saving what may be saved only once. Only the database can tell.
-  - `ValidationException`: a refused request whose response cannot carry a result.
-- `DomainException` means a rule of the domain was about to be broken, which is a mistake in the calling code.
-- An exception's message says what is wrong with what was given, such as "An Order cannot be created without an address, and none was given." A fact about the domain, such as "An Order needs an address.", leaves the reader to work the problem out.
-- A lookup in a command or query returns a result, not null.
-- Parsing that can fail is a `TryParse` on the [value object](value-objects.md), with `Parse` for text already validated.
-
-## What every request needs
-
-- Tracing, validation and the transaction are pipeline behaviors, one for each concern. The span says who sent the request, how it ended and why it was refused.
-- Which IDs a span is about, the handler says, with one line as soon as it knows them, such as `Activity.Current.TagVideo(video)`. Messages carry nothing for telemetry, and the domain knows nothing of it.
-- A refusal's message never repeats what was sent, as it is recorded.
 
 ## Services
 
