@@ -79,8 +79,6 @@ internal sealed class EfReadRepository<T>(VideomaticDbContext database)
 }
 ```
 
-The code does not do this yet: one class serves both interfaces, and tracks. See [refactoring](refactoring.md).
-
 ## Changes saved meanwhile
 
 Two commands may change one aggregate at once, and the second must not undo the first.
@@ -111,3 +109,21 @@ An aggregate and its [domain events](domain-events.md) are saved **in one transa
 - A row holds the event's class name, its values as JSON, and the span it was saved in, from which publishing it carries on the trace.
 - The publisher builds the event from the row with today's class. A row that no longer fits it, because the class was renamed or lost a property, is refused as a failed attempt, so that no handler is given an event with something missing.
 - The program that publishes the events also removes them, 7 days after each was published. One that was given up stays.
+
+## Two stores
+
+Videomatic keeps its facts in **two places**, and they share no transaction:
+
+| Home | The record of |
+|---|---|
+| The database | The states of the aggregates, their `Job`s, and the saved events |
+| The Vault | The Video notes and what the person wrote in them, the `Hook`s, and whether a note still exists |
+
+Each fact has **one home**, and the other store follows it. Never ask for a transaction across both: it would be slow and brittle, and nothing here needs it. [Deleting a `Video`](aggregates.md#removing-an-aggregate) is the example: the database says Deleting before anything is removed, and Deleted only afterwards.
+
+- **The app changes the Vault.** The database leads. A change and its event are saved in one transaction, and a [handler](domain-event-handlers.md) writes to the Vault afterwards. It is safe to run again, is run again until it works, and never undoes.
+- **The person changes the Vault.** The Vault leads. A periodic check, the Check, finds what is gone, such as a note that was deleted in Obsidian, and the database follows by Deleting that `Video`.
+- **An aggregate kept in the Vault**, such as a `Hook`, has no row to keep in step: its only home is the Vault. Its repository is written in the aggregate's own words, such as `IHookRepository` with `List`, `Get`, `Add`, `Save` and `Delete`, and is implemented over the Vault's files. `IRepository<T>` is for what the database holds.
+
+The two stores may disagree for a moment, but they always agree in the end.
+

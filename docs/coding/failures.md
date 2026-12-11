@@ -35,7 +35,7 @@ A [command](commands.md#what-it-returns) or [query](queries.md) returns a `Resul
 
 - A refused request is **never thrown**. Every command and query returns a `Result`, so the validation behavior returns `Result.Invalid` and the handler never runs.
 - The aggregate never decides that something was asked for nothing. The handler checks its state first and returns the result. The aggregate throws only when its rules would break. See [aggregates](aggregates.md#changing-state).
-- A service that reaches outside the app, such as `IVideoDetailsFetcher`, returns why it could not.
+- A service that reaches outside the app, such as `IVideoProvider`, returns why it could not.
 - A lookup returns a result, not null. Parsing that can fail is a `TryParse` on the [value object](value-objects.md).
 
 ## Refused by the database: `DuplicateException`

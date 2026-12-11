@@ -28,18 +28,18 @@ public sealed record SubmitVideoCommand(string Address) : ICommand<Result<Submit
     }
 
     internal sealed class Handler(
-        IRepository<Video> videos, IReadRepository<Video> known, IVideoDetailsFetcher fetcher, TimeProvider timeProvider)
+        IRepository<Video> videos, IReadRepository<Video> known, IVideoProvider provider, TimeProvider timeProvider)
         : ICommandHandler<SubmitVideoCommand, Result<Response>>
     {
         public async Task<Result<Response>> Handle(SubmitVideoCommand command, CancellationToken cancellationToken)
         {
             var providerVideoId = ProviderVideoId.Parse(command.Address);
-            if (await known.AnyAsync(new VideosSpecification(providerVideoId), cancellationToken))
+            if (await known.AnyAsync(new VideoByProviderVideoIdSpecification(providerVideoId), cancellationToken))
             {
                 return Result.Conflict(VideoMessages.AlreadyInLibrary);
             }
 
-            var details = await fetcher.FetchAsync(providerVideoId, cancellationToken);
+            var details = await provider.FetchDetailsAsync(providerVideoId, cancellationToken);
             if (!details.IsSuccessful())
             {
                 return Result.Invalid(new ValidationError($"{VideoMessages.NotAdded} {details.RefusalMessage()}"));
@@ -115,7 +115,7 @@ Reading by ID needs no [specification](specifications.md): `GetByIdAsync` does i
 The Validator reads what the handler would not read. Not in Videomatic yet; a command that adds a `Video` to a `Playlist` loads the `Playlist`, which holds only the `VideoId`. Whether that `Video` exists is read once, by the Validator, and comes back as `Invalid`.
 
 - It only reads. It changes nothing.
-- It runs before the command's transaction, so another command may change the data after the check. A check that must hold, such as "no two `Video`s for one Provider ID", is also kept by a unique key in the database. See [failures](failures.md#thrown-refusals).
+- It runs before the command's transaction, so another command may change the data after the check. A check that must hold, such as "no two `Video`s for one Provider ID", is also kept by a unique key in the database. See [failures](failures.md#refused-by-the-database-duplicateexception).
 
 ## Handler
 

@@ -11,7 +11,7 @@ public sealed class LoginFixture(PostgresContainer postgres) : CommandLineTest(p
         Assert.Equal(Success, login.ExitCode);
         Assert.Contains("Signed in", login.Output);
         Assert.DoesNotContain(AccessToken, login.Output + login.Error);
-        Assert.Equal(Success, (await Videomatic.Run(["list"])).ExitCode);
+        Assert.Equal(Success, (await Videomatic.Run(["videos", "list"])).ExitCode);
     }
 
     [Fact]

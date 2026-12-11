@@ -5,14 +5,14 @@ using FluentValidation;
 namespace Videomatic.SharedKernel.Behaviors.Validation;
 
 /// <summary>
-/// Runs a request's validators ahead of its handler. A refusal is returned as a result; a request
-/// whose response cannot carry one throws instead.
+/// Runs a request's validators ahead of its handler. A refusal is returned as a result, so a request's
+/// response must be a <see cref="Result"/>.
 /// </summary>
 public sealed class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValidator<TRequest>> validators)
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {
-    // The way to make a refusal of this response type; empty if it cannot carry one.
+    // The way to make a refusal of this response type; empty if it cannot carry one, which no request may have.
     private static readonly MethodInfo[] Refusals = FindRefusals(typeof(TResponse));
 
     private readonly IEnumerable<IValidator<TRequest>> _validators = validators ?? throw new ArgumentNullException(nameof(validators));
@@ -31,7 +31,8 @@ public sealed class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValidat
 
         return Refusals is [var refusal]
             ? (TResponse)refusal.Invoke(null, [errors])!
-            : throw new ValidationException(outcomes.SelectMany(outcome => outcome.Errors));
+            : throw new InvalidOperationException(
+                $"{typeof(TRequest).Name} was refused, and its response, {typeof(TResponse).Name}, cannot say so.");
     }
 
     private static MethodInfo[] FindRefusals(Type response) =>

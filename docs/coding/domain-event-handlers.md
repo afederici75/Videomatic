@@ -65,6 +65,23 @@ Handlers run in the `Worker` process, which reads saved events in three lanes. E
 - An event type belongs to **exactly one lane**, or it would be handled twice.
 - The lane is chosen in the `Worker`'s set-up, by event type. A handler does not say which lane it runs in.
 
+### How a lane reads
+
+A lane takes the next event of its own types that is due, one at a time, and hands it to its handlers:
+
+```csharp
+await foreach (var item in queue.ReadAsync(lane.EventTypes, stoppingToken))
+{
+    await RunWithLeaseAsync(item, stoppingToken);
+}
+```
+
+- The saved events are the queue. The lane's query takes the oldest due row of its types and **claims** it, with `FOR UPDATE SKIP LOCKED`, so two readers never take one row.
+- It reads again at **startup**, on **reconnecting**, after **each event**, when told that something was saved, and when the **earliest due time** arrives. It has no fixed interval.
+- The tell is PostgreSQL's `LISTEN/NOTIFY`, and it is only a **wake-up**: a `NOTIFY` sent while the `Worker` was down is lost. The table is the record, so a `Worker` that was down for hours carries on from it as if it had never stopped.
+- A claimed row whose lease has run out, because the `Worker` died, is claimed again.
+- It reads the next event only when the last has been handled, so one event at a time in each lane comes with it.
+
 ## A slow step
 
 Some handlers are slow: fetching details from YouTube, downloading audio, transcribing it. They are ordinary handlers too, in a lane of their own so that they hold up nothing else. **The handler does the step; the lane looks after the `Job` around it.**
@@ -73,7 +90,7 @@ A new `Video` needs its details:
 
 ```csharp
 internal sealed class FetchDetailsHandler(
-    IRepository<Video> videos, IVideoDetailsFetcher fetcher, IVault vault, TimeProvider timeProvider,
+    IRepository<Video> videos, IVideoProvider provider, IVault vault, TimeProvider timeProvider,
     ILogger<FetchDetailsHandler> logger)
     : IDomainEventHandler<VideoCreatedEvent>
 {
@@ -91,7 +108,7 @@ internal sealed class FetchDetailsHandler(
         video.JobClaimed(JobKind.Details, timeProvider);
         await videos.UpdateAsync(video, cancellationToken);
 
-        var details = await fetcher.FetchAsync(video.ProviderVideoId, cancellationToken);
+        var details = await provider.FetchDetailsAsync(video.ProviderVideoId, cancellationToken);
         if (!details.IsSuccess)
         {
             await AttemptFailedAsync(video, details.RefusalMessage(), cancellationToken);

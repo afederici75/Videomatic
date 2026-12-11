@@ -50,7 +50,7 @@ Each step has one job, and none reaches past its neighbour.
 
 ## Services
 
-A **service** is an interface for one cohesive set of operations, such as `IVideoDetailsFetcher` or `IVault`. Where it is implemented is a detail. When the implementation reaches outside the app, the interface may be called a *port* and the implementation an *adapter*.
+A **service** is an interface for one cohesive set of operations, such as `IVideoProvider` or `IVault`. Where it is implemented is a detail. When the implementation reaches outside the app, the interface may be called a *port* and the implementation an *adapter*.
 
 - Its interface goes in the layer that calls it, `Application`, in the feature's `Services/` folder, with the values it returns, such as `VideoDetails`. Its implementation goes in `Infrastructure`.
 - A domain service holds a pure rule over several aggregates: it reaches nothing, as the handler loads and the domain service judges. It is rare, and Videomatic has none.

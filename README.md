@@ -40,8 +40,9 @@ In a second terminal:
 alias videomatic='dotnet run --project src/Cli --'
 cat ~/.config/videomatic/install/access-token
 videomatic login http://localhost:5080
-videomatic add https://youtu.be/BaOAjmj1Sdk
-videomatic list
+videomatic videos add https://youtu.be/BaOAjmj1Sdk
+videomatic videos list
+videomatic videos get 1
 ```
 
 ## Settings

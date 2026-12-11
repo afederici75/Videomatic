@@ -74,8 +74,8 @@ Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32
 | Command | What it does |
 |---|---|
 | `videomatic login <app address>` | asks for the Access token without showing it, once per machine |
-| `videomatic add <video>` | imports a new or Failed Video and shows progress; refused for one whose Import is under way, or that is Ready or Deleting, and for one YouTube gives no details for, with the reason |
-| `videomatic list` | every Video, with its state, and why it failed, waits or is still Deleting |
+| `videomatic videos add <video>` | imports a new or Failed Video and shows progress; refused for one whose Import is under way, or that is Ready or Deleting, and for one YouTube gives no details for, with the reason |
+| `videomatic videos list` | every Video, with its state, and why it failed, waits or is still Deleting |
 | `videomatic delete <video>` | asks first, then Deletes; `--yes` skips the question |
 | `videomatic check` | shows the Videos whose note is gone, asks, then Deletes them; `--yes` skips the question |
 

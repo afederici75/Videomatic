@@ -27,7 +27,7 @@ A span is one step of the work, with a start and an end, nested inside the step 
 POST /videos                            ← the request, from ASP.NET Core
 └─ SubmitVideoCommand                   ← the command
    └─ Publish VideoCreatedEvent         ← its event, published afterwards
-      └─ LogVideoCreatedHandler         ← one handler
+      └─ FetchDetailsHandler            ← one handler
 ```
 
 Handlers start none. These do, under `ApplicationTelemetry.Name`:
@@ -36,7 +36,7 @@ Handlers start none. These do, under `ApplicationTelemetry.Name`:
 |---|---|---|
 | `SubmitVideoCommand`, one per command | the tracing behavior | `user.name`, `outcome`, an Error status on [failure](failures.md#how-each-shows) |
 | `Publish {Type}`, one per event | the event publisher | an Error status if a handler threw |
-| `LogVideoCreatedHandler`, one per handler | the notification publisher | what the handler tags |
+| `FetchDetailsHandler`, one per handler | the notification publisher | what the handler tags |
 
 - **Queries leave no trace.** The tracing behavior applies to commands only.
 - Messages carry nothing for telemetry, and the domain knows nothing of it.

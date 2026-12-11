@@ -49,16 +49,22 @@ public sealed class CommandLine(TextWriter output, TextWriter error, SignInStore
         login.SetAction((parsed, cancellationToken) =>
             Succeed(new LoginRunner(_output, _signIns).Run(parsed.GetRequiredValue(appAddress), cancellationToken)));
 
-        var videos = new VideoActions(_output, _error, _signIns);
+        var actions = new VideoActions(_output, _error, _signIns);
         var videoAddress = new Argument<string>("address") { Description = "The video's YouTube ID or address." };
         var add = new Command("add", "Add a video.") { videoAddress };
         add.SetAction((parsed, cancellationToken) =>
-            videos.Add(parsed.GetRequiredValue(videoAddress), cancellationToken));
+            actions.Add(parsed.GetRequiredValue(videoAddress), cancellationToken));
 
         var list = new Command("list", "Every video and its state.");
-        list.SetAction((_, cancellationToken) => videos.List(cancellationToken));
+        list.SetAction((_, cancellationToken) => actions.List(cancellationToken));
 
-        return new RootCommand("One person's library of videos and their transcripts.") { login, add, list };
+        var videoId = new Argument<int>("id") { Description = "The video's ID, as the list shows it." };
+        var get = new Command("get", "One video and its state.") { videoId };
+        get.SetAction((parsed, cancellationToken) =>
+            actions.Get(parsed.GetRequiredValue(videoId), cancellationToken));
+
+        var videos = new Command("videos", "The library's videos.") { add, list, get };
+        return new RootCommand("One person's library of videos and their transcripts.") { login, videos };
     }
 
     private static async Task<int> Succeed(Task command)

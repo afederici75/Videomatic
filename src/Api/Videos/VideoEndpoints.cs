@@ -1,3 +1,4 @@
+using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.Application.Videos.Commands;
 using Videomatic.Application.Videos.Queries;
 
@@ -6,17 +7,28 @@ namespace Videomatic.Api.Videos;
 public static class VideoEndpoints
 {
     private const string Route = "/videos";
+    private const string OneRoute = "/videos/{id:int}";
 
     public static IEndpointRouteBuilder MapVideoEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost(
             Route,
             async (SubmitVideoCommand command, ISender sender, CancellationToken cancellationToken) =>
-                (await sender.Send(command, cancellationToken)).ToHttpResult());
+                (await sender.Send(command, cancellationToken)).ToHttpResult())
+            .Produces<SubmitVideoCommand.Response>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict);
         endpoints.MapGet(
             Route,
-            (string? video, ISender sender, CancellationToken cancellationToken) =>
-                sender.Send(new ListVideosQuery(video), cancellationToken));
+            async (ISender sender, CancellationToken cancellationToken) =>
+                (await sender.Send(new ListVideosQuery(), cancellationToken)).ToHttpResult())
+            .Produces<IReadOnlyList<ListVideosQuery.Item>>();
+        endpoints.MapGet(
+            OneRoute,
+            async (int id, ISender sender, CancellationToken cancellationToken) =>
+                (await sender.Send(new GetVideoQuery(new VideoId(id)), cancellationToken)).ToHttpResult())
+            .Produces<GetVideoQuery.Response>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
         return endpoints;
     }
 }

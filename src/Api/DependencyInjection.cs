@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
 using Videomatic.Api.Authentication;
 using Videomatic.Api.UserContext;
 
@@ -7,11 +9,32 @@ namespace Videomatic.Api;
 
 public static class DependencyInjection
 {
+    private const string BearerScheme = "Bearer";
+
     /// <summary>What only a web host needs: the config folder, the Access token, and who is asking.</summary>
     public static WebApplicationBuilder AddApi(this WebApplicationBuilder builder)
     {
         var configFolder = builder.Configuration.AddConfigFolder();
         builder.Services.AddProblemDetails();
+        builder.Services.AddOpenApi(options =>
+        {
+            // A nested type is named after its outer one, or every command's Response would be one schema.
+            options.CreateSchemaReferenceId = type =>
+                type.Type.DeclaringType is { } outer && !type.Type.IsGenericType
+                    ? outer.Name + type.Type.Name
+                    : OpenApiOptions.CreateDefaultSchemaReferenceId(type);
+            options.AddDocumentTransformer((document, _, _) =>
+            {
+                // So that the page asks for the Access token and sends it with every request.
+                document.Components ??= new OpenApiComponents();
+                document.Components.SecuritySchemes = new Dictionary<string, IOpenApiSecurityScheme>
+                {
+                    [BearerScheme] = new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer" },
+                };
+                document.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference(BearerScheme, document)] = [] }];
+                return Task.CompletedTask;
+            });
+        });
         builder.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.Converters.Add(new StronglyTypedIdJsonConverterFactory()));
         builder.Services.AddExceptionHandler<RefusalExceptionHandler>();

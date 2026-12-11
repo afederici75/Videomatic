@@ -1,25 +1,16 @@
 namespace Videomatic.Cli.Videos;
 
-/// <summary>Asks the app for the Videos, which are then read as they arrive.</summary>
+/// <summary>Asks the app for the Videos and turns its answer back into the query's result.</summary>
 internal sealed class ListVideosOverHttpHandler(AppClient app)
-    : IQueryHandler<ListVideosQuery, IAsyncEnumerable<ListVideosQuery.Item>>
+    : IQueryHandler<ListVideosQuery, Result<IReadOnlyList<ListVideosQuery.Item>>>
 {
     private readonly AppClient _app = app ?? throw new ArgumentNullException(nameof(app));
 
-    public async Task<IAsyncEnumerable<ListVideosQuery.Item>> Handle(
+    public async Task<Result<IReadOnlyList<ListVideosQuery.Item>>> Handle(
         ListVideosQuery query, CancellationToken cancellationToken)
     {
-        var path = query.AddressOrId is null ? VideoRoutes.Videos : VideoRoutes.Named(query.AddressOrId);
-        var request = new HttpRequestMessage(HttpMethod.Get, path);
-        var response = await _app.Send(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        if (response.IsSuccessStatusCode)
-        {
-            return _app.ReadMany<ListVideosQuery.Item>(response, cancellationToken);
-        }
-
-        using (response)
-        {
-            throw new CommandFailedException(await _app.ReadRefusal(response, cancellationToken));
-        }
+        using var response = await _app.Send(new HttpRequestMessage(HttpMethod.Get, VideoRoutes.Videos), cancellationToken);
+        return Result.Success<IReadOnlyList<ListVideosQuery.Item>>(
+            await _app.Read<ListVideosQuery.Item[]>(response, cancellationToken));
     }
 }
