@@ -98,7 +98,7 @@ public enum VideoSort { Added = 0, Title = 1, State = 2 }
 
 - The `Response` is what the caller gets back, as in a command: the rows, and where the next page starts. An `Item` is one row. Both are plain data to carry, and hold no rules.
 - The search is one text, looked for in the title and the description. `IncludeTags` adds the tags to where it looks.
-- The [specification](drafts/specifications.md) builds the `Where` and the `OrderBy` from the query. The ID is added as the last sort, so that no two rows tie.
+- The [specification](specifications.md) builds the `Where` and the `OrderBy` from the query. The ID is added as the last sort, so that no two rows tie.
 - A sort can only use a field that is never null, so that every row has a place.
 
 ### The page

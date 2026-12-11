@@ -9,6 +9,11 @@ The guides are the target. This lists where the code differs from them, so that 
 - **`ListVideosQuery` streams.** Lists return pages, as in [queries](queries.md): a search, a sort, a limit and a position, and a nested `Response` in place of `VideoListItem`. Built with the first slice that needs a list. The one-Video lookup it does today (`AddressOrId`) becomes a search on the Provider's ID.
 - **`ValidationException`** in `ValidationBehavior`, `RefusalExtensions` and `RefusalExceptionHandler` is dropped: only `DuplicateException` is thrown for a refusal. See [failures](drafts/failures.md).
 
+## Specifications
+
+- **`VideosSpecification`** does two things (all Videos, or the one a Provider knows) and says `AsNoTracking`, which the repository decides. It becomes `VideoByProviderVideoIdSpecification`, and the list gets its own. See [specifications](specifications.md).
+- **`NextVideoNeedingDetailsSpecification`** goes with `DetailsJobWorker`.
+
 ## Domain
 
 - **`VideoId`** has a `[JsonConverter]` attribute; `JobId` has none. Neither should. See [typed IDs](typed-ids.md).

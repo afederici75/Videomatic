@@ -110,7 +110,7 @@ It takes what it needs in its constructor, such as an `IReadRepository` or a ser
 
 **One read for each fact.** The handler reads the aggregate it changes, and answers `NotFound` when there is none. The Validator does not check that it exists first: the handler must load it anyway, and could not trust the Validator's read, since another command may delete the row in between. The row would be read twice, and checked twice.
 
-Reading by ID needs no [specification](drafts/specifications.md): `GetByIdAsync` does it. A specification is for any other question.
+Reading by ID needs no [specification](specifications.md): `GetByIdAsync` does it. A specification is for any other question.
 
 The Validator reads what the handler would not read. Not in Videomatic yet; a command that adds a `Video` to a `Playlist` loads the `Playlist`, which holds only the `VideoId`. Whether that `Video` exists is read once, by the Validator, and comes back as `Invalid`.
 
@@ -128,7 +128,7 @@ The handler stays **thin**. It follows the same steps each time:
 
 Rules belong in the aggregate, not here.
 
-- Reaches data through `IRepository` for what it changes and `IReadRepository` for what it only reads, with [specifications](drafts/specifications.md).
+- Reaches data through `IRepository` for what it changes and `IReadRepository` for what it only reads, with [specifications](specifications.md).
 - Saves a new aggregate with `AddAsync` and a changed one with `UpdateAsync`. It never calls `SaveChangesAsync` or manages a transaction: a behavior gives each command one, kept only if the command succeeds.
 - Never sends a command, and never publishes a domain event. The aggregate registers its events, and they go out with the save.
 
