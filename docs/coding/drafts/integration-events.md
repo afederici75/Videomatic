@@ -1,5 +1,7 @@
 # Integration events
 
+> **Draft.** Still being reworked. Follow it until a better version replaces it.
+
 An integration event tells another system or bounded context what happened. Inside one app, use [domain events](domain-events.md).
 
 ```csharp

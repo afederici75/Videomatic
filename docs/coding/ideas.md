@@ -27,7 +27,7 @@ A child [entity](entities.md)'s method takes a `DateTimeOffset`, and its aggrega
 
 ## A table is not a repository
 
-A child entity has a table of its own, with a foreign key to its aggregate's, and is not kept as JSON. That gives it no repository: `IRepository<T>` and `IReadRepository<T>` accept only aggregates, so `IRepository<Job>` does not compile. That is deliberate. Everything goes through the aggregate's repository, so nothing can change a `Job` behind its `Video`'s back. To find a `Video` by its `Job`s, use a [specification](specifications.md) on the `Video`.
+A child entity has a table of its own, with a foreign key to its aggregate's, and is not kept as JSON. That gives it no repository: `IRepository<T>` and `IReadRepository<T>` accept only aggregates, so `IRepository<Job>` does not compile. That is deliberate. Everything goes through the aggregate's repository, so nothing can change a `Job` behind its `Video`'s back. To find a `Video` by its `Job`s, use a [specification](drafts/specifications.md) on the `Video`.
 
 ## Which rules are standard DDD
 

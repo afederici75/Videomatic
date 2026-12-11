@@ -1,11 +1,13 @@
 # General rules
 
+> **Draft.** Still being reworked. Follow it until a better version replaces it.
+
 These hold for every type. Each kind of type also has its own guide:
 
 | Domain | Application | Infrastructure |
 |---|---|---|
-| [Aggregates](aggregates.md) | [Commands](commands.md) | [Persistence](persistence.md) |
-| [Entities](entities.md) | [Queries](queries.md) | |
+| [Aggregates](../aggregates.md) | [Commands](commands.md) | [Persistence](persistence.md) |
+| [Entities](../entities.md) | [Queries](queries.md) | |
 | [Value objects](value-objects.md) | [Specifications](specifications.md) | |
 | [Typed IDs](typed-ids.md) | [Domain event handlers](domain-event-handlers.md) | |
 | [Domain events](domain-events.md) | [Integration events](integration-events.md) | |

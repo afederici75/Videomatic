@@ -1,5 +1,7 @@
 # Persistence
 
+> **Draft.** Still being reworked. Follow it until a better version replaces it.
+
 Entity Framework stays in `Infrastructure` and `SharedKernel.EntityFrameworkCore`, which holds what any app would need.
 
 ## Repositories
@@ -43,7 +45,7 @@ internal sealed class EfReadRepository<T>(AppDbContext database)
 - One `IEntityTypeConfiguration<T>` for each aggregate and entity, in `Persistence/Configurations/`, found from the assembly.
 - [Typed IDs](typed-ids.md) are converted by a convention for the whole model. Never convert one property by property. The context names the domain's assembly, and calls its base for the shared kernel's own.
 - The database assigns keys.
-- A child [entity](entities.md) is included automatically, so that it is always loaded with its aggregate.
+- A child [entity](../entities.md) is included automatically, so that it is always loaded with its aggregate.
 - A [value object](value-objects.md) is a complex property, with each of its properties named.
 - An enumeration is saved as its name.
 - A unique index guards whatever must be unique.

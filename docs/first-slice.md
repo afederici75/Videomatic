@@ -2,7 +2,7 @@
 
 A video address goes in. A Job queue imports it. A Video note with its Transcript comes out in the Vault. The command line and an Obsidian page both drive it.
 
-This page says what is true now. Where an older ticket says otherwise, this page wins. The links give the reasons. The words are defined in the [glossary](../GLOSSARY.md), the lasting decisions are in [`adr/`](adr/), and the coding rules are in the [coding guides](coding/general.md) and [`CLAUDE.md`](../CLAUDE.md).
+This page says what is true now. Where an older ticket says otherwise, this page wins. The links give the reasons. The words are defined in the [glossary](../GLOSSARY.md), the lasting decisions are in [`adr/`](adr/), and the coding rules are in the [coding guides](coding/drafts/general.md) and [`CLAUDE.md`](../CLAUDE.md).
 
 ## How it behaves
 

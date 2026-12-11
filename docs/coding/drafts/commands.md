@@ -1,5 +1,7 @@
 # Commands
 
+> **Draft.** Still being reworked. Follow it until a better version replaces it.
+
 A command is a request to change something.
 
 ```csharp
@@ -52,7 +54,7 @@ public sealed record CreateOrderCommand(CustomerId CustomerId, string Street, st
 
 ## Handler
 
-- Stays thin: rules belong in the [aggregate](aggregates.md).
+- Stays thin: rules belong in the [aggregate](../aggregates.md).
 - Reaches data through `IRepository` for what it changes and `IReadRepository` for what it only reads, with [specifications](specifications.md).
 - Saves a new aggregate with `AddAsync` and a changed one with `UpdateAsync`. It never calls `SaveChangesAsync` or manages a transaction: a behavior gives each command one, kept only if the command succeeds.
 - Returns expected failures, such as `Result.NotFound()`. See [failures](failures.md).

@@ -1,5 +1,7 @@
 # Value objects
 
+> **Draft.** Still being reworked. Follow it until a better version replaces it.
+
 A value object has no identity: two with the same values are the same. Make one for any idea with rules of its own, instead of passing a bare string or number.
 
 ```csharp

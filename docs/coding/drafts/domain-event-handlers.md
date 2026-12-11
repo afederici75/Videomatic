@@ -1,5 +1,7 @@
 # Domain event handlers
 
+> **Draft.** Still being reworked. Follow it until a better version replaces it.
+
 A handler reacts to one [domain event](domain-events.md). Most take milliseconds. Some are slow steps, such as fetching a `Video`'s details from YouTube or transcribing its audio: they are ordinary handlers too, run in a lane of their own so that they hold up nothing else.
 
 A new `Video` needs its details. This handler fetches them and writes the Video note:
@@ -113,7 +115,7 @@ A step stopped by a Delete ends there, not Failed, and removes what it wrote. A 
 
 ## A quick handler
 
-Failing a `Video` whose `Job` gave up takes a moment. As [ADR 0004](../adr/0004-deletes-finish-by-themselves.md) asks, its note is removed before it is marked Failed:
+Failing a `Video` whose `Job` gave up takes a moment. As [ADR 0004](../../adr/0004-deletes-finish-by-themselves.md) asks, its note is removed before it is marked Failed:
 
 ```csharp
 public async Task Handle(JobGaveUpEvent domainEvent, CancellationToken cancellationToken)

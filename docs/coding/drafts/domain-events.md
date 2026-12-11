@@ -1,5 +1,7 @@
 # Domain events
 
+> **Draft.** Still being reworked. Follow it until a better version replaces it.
+
 A domain event says what an aggregate did, for the rest of the app to react to.
 
 ```csharp
@@ -13,7 +15,7 @@ public sealed record OrderCancelledEvent(OrderId OrderId, string Reason) : IDoma
 - Carries IDs, plus only what a handler needs as it was at that moment.
 - Never carries an entity, an aggregate or a connection. An event is saved, and should hold nothing it does not need.
 - Has no methods.
-- Raised only by its [aggregate](aggregates.md), with `RegisterDomainEvent`. A handler never publishes one.
+- Raised only by its [aggregate](../aggregates.md), with `RegisterDomainEvent`. A handler never publishes one.
 - Raised on creation and on every change.
 - Every event has a [handler](domain-event-handlers.md).
 - The aggregate and its events are saved in one transaction.

@@ -1,5 +1,7 @@
 # Failures
 
+> **Draft.** Still being reworked. Follow it until a better version replaces it.
+
 Something goes wrong in one of three ways:
 
 | What | How | Example |
@@ -37,16 +39,15 @@ return Result.Created(SubmitVideoResponse.From(video));
 ## Results
 
 - Commands, queries and services return `Result` or `Result<T>` when they can fail in a way the caller must answer: `NotFound`, `Conflict`, `Invalid`.
-- The aggregate never decides that something was asked for nothing. The handler checks its state first and returns the result, as above; the aggregate throws when its rules would break. See [aggregates](aggregates.md#changing-state).
+- The aggregate never decides that something was asked for nothing. The handler checks its state first and returns the result, as above; the aggregate throws when its rules would break. See [aggregates](../aggregates.md#changing-state).
 - A service that reaches outside the app, such as `IVideoDetailsFetcher`, returns why it could not.
 - A lookup returns a result, not null. Parsing that can fail is a `TryParse` on the [value object](value-objects.md).
 
 ## Thrown refusals
 
-Two refusals are thrown, as nothing can return them. The API's `RefusalExceptionHandler` answers both; nothing else catches them.
+One refusal is thrown, as nothing can return it: `DuplicateException`. The database's unique key turned away a save, and the repository throws it. A check beforehand returns the result, and the throw covers what changed in between. The API's `RefusalExceptionHandler` answers it with 409; nothing else catches it.
 
-- `DuplicateException`: the database's unique key turned away a save. The repository throws it, so a check beforehand returns the result, and the throw covers what changed in between. Answered with 409.
-- `ValidationException`: the validation behavior refused a request whose response cannot carry a result, a [list](queries.md#a-list). Answered with 400.
+A refused request, a list too, is never thrown: every command and query returns a `Result`, so the validation behavior returns `Result.Invalid` and the handler never runs.
 
 ## Mistakes
 
@@ -69,7 +70,7 @@ A cancelled token is not a failure. Code that catches exceptions lets it through
 
 | What | Span ([telemetry](telemetry.md)) | API |
 |---|---|---|
-| A result, or a thrown refusal | `outcome` tag, Error status with the message | 400, 404 or 409, with the message |
+| A result, or a `DuplicateException` | `outcome` tag, Error status with the message | 400, 404 or 409, with the message |
 | A slow step's failed attempt | Error status with the reason | none |
 | A mistake | Error status, the exception recorded | 500, with no detail |
 | Stopping | nothing | nothing |

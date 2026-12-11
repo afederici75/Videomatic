@@ -1,5 +1,7 @@
 # Typed IDs
 
+> **Draft.** Still being reworked. Follow it until a better version replaces it.
+
 An ID has a type of its own, so one kind cannot be passed where another is expected.
 
 ```csharp

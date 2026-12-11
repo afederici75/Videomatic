@@ -1,5 +1,7 @@
 # Specifications
 
+> **Draft.** Still being reworked. Follow it until a better version replaces it.
+
 A specification holds one query, so that handlers hold none.
 
 ```csharp

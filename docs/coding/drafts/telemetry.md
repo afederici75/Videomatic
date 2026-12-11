@@ -1,5 +1,7 @@
 # Telemetry
 
+> **Draft.** Still being reworked. Follow it until a better version replaces it.
+
 Every trace is kept, and the dashboard runs in production too. Searching one tag, such as `@YouTube:Un1Y6Ig19Nc`, finds all that happened to a video.
 
 A handler adds only the IDs, in one line as soon as it knows them. The rest comes from the pipeline and the publisher:

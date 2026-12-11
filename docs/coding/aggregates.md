@@ -26,7 +26,7 @@ Guarding its fields does not make a class an aggregate either, as every class do
 
 A plain aggregate, such as a `Hook`, is a page the person writes in the Vault. It has no lifecycle, so it is not a state machine, but it still checks what it is given and is saved through its own repository.
 
-An aggregate that refers to others holds only their [typed IDs](typed-ids.md), never the objects. A `Playlist` lists `VideoId`s; loading a `Video` is a handler's job.
+An aggregate that refers to others holds only their [typed IDs](drafts/typed-ids.md), never the objects. A `Playlist` lists `VideoId`s; loading a `Video` is a handler's job.
 
 An aggregate that owns entities creates, changes and removes them itself. A `Job` means nothing without its `Video`, is always loaded with it and a `Video` has few, so the `Job`s live inside it. Something that fails any of those tests is an aggregate of its own.
 
@@ -124,8 +124,8 @@ The Import is this state machine, not an aggregate of its own: Submitted, Detail
   1. checks its arguments,
   2. checks through one private guard that the change is allowed, even when the state stays the same,
   3. sets the fields, and changes its child entities,
-  4. raises its [domain event](domain-events.md) with `RegisterDomainEvent`.
-- A change that is not allowed throws a `DomainException`. It never does nothing quietly. Asking for what is already done, such as submitting a `Video` that is Ready, is the [command](commands.md)'s to answer: its handler checks first and returns a result.
+  4. raises its [domain event](drafts/domain-events.md) with `RegisterDomainEvent`.
+- A change that is not allowed throws a `DomainException`. It never does nothing quietly. Asking for what is already done, such as submitting a `Video` that is Ready, is the [command](drafts/commands.md)'s to answer: its handler checks first and returns a result.
 - A method that changes no state checks the state it needs.
 - `Create` and every change raise an event. The only changes without one are those that come every few seconds and that no one reacts to, such as a `Job`'s progress or the renewal of its lease. A new one is agreed in its issue before it is written.
 - A method that needs the time takes a `TimeProvider`, which is required, and reads it once.
@@ -199,7 +199,7 @@ When the business needs to keep something, it is often not a deletion at all but
 
 ## Shape
 
-- Inherits `Entity<TId>` with a [typed ID](typed-ids.md), and implements `IAggregateRoot`.
+- Inherits `Entity<TId>` with a [typed ID](drafts/typed-ids.md), and implements `IAggregateRoot`.
 - One constructor, private, that takes nothing. It goes at the end of the class, with a one-line comment that Entity Framework requires it.
 - A static `Create` factory makes a new one.
 - Setters are private. A collection is exposed as `IReadOnlyList<T>` over a private field.

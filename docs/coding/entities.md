@@ -16,7 +16,7 @@ A child entity lives **inside** an [aggregate](aggregates.md). The aggregate's c
 
 | Kind | Example | What tells it apart |
 |---|---|---|
-| [Value object](value-objects.md) | `JobProgress` | No identity: two with the same values are the same. It never changes; it is replaced. |
+| [Value object](drafts/value-objects.md) | `JobProgress` | No identity: two with the same values are the same. It never changes; it is replaced. |
 | Child entity | `Job` | An identity, inside one aggregate. |
 | [Aggregate](aggregates.md) | `Video` | An identity, and a boundary of its own. |
 
@@ -26,7 +26,7 @@ Make something a child entity only when all three hold:
 2. It is always loaded with its parent. What a `Video` may do depends on its `Job`s.
 3. There are few. A `Video` has one `Job` of each kind.
 
-Something that fails any of them is an aggregate of its own, referred to by [typed ID](typed-ids.md). A `Playlist` can list thousands of `Video`s, and a `Video` means something without it.
+Something that fails any of them is an aggregate of its own, referred to by [typed ID](drafts/typed-ids.md). A `Playlist` can list thousands of `Video`s, and a `Video` means something without it.
 
 ## A state machine
 
@@ -141,7 +141,7 @@ A new `Video` creates its Import `Job`s. A Delete adds one more. When the `Video
 
 ## Shape
 
-- Inherits `Entity<TId>` with a [typed ID](typed-ids.md), and does not implement `IAggregateRoot`.
+- Inherits `Entity<TId>` with a [typed ID](drafts/typed-ids.md), and does not implement `IAggregateRoot`.
 - One constructor, private, that takes nothing, placed and commented as in [aggregates](aggregates.md#shape).
 - A static `internal` `Create` factory makes a new one.
 - Setters are private.

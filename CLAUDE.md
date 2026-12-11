@@ -4,14 +4,14 @@ Read `GLOSSARY.md` and `docs/adr/` before writing code. Planning decisions are i
 
 ## Coding guides
 
-Before writing or changing a type, read [`docs/coding/general.md`](docs/coding/general.md) and the guide for its kind:
+Before writing or changing a type, read [`docs/coding/drafts/general.md`](docs/coding/drafts/general.md) and the guide for its kind:
 
-- Domain: [aggregates](docs/coding/aggregates.md), [entities](docs/coding/entities.md), [value objects](docs/coding/value-objects.md), [typed IDs](docs/coding/typed-ids.md), [domain events](docs/coding/domain-events.md)
-- Application: [commands](docs/coding/commands.md), [queries](docs/coding/queries.md), [specifications](docs/coding/specifications.md), [domain event handlers](docs/coding/domain-event-handlers.md), [integration events](docs/coding/integration-events.md), [integration event handlers](docs/coding/integration-event-handlers.md)
-- Infrastructure: [persistence](docs/coding/persistence.md)
-- Across layers: [failures](docs/coding/failures.md), [telemetry](docs/coding/telemetry.md)
+- Domain: [aggregates](docs/coding/aggregates.md), [entities](docs/coding/entities.md), [value objects](docs/coding/drafts/value-objects.md), [typed IDs](docs/coding/drafts/typed-ids.md), [domain events](docs/coding/drafts/domain-events.md)
+- Application: [commands](docs/coding/drafts/commands.md), [queries](docs/coding/drafts/queries.md), [specifications](docs/coding/drafts/specifications.md), [domain event handlers](docs/coding/drafts/domain-event-handlers.md), [integration events](docs/coding/drafts/integration-events.md), [integration event handlers](docs/coding/drafts/integration-event-handlers.md)
+- Infrastructure: [persistence](docs/coding/drafts/persistence.md)
+- Across layers: [failures](docs/coding/drafts/failures.md), [telemetry](docs/coding/drafts/telemetry.md)
 
-New and changed code follows the guides; some older code does not yet. Their examples are about orders, not this project.
+Guides in `docs/coding/drafts/` are still being reworked; follow them until a better version replaces them. New and changed code follows the guides; some older code does not yet. Their examples are about orders, not this project.
 
 ## How we build
 
