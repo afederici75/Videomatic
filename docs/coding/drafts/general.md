@@ -9,7 +9,7 @@ These hold for every type. Each kind of type also has its own guide:
 | [Aggregates](../aggregates.md) | [Commands](../commands.md) | [Persistence](../persistence.md) |
 | [Entities](../entities.md) | [Queries](../queries.md) | |
 | [Value objects](../value-objects.md) | [Specifications](../specifications.md) | |
-| [Typed IDs](../typed-ids.md) | [Domain event handlers](domain-event-handlers.md) | |
+| [Typed IDs](../typed-ids.md) | [Domain event handlers](../domain-event-handlers.md) | |
 | [Domain events](../domain-events.md) | [Integration events](integration-events.md) | |
 | | [Integration event handlers](integration-event-handlers.md) | |
 
@@ -69,7 +69,7 @@ Two more hold across the layers: [failures](../failures.md) and [telemetry](../t
   ```
 
 - `Services/` holds only the interfaces of services and the values they return. Background work is event handlers, in `EventHandlers/`.
-- The `Worker` project, next to `Api` and started by the AppHost, runs all background work: the lanes of [event handlers](domain-event-handlers.md#lanes), the publisher of saved events, the removal of old ones and the Vault check. A failure there, such as on the graphics card, cannot take the API down, and while it is down the API still records everything.
+- The `Worker` project, next to `Api` and started by the AppHost, runs all background work: the lanes of [event handlers](../domain-event-handlers.md#lanes), the publisher of saved events, the removal of old ones and the Vault check. A failure there, such as on the graphics card, cannot take the API down, and while it is down the API still records everything.
 
 - Each project registers itself in a `DependencyInjection` class, with a method such as `AddApplication`.
 - Namespaces used throughout a project go in its `GlobalUsings.cs`.

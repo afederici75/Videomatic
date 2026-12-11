@@ -136,7 +136,7 @@ Rules belong in the aggregate, not here.
 
 Only callers from outside: the API and the command line. A person types one, and waits for its `Result`.
 
-Nothing inside the app sends one. Neither a handler nor a background worker builds a command and passes it to the mediator. When the app must do something itself, such as fetching a `Video`'s details, a [domain event handler](drafts/domain-event-handlers.md) does the step through a service, and then asks the aggregate to record it.
+Nothing inside the app sends one. Neither a handler nor a background worker builds a command and passes it to the mediator. When the app must do something itself, such as fetching a `Video`'s details, a [domain event handler](domain-event-handlers.md) does the step through a service, and then asks the aggregate to record it.
 
 ## More than one aggregate
 

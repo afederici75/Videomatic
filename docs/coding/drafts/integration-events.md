@@ -25,7 +25,7 @@ public sealed record CustomerDisabledIntegrationEvent(int CustomerId, DateTimeOf
 
 ## Publishing
 
-An integration event we send is always triggered by a [domain event](../domain-events.md). Its [handler](domain-event-handlers.md) publishes it, and nothing else does.
+An integration event we send is always triggered by a [domain event](../domain-events.md). Its [handler](../domain-event-handlers.md) publishes it, and nothing else does.
 
 ```csharp
 internal sealed class PublishOrderConfirmedHandler(IIntegrationEventsPublisher publisher)

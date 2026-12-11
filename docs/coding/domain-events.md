@@ -9,7 +9,7 @@ public sealed record VideoDetailsFetchedEvent(VideoId VideoId, ProviderVideoId P
 
 - It reports what has **already happened**, in the past tense. It is not an instruction: a command is one, in the imperative, such as `DeleteVideo`, and an event reports the result, such as `VideoDeletingEvent`.
 - Only the aggregate raises it, in the same method that changes its state.
-- It is **saved** with that change, and **published** afterwards, to every [handler](drafts/domain-event-handlers.md) of it.
+- It is **saved** with that change, and **published** afterwards, to every [handler](domain-event-handlers.md) of it.
 - Handlers react in their own time. The aggregate neither knows them nor waits for them.
 
 This is how aggregates affect each other: `Video` files `VideoDetailsFetchedEvent`, and a handler of it starts the download. Nothing calls the next step.
@@ -74,7 +74,7 @@ public sealed record VideoDeletedEvent(VideoId VideoId, ProviderVideoId Provider
 
 - The change and its events are saved in **one transaction**. Either both are kept or neither. See [persistence](persistence.md#events).
 - Each event is published after the save, to its handlers, **at least once**.
-- An event is **raised once** by its aggregate, but it can be **delivered more than once**: the publisher may hand it out again, for instance after a crash before it was marked published. So every handler must be [safe to run twice](drafts/domain-event-handlers.md#safe-to-run-twice), `CreatedEvent` and `DeletedEvent` handlers too. A handler of `VideoDeletedEvent` may even run when the `Video` is already gone.
+- An event is **raised once** by its aggregate, but it can be **delivered more than once**: the publisher may hand it out again, for instance after a crash before it was marked published. So every handler must be [safe to run twice](domain-event-handlers.md#safe-to-run-twice), `CreatedEvent` and `DeletedEvent` handlers too. A handler of `VideoDeletedEvent` may even run when the `Video` is already gone.
 - `CreatedEvent` and `DeletedEvent` differ only in how they are made, for two reasons of their own: a new aggregate has no ID before its save, and a deleted one has nothing left to load.
 
 ## Shape

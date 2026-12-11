@@ -62,7 +62,7 @@ catch (Exception exception) when (!exception.IsStoppingFor(cancellationToken))
 ## In event handlers
 
 - An aggregate not found was deleted: log it and return.
-- A slow step's failure is a result. Record it with `JobAttemptFailed` and return; the `Job` counts the attempts. See [a slow step](drafts/domain-event-handlers.md#a-slow-step).
+- A slow step's failure is a result. Record it with `JobAttemptFailed` and return; the `Job` counts the attempts. See [a slow step](domain-event-handlers.md#a-slow-step).
 - A quick handler that cannot work yet, such as with the Vault out of reach, lets the exception rise. The publisher tries the event again within 5 seconds, 3 times at most.
 
 ## How each shows
