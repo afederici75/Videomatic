@@ -13,7 +13,7 @@ These hold for every type. Each kind of type also has its own guide:
 | [Domain events](../domain-events.md) | [Integration events](integration-events.md) | |
 | | [Integration event handlers](integration-event-handlers.md) | |
 
-Two more hold across the layers: [failures](../failures.md) and [telemetry](telemetry.md).
+Two more hold across the layers: [failures](../failures.md) and [telemetry](../telemetry.md).
 
 ## C#
 

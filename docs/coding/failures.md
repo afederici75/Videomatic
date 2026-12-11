@@ -67,7 +67,7 @@ catch (Exception exception) when (!exception.IsStoppingFor(cancellationToken))
 
 ## How each shows
 
-| Kind | Span ([telemetry](drafts/telemetry.md)) | API |
+| Kind | Span ([telemetry](telemetry.md)) | API |
 |---|---|---|
 | A result, or a `DuplicateException` | `outcome` tag, Error status with the message | 400, 404 or 409, with the message |
 | A slow step's failed attempt | Error status with the reason | none |

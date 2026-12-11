@@ -33,7 +33,7 @@ An event is named for the change, ending in `Event`. The method that raises it i
 ## What it holds
 
 - IDs, plus only what a handler needs **as it was at that moment**. The aggregate may have changed again by the time the event is read.
-- Every `Video` event carries the `ProviderVideoId` with the `VideoId`, so that a handler can tag its span without loading the `Video`. See [telemetry](drafts/telemetry.md).
+- Every `Video` event carries the `ProviderVideoId` with the `VideoId`, so that a handler can tag its span without loading the `Video`. See [telemetry](telemetry.md).
 - [Value objects](value-objects.md) and [typed IDs](typed-ids.md) are fine. An entity, an aggregate or a connection never is: an event is saved, and holds nothing it does not need.
 - No methods.
 

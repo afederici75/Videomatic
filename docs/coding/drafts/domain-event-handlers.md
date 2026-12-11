@@ -136,7 +136,7 @@ public async Task Handle(JobGaveUpEvent domainEvent, CancellationToken cancellat
 ## Logging
 
 - A handler that does real work logs its own decisions, such as that there was nothing to do. No handler exists only to log an event.
-- It runs inside the span the publisher starts for it, under the command's trace, and adds the IDs it is about as soon as it knows them, such as `Activity.Current.TagVideo(video)`. See [telemetry](telemetry.md).
+- It runs inside the span the publisher starts for it, under the command's trace, and adds the IDs it is about as soon as it knows them, such as `Activity.Current.TagVideo(video)`. See [telemetry](../telemetry.md).
 
 ## Safe to run twice
 

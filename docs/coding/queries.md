@@ -6,7 +6,7 @@ A query is built like a command: one type that holds the query itself, its `Vali
 
 - It uses `IReadRepository` only. It saves nothing and raises no event.
 - It runs in no transaction.
-- It leaves no trace of its own. See [telemetry](drafts/telemetry.md).
+- It leaves no trace of its own. See [telemetry](telemetry.md).
 
 There are two kinds: a query for **one thing**, and a query for **a list**.
 
