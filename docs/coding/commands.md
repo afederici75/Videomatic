@@ -80,7 +80,7 @@ The generated client cannot use that name for our type, so each operation is ove
 - A nested `public sealed record Response`, only if it returns something. It is never an aggregate, may carry more than the new ID, and keeps typed IDs.
 - A nested `internal sealed` `Handler`, which implements `ICommandHandler`.
 - A nested `internal sealed` `Validator`, only if there are rules.
-- Lives in `Commands/` under its aggregate's folder in `Application`.
+- Lives in `Commands/` under its feature's folder in `Application`.
 
 No registration is written. The application scans its own assembly and finds every `Handler` and `Validator`, nested or not, and gives each its dependencies. A new command is one new file.
 

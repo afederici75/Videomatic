@@ -79,7 +79,7 @@ public sealed record VideoDeletedEvent(VideoId VideoId, ProviderVideoId Provider
 
 ## Shape
 
-- A sealed record that implements `IDomainEvent`, in the aggregate's `Events/` folder.
+- A sealed record that implements `IDomainEvent`, in its feature's `Events/` folder.
 - An XML comment that says what happened.
 - A record whose values are declared in its one-line header, as above. A [value object](value-objects.md) is written out in full so that its constructor can check its values. An event checks nothing, so it needs no constructor of its own.
 - Raised only by its aggregate, with `RegisterDomainEvent`.

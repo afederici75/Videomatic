@@ -56,7 +56,7 @@ public sealed record JobProgress
 - The constructor trims text, checks everything and throws a `DomainException`. **No invalid one can exist.**
 - Takes no services.
 - No factory besides parsing.
-- Lives in the `ValueObjects/` folder of its aggregate.
+- Lives in the `ValueObjects/` folder of its feature.
 
 ## Equality
 

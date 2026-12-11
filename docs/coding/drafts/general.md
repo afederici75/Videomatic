@@ -56,7 +56,7 @@ Two more hold across the layers: [failures](../failures.md) and [telemetry](../t
 
 ## Layout
 
-- One folder per aggregate:
+- One folder per **feature**, in each project. A feature may hold several aggregates, each with its own file, and shares the folders below:
 
   ```
   Domain/Orders/              Application/Orders/

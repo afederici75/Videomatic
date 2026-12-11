@@ -144,4 +144,4 @@ The canonical list is enough until the first list that needs more. What would be
 - A nested `internal sealed` `Handler`, which implements `IQueryHandler`.
 - A nested `internal sealed` `Validator`, only if there are rules. As in [commands](commands.md#validator), it reads only what the handler does not.
 - Loads by ID with `GetByIdAsync`, and everything else with a specification.
-- Lives in `Queries/` under its aggregate's folder in `Application`.
+- Lives in `Queries/` under its feature's folder in `Application`.

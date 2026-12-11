@@ -36,7 +36,7 @@ A key made of several parts does not fit: the interface has one `Value`. Nothing
 
 - A `readonly record struct` that implements `IStronglyTypedId`.
 - The **database assigns** it. A `Video` has no ID until it is saved, and its ID is `0` until then.
-- One for each aggregate and child entity, named after it, in its `ValueObjects/` folder.
+- One for each aggregate and child entity, named after it, in the `ValueObjects/` folder of its feature.
 - No check on the number. See below.
 - No implicit conversion to or from the number.
 - No serialization attributes. Whatever writes or reads JSON registers the shared kernel's converter in its options, so that an ID travels as a number.

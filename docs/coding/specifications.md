@@ -76,7 +76,7 @@ internal sealed class VideosListSpecification : Specification<Video>
 
 - Every query a handler makes goes through one. No query code in handlers.
 - Loading by ID is the exception: `GetByIdAsync`, with no specification.
-- `internal sealed`, in `Application/<aggregate>/Specifications/`.
+- `internal sealed`, in `Application/<feature>/Specifications/`.
 - Named for what it finds, ending in `Specification`.
 - Takes its criteria, and any page and size, as constructor parameters. No settable properties.
 - Builds the query only: no database calls and no changes.
