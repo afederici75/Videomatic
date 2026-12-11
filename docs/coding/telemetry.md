@@ -79,4 +79,10 @@ A tag is a name and a value on a span. The helpers in `ApplicationTelemetry` say
 
 ## Metrics
 
-None yet. A slice that needs one adds a `Meter` under `ApplicationTelemetry.Name`.
+A metric is a number measured over time, such as how long requests take. It is cheap, so it is kept for **every** request, including the `GET`s that have no trace.
+
+`ServiceDefaults` turns on two sets for every process: ASP.NET Core's, which times each request by method, route and status (`http.server.request.duration`), and the runtime's, such as memory and garbage collection. The dashboard shows them as charts, with percentiles.
+
+So **how fast a `GET` is** is read from there: the duration of `GET /videos`, its 95th percentile, and how many failed.
+
+A metric of our own, such as how many `Job`s are waiting, is added by the slice that needs it, as a `Meter` under `ApplicationTelemetry.Name`. None yet.
