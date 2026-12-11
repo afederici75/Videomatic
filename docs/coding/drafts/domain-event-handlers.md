@@ -2,7 +2,7 @@
 
 > **Draft.** Still being reworked. Follow it until a better version replaces it.
 
-A handler reacts to one [domain event](domain-events.md). Most take milliseconds. Some are slow steps, such as fetching a `Video`'s details from YouTube or transcribing its audio: they are ordinary handlers too, run in a lane of their own so that they hold up nothing else.
+A handler reacts to one [domain event](../domain-events.md). Most take milliseconds. Some are slow steps, such as fetching a `Video`'s details from YouTube or transcribing its audio: they are ordinary handlers too, run in a lane of their own so that they hold up nothing else.
 
 A new `Video` needs its details. This handler fetches them and writes the Video note:
 

@@ -62,7 +62,7 @@ public sealed record CreateOrderCommand(CustomerId CustomerId, string Street, st
 
 ## More than one aggregate
 
-- A command changes one aggregate. Others follow from its [domain events](domain-events.md).
+- A command changes one aggregate. Others follow from its [domain events](../domain-events.md).
 - When two or more must change together or not at all, a service does it, called by the handler:
 
   ```csharp

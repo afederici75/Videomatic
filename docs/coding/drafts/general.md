@@ -10,7 +10,7 @@ These hold for every type. Each kind of type also has its own guide:
 | [Entities](../entities.md) | [Queries](queries.md) | |
 | [Value objects](value-objects.md) | [Specifications](specifications.md) | |
 | [Typed IDs](typed-ids.md) | [Domain event handlers](domain-event-handlers.md) | |
-| [Domain events](domain-events.md) | [Integration events](integration-events.md) | |
+| [Domain events](../domain-events.md) | [Integration events](integration-events.md) | |
 | | [Integration event handlers](integration-event-handlers.md) | |
 
 Two more hold across the layers: [failures](failures.md) and [telemetry](telemetry.md).
