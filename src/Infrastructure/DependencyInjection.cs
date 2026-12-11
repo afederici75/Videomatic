@@ -49,8 +49,7 @@ public static class DependencyInjection
             .ConfigureWarnings(warnings => warnings.Log(
                 (CoreEventId.SaveChangesFailed, LogLevel.Debug),
                 (RelationalEventId.CommandError, LogLevel.Debug))));
-        services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
-        services.AddScoped(typeof(IReadRepository<>), typeof(EfReadRepository<>));
+        services.AddRepositories<VideomaticDbContext>();
         services.AddHostedService<DatabaseMigrator>();
         services.AddHealthChecks().AddDbContextCheck<VideomaticDbContext>(DatabaseHealthCheckName);
         services.AddOpenTelemetry().WithTracing(tracing => tracing

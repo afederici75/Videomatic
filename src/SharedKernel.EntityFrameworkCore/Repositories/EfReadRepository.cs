@@ -1,16 +1,16 @@
 using Ardalis.Specification;
 using Ardalis.Specification.EntityFrameworkCore;
 
-namespace Videomatic.Infrastructure.Persistence;
+namespace Videomatic.SharedKernel.EntityFrameworkCore.Repositories;
 
 /// <summary>The repository that only reads. Nothing it loads is tracked, as nothing it loads is changed.</summary>
-internal sealed class EfReadRepository<T>(VideomaticDbContext database)
+public sealed class EfReadRepository<T>(DbContext database)
     : RepositoryBase<T>(database), IReadRepository<T>
     where T : class, IAggregateRoot
 {
     private const string IdProperty = "Id";
 
-    private readonly VideomaticDbContext _database = database ?? throw new ArgumentNullException(nameof(database));
+    private readonly DbContext _database = database ?? throw new ArgumentNullException(nameof(database));
 
     // The library tracks by default, so tracking is turned off in the three places that load.
     protected override IQueryable<T> ApplySpecification(
