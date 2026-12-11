@@ -8,8 +8,8 @@ These hold for every type. Each kind of type also has its own guide:
 |---|---|---|
 | [Aggregates](../aggregates.md) | [Commands](commands.md) | [Persistence](persistence.md) |
 | [Entities](../entities.md) | [Queries](queries.md) | |
-| [Value objects](value-objects.md) | [Specifications](specifications.md) | |
-| [Typed IDs](typed-ids.md) | [Domain event handlers](domain-event-handlers.md) | |
+| [Value objects](../value-objects.md) | [Specifications](specifications.md) | |
+| [Typed IDs](../typed-ids.md) | [Domain event handlers](domain-event-handlers.md) | |
 | [Domain events](../domain-events.md) | [Integration events](integration-events.md) | |
 | | [Integration event handlers](integration-event-handlers.md) | |
 
@@ -33,7 +33,7 @@ Two more hold across the layers: [failures](failures.md) and [telemetry](telemet
 - An enumeration numbers its members from 0, leaving none out, and writes each number.
 - What is not meant to change is typed read-only, such as `IReadOnlyList<T>` or `IReadOnlyDictionary<TKey, TValue>`, its values too.
 - Private constants, static tables, properties and methods go below the public and internal members, so a class opens with what it does. Only a constructor that Entity Framework requires comes after them. A dependency's field, and the field behind a property, stay at the top or beside that property.
-- Use `[DebuggerDisplay]` to help debugging. Only [typed IDs](typed-ids.md) override `ToString()`.
+- Use `[DebuggerDisplay]` to help debugging. Only [typed IDs](../typed-ids.md) override `ToString()`.
 
 ## Services
 

@@ -63,7 +63,7 @@ The list types are written once, in the shared kernel, when the first list needs
 
 ### From text to a query
 
-Text is turned into [value objects](value-objects.md) first, and only they are turned into a LINQ query:
+Text is turned into [value objects](../value-objects.md) first, and only they are turned into a LINQ query:
 
 1. **Parse.** `ListRequest<TField>.TryParse` reads the filter, the sort and the limit, or decodes the token, into value objects: a `FilterExpression<TField>` tree of `Comparison`, `And` and `Or`, and a list of `Sort<TField>`. It says what is wrong and where, such as "The filter has no value after `eq`, at position 14."
 2. **Check against the map.** The validator asks the map whether each field may be filtered or sorted, whether its operator is allowed and whether its value reads as the field's type.
@@ -144,4 +144,4 @@ public sealed record Page<T>(IReadOnlyList<T> Items, string? Next);
 
 - Sealed records of their own, in `Queries/`. Never an aggregate.
 - One thing ends in `Response`. A list's items are named for what each is, such as `VideoListItem`.
-- They keep [typed IDs](typed-ids.md).
+- They keep [typed IDs](../typed-ids.md).

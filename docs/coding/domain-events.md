@@ -34,7 +34,7 @@ An event is named for the change, ending in `Event`. The method that raises it i
 
 - IDs, plus only what a handler needs **as it was at that moment**. The aggregate may have changed again by the time the event is read.
 - Every `Video` event carries the `ProviderVideoId` with the `VideoId`, so that a handler can tag its span without loading the `Video`. See [telemetry](drafts/telemetry.md).
-- [Value objects](drafts/value-objects.md) and [typed IDs](drafts/typed-ids.md) are fine. An entity, an aggregate or a connection never is: an event is saved, and holds nothing it does not need.
+- [Value objects](value-objects.md) and [typed IDs](typed-ids.md) are fine. An entity, an aggregate or a connection never is: an event is saved, and holds nothing it does not need.
 - No methods.
 
 ## When it is raised
@@ -81,5 +81,5 @@ public sealed record VideoDeletedEvent(VideoId VideoId, ProviderVideoId Provider
 
 - A sealed record that implements `IDomainEvent`, in the aggregate's `Events/` folder.
 - An XML comment that says what happened.
-- A record whose values are declared in its one-line header, as above. A [value object](drafts/value-objects.md) is written out in full so that its constructor can check its values. An event checks nothing, so it needs no constructor of its own.
+- A record whose values are declared in its one-line header, as above. A [value object](value-objects.md) is written out in full so that its constructor can check its values. An event checks nothing, so it needs no constructor of its own.
 - Raised only by its aggregate, with `RegisterDomainEvent`.

@@ -11,7 +11,7 @@ Entity Framework stays in `Infrastructure` and `SharedKernel.EntityFrameworkCore
 - So in a command, load what you will change through `IRepository`.
 - A repository saves as it adds, updates or deletes.
 - `UpdateAsync` writes only what changed of what the repository loaded, so that saving one value does not put the others back as they were. One that is not tracked is refused.
-- A [value object](value-objects.md) that changed in part is written whole, so that no value saved meanwhile is left inside it.
+- A [value object](../value-objects.md) that changed in part is written whole, so that no value saved meanwhile is left inside it.
 - For an aggregate with a [concurrency token](#changes-saved-meanwhile), `UpdateAsync` also writes its own row, even when only a child changed, so that the token is checked and the row says who last changed the aggregate.
 - Saving what may be saved only once throws `DuplicateException`, and detaches the entity so that a later save does not try it again.
 
@@ -43,10 +43,10 @@ internal sealed class EfReadRepository<T>(AppDbContext database)
 ## Mapping
 
 - One `IEntityTypeConfiguration<T>` for each aggregate and entity, in `Persistence/Configurations/`, found from the assembly.
-- [Typed IDs](typed-ids.md) are converted by a convention for the whole model. Never convert one property by property. The context names the domain's assembly, and calls its base for the shared kernel's own.
+- [Typed IDs](../typed-ids.md) are converted by a convention for the whole model. Never convert one property by property. The context names the domain's assembly, and calls its base for the shared kernel's own.
 - The database assigns keys.
 - A child [entity](../entities.md) is included automatically, so that it is always loaded with its aggregate.
-- A [value object](value-objects.md) is a complex property, with each of its properties named.
+- A [value object](../value-objects.md) is a complex property, with each of its properties named.
 - An enumeration is saved as its name.
 - A unique index guards whatever must be unique.
 

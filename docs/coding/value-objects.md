@@ -1,7 +1,5 @@
 # Value objects
 
-> **Draft.** Still being reworked. Follow it until a better version replaces it.
-
 A value object is an idea with rules of its own, and **no identity**: two with the same values are the same. It never changes; it is replaced.
 
 In Videomatic, `JobProgress` is one: how far a `Job` has got, in percent, and what it is doing. Progress of 40 with the message "Downloading" is the same progress wherever it appears.
@@ -123,4 +121,4 @@ public static ProviderVideoId Parse(string? text) => TryParse(text, out var prov
     : throw new DomainException("The text given names no video.");
 ```
 
-How one is saved is in [persistence](persistence.md).
+How one is saved is in [persistence](drafts/persistence.md).

@@ -41,7 +41,7 @@ return Result.Created(SubmitVideoResponse.From(video));
 - Commands, queries and services return `Result` or `Result<T>` when they can fail in a way the caller must answer: `NotFound`, `Conflict`, `Invalid`.
 - The aggregate never decides that something was asked for nothing. The handler checks its state first and returns the result, as above; the aggregate throws when its rules would break. See [aggregates](../aggregates.md#changing-state).
 - A service that reaches outside the app, such as `IVideoDetailsFetcher`, returns why it could not.
-- A lookup returns a result, not null. Parsing that can fail is a `TryParse` on the [value object](value-objects.md).
+- A lookup returns a result, not null. Parsing that can fail is a `TryParse` on the [value object](../value-objects.md).
 
 ## Thrown refusals
 

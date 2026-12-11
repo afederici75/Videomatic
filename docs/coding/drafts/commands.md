@@ -75,7 +75,7 @@ public sealed record CreateOrderCommand(CustomerId CustomerId, string Street, st
 
 - A sealed record of its own, ending in `Response`, in `Commands/`. Never an aggregate.
 - May carry more than the new ID.
-- Keeps [typed IDs](typed-ids.md).
+- Keeps [typed IDs](../typed-ids.md).
 
 ```csharp
 public sealed record CreateOrderResponse(OrderId Id, string Status)

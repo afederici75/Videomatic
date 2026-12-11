@@ -26,7 +26,7 @@ Guarding its fields does not make a class an aggregate either, as every class do
 
 A plain aggregate, such as a `Hook`, is a page the person writes in the Vault. It has no lifecycle, so it is not a state machine, but it still checks what it is given and is saved through its own repository.
 
-An aggregate that refers to others holds only their [typed IDs](drafts/typed-ids.md), never the objects. A `Playlist` lists `VideoId`s; loading a `Video` is a handler's job.
+An aggregate that refers to others holds only their [typed IDs](typed-ids.md), never the objects. A `Playlist` lists `VideoId`s; loading a `Video` is a handler's job.
 
 An aggregate that owns entities creates, changes and removes them itself. A `Job` means nothing without its `Video`, is always loaded with it and a `Video` has few, so the `Job`s live inside it. Something that fails any of those tests is an aggregate of its own.
 
@@ -199,7 +199,7 @@ When the business needs to keep something, it is often not a deletion at all but
 
 ## Shape
 
-- Inherits `Entity<TId>` with a [typed ID](drafts/typed-ids.md), and implements `IAggregateRoot`.
+- Inherits `Entity<TId>` with a [typed ID](typed-ids.md), and implements `IAggregateRoot`.
 - One constructor, private, that takes nothing. It goes at the end of the class, with a one-line comment that Entity Framework requires it.
 - A static `Create` factory makes a new one.
 - Setters are private. A collection is exposed as `IReadOnlyList<T>` over a private field.
