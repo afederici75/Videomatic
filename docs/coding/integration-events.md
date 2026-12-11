@@ -25,7 +25,7 @@ A domain event would carry a `VideoId` and a `ProviderVideoId`. This one carries
 
 - A `public sealed record` that implements `IIntegrationEvent`.
 - Named in the **past tense**, ending in `IntegrationEvent`.
-- In `Application/<feature>/IntegrationEvents/`, under the feature it is about. The [handlers](drafts/integration-event-handlers.md) of the ones we receive go in the same folder.
+- In `Application/<feature>/IntegrationEvents/`, under the feature it is about. The [handlers](integration-event-handlers.md) of the ones we receive go in the same folder.
 - **Plain values only**: no value objects, no typed IDs, no aggregates. Another system cannot read them.
 - Says when it happened, as `OccurredAt`.
 
@@ -65,4 +65,4 @@ The handler is where our types become plain ones. A domain event does not say wh
 
 ## Receiving
 
-An event from another system is handled by an [integration event handler](drafts/integration-event-handlers.md).
+An event from another system is handled by an [integration event handler](integration-event-handlers.md).

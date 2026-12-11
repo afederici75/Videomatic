@@ -1,10 +1,8 @@
 # Integration event handlers
 
-> **Draft.** Still being reworked. Follow it until a better version replaces it.
+An integration event handler **reacts to another system**. An [integration event](integration-events.md) arrives with plain values, and the handler turns it into a change to one of our [aggregates](aggregates.md).
 
-An integration event handler **reacts to another system**. An [integration event](../integration-events.md) arrives with plain values, and the handler turns it into a change to one of our [aggregates](../aggregates.md).
-
-It is a [domain event handler](../domain-event-handlers.md) whose event comes from outside. Everything said there holds here too: its shape, that it never sends a command, that it does one thing, that it is safe to run twice, and what to do when the work cannot be done.
+It is a [domain event handler](domain-event-handlers.md) whose event comes from outside. Everything said there holds here too: its shape, that it never sends a command, that it does one thing, that it is safe to run twice, and what to do when the work cannot be done.
 
 Videomatic receives no integration events yet. This is how the first one will look. Suppose another tool tells us that the Provider has taken a video down:
 
