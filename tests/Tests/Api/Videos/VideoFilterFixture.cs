@@ -10,7 +10,7 @@ public sealed class VideoFilterFixture(PostgresContainer postgres) : ApiTest(pos
     {
         using var client = await ClientWithTwoVideos();
 
-        var listed = await client.GetFromJsonAsync<VideoListItem[]>(
+        var listed = await client.GetFromJsonAsync<ListVideosQuery.Item[]>(
             $"/videos?video={Uri.EscapeDataString(asked)}", Json.Options, Cancellation);
 
         Assert.Equal("-aOAjmj1S_k", Assert.Single(listed!).ProviderVideoId);
@@ -24,7 +24,7 @@ public sealed class VideoFilterFixture(PostgresContainer postgres) : ApiTest(pos
     {
         using var client = await ClientWithTwoVideos();
 
-        var listed = await client.GetFromJsonAsync<VideoListItem[]>(
+        var listed = await client.GetFromJsonAsync<ListVideosQuery.Item[]>(
             $"/videos?video={Uri.EscapeDataString(asked)}", Json.Options, Cancellation);
 
         Assert.Empty(listed!);

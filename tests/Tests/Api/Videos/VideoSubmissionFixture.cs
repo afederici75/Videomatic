@@ -13,10 +13,10 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var submitted = await response.Content.ReadFromJsonAsync<SubmitVideoCommand.Response>(Json.Options, Cancellation);
         var listed = Assert.Single(
-            (await client.GetFromJsonAsync<VideoListItem[]>("/videos", Json.Options, Cancellation))!);
+            (await client.GetFromJsonAsync<ListVideosQuery.Item[]>("/videos", Json.Options, Cancellation))!);
         Assert.True(listed.Id.Value > 0);
         Assert.Equal(
-            new VideoListItem(
+            new ListVideosQuery.Item(
                 listed.Id, "youtube", "BaOAjmj1Sdk", "https://www.youtube.com/watch?v=BaOAjmj1Sdk", "Submitted"),
             listed);
         Assert.Equal(
@@ -113,7 +113,7 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(Cancellation);
         Assert.Equal("Cannot add a live video.", problem!.Detail);
-        Assert.Empty((await client.GetFromJsonAsync<VideoListItem[]>("/videos", Json.Options, Cancellation))!);
+        Assert.Empty((await client.GetFromJsonAsync<ListVideosQuery.Item[]>("/videos", Json.Options, Cancellation))!);
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
         Assert.Equal(
             "Could not add this video: Unable to download webpage",
             problem!.Detail);
-        Assert.Empty((await client.GetFromJsonAsync<VideoListItem[]>("/videos", Json.Options, Cancellation))!);
+        Assert.Empty((await client.GetFromJsonAsync<ListVideosQuery.Item[]>("/videos", Json.Options, Cancellation))!);
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
 
         Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
         Assert.Equal(Submissions - 1, responses.Count(response => response.StatusCode == HttpStatusCode.Conflict));
-        Assert.Single((await client.GetFromJsonAsync<VideoListItem[]>("/videos", Json.Options, Cancellation))!);
+        Assert.Single((await client.GetFromJsonAsync<ListVideosQuery.Item[]>("/videos", Json.Options, Cancellation))!);
     }
 
     [Theory]
@@ -199,6 +199,6 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(Cancellation);
         Assert.Equal("Only YouTube addresses and IDs are accepted.", problem!.Detail);
-        Assert.Empty((await client.GetFromJsonAsync<VideoListItem[]>("/videos", Json.Options, Cancellation))!);
+        Assert.Empty((await client.GetFromJsonAsync<ListVideosQuery.Item[]>("/videos", Json.Options, Cancellation))!);
     }
 }
