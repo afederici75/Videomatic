@@ -37,7 +37,7 @@ The handlers and lanes below are the design of the `Worker`. Today only the logg
 
 ## Shape
 
-- An `internal sealed` class that implements `IDomainEventHandler<TEvent>`. The mediator finds internal handlers by itself, and tests reach them through what is public, such as by sending a command and waiting for its events. Nothing needs `InternalsVisibleTo`, which [we never use](drafts/general.md#c).
+- An `internal sealed` class that implements `IDomainEventHandler<TEvent>`. The mediator finds internal handlers by itself, and tests reach them through what is public, such as by sending a command and waiting for its events. Nothing needs `InternalsVisibleTo`, which [we never use](general.md#c).
 - Named for what it does, ending in `Handler`, so that two handlers of one event can differ.
 - In `Application/<feature>/EventHandlers/`, under the feature whose event it handles.
 - Does **one thing**.

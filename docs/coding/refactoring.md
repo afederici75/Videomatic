@@ -14,6 +14,10 @@ The guides are the target. This lists where the code differs from them, so that 
 - **`VideosSpecification`** does two things (all Videos, or the one a Provider knows) and says `AsNoTracking`, which the repository decides. It becomes `VideoByProviderVideoIdSpecification`, and the list gets its own. See [specifications](specifications.md).
 - **`NextVideoNeedingDetailsSpecification`** goes with `DetailsJobWorker`.
 
+## Layout
+
+- **Services sit at the feature's root.** `IVault`, `IVideoDetailsFetcher` and `VideoDetails` are in `Application/Videos/`, and move to `Application/Videos/Services/`. See [general](general.md#layout).
+
 ## Persistence
 
 - **One repository class serves both interfaces, and tracks.** `EfRepository<T>` is registered for `IRepository<T>` and `IReadRepository<T>`. The read side becomes its own class that turns tracking off, as in [persistence](persistence.md#repositories).
