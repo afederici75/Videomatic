@@ -9,7 +9,7 @@ Before writing or changing a type, read [`docs/coding/drafts/general.md`](docs/c
 - Domain: [aggregates](docs/coding/aggregates.md), [entities](docs/coding/entities.md), [value objects](docs/coding/value-objects.md), [typed IDs](docs/coding/typed-ids.md), [domain events](docs/coding/domain-events.md)
 - Application: [commands](docs/coding/commands.md), [queries](docs/coding/queries.md), [specifications](docs/coding/specifications.md), [domain event handlers](docs/coding/drafts/domain-event-handlers.md), [integration events](docs/coding/drafts/integration-events.md), [integration event handlers](docs/coding/drafts/integration-event-handlers.md)
 - Infrastructure: [persistence](docs/coding/persistence.md)
-- Across layers: [failures](docs/coding/drafts/failures.md), [telemetry](docs/coding/drafts/telemetry.md)
+- Across layers: [failures](docs/coding/failures.md), [telemetry](docs/coding/drafts/telemetry.md)
 
 Guides in `docs/coding/drafts/` are still being reworked; follow them until a better version replaces them. New and changed code follows the guides; some older code does not yet. Their examples are about orders, not this project.
 

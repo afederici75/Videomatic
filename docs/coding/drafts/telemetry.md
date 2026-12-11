@@ -17,7 +17,7 @@ Handlers start none. These do, under `ApplicationTelemetry.Name`:
 
 | Span | Started by | Carries |
 |---|---|---|
-| `SubmitVideoCommand`, one per command | the tracing behavior | `user.name`, `outcome`, an Error status on [failure](failures.md#how-each-shows) |
+| `SubmitVideoCommand`, one per command | the tracing behavior | `user.name`, `outcome`, an Error status on [failure](../failures.md#how-each-shows) |
 | `Publish {Type}`, one per event | the event publisher | an Error status if a handler threw |
 | `FetchDetailsHandler`, one per handler | the notification publisher | what the handler tags |
 
@@ -42,7 +42,7 @@ Handlers start none. These do, under `ApplicationTelemetry.Name`:
 - Through source-generated methods, in a `static partial` class per feature, such as `VideoEventHandlerLogging`.
 - A handler logs its own decisions, such as that there was nothing to do. No handler exists only to log.
 - A line names its IDs as values: `"Video {VideoId} ({Provider} {ProviderVideoId}) has its details"`.
-- Information for a decision, Warning for what will be tried again, Error for what was given up. A failure is logged [once](failures.md#how-each-shows).
+- Information for a decision, Warning for what will be tried again, Error for what was given up. A failure is logged [once](../failures.md#how-each-shows).
 - Nothing that may quote what was sent.
 
 ## Metrics

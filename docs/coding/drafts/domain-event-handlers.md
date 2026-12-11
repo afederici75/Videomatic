@@ -149,4 +149,4 @@ public async Task Handle(JobGaveUpEvent domainEvent, CancellationToken cancellat
 
 - An aggregate that is not found has been deleted: the handler logs it and returns normally.
 - A slow step's failure is an attempt its `Job` records, as above.
-- A quick handler that cannot do its work yet lets the exception rise, and the publisher tries the event again. See [failures](failures.md#in-event-handlers).
+- A quick handler that cannot do its work yet lets the exception rise, and the publisher tries the event again. See [failures](../failures.md#in-event-handlers).

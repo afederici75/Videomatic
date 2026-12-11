@@ -52,7 +52,7 @@ A handler never sees the database context. It asks for a repository, and gives i
 - A repository saves as it adds, updates or deletes. A handler never calls `SaveChangesAsync`.
 - `UpdateAsync` writes **only what changed** of what the repository loaded, so that saving one value does not put the others back as they were. An aggregate that was not loaded by it is refused.
 - A value object that changed in part is written whole, so that no value saved meanwhile is left inside it.
-- Saving what may be saved only once throws `DuplicateException`, and detaches the entity so that a later save does not try it again. See [failures](drafts/failures.md).
+- Saving what may be saved only once throws `DuplicateException`, and detaches the entity so that a later save does not try it again. See [failures](failures.md).
 
 The library tracks by default, so the read repository turns it off in three places:
 

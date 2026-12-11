@@ -86,7 +86,7 @@ No registration is written. The application scans its own assembly and finds eve
 
 ## What it returns
 
-A command never throws for what a person can cause. It returns a `Result` that says what happened, and the caller turns it into an answer. See [failures](drafts/failures.md).
+A command never throws for what a person can cause. It returns a `Result` that says what happened, and the caller turns it into an answer. See [failures](failures.md).
 
 | Return | When | Example |
 |---|---|---|
@@ -100,7 +100,7 @@ A command never throws for what a person can cause. It returns a `Result` that s
 
 The Validator's refusals come back as `Invalid` too, before the handler runs.
 
-A failure nobody planned for is not returned. It is an exception, and it rises. See [failures](drafts/failures.md).
+A failure nobody planned for is not returned. It is an exception, and it rises. See [failures](failures.md).
 
 ## Validator
 
@@ -115,7 +115,7 @@ Reading by ID needs no [specification](specifications.md): `GetByIdAsync` does i
 The Validator reads what the handler would not read. Not in Videomatic yet; a command that adds a `Video` to a `Playlist` loads the `Playlist`, which holds only the `VideoId`. Whether that `Video` exists is read once, by the Validator, and comes back as `Invalid`.
 
 - It only reads. It changes nothing.
-- It runs before the command's transaction, so another command may change the data after the check. A check that must hold, such as "no two `Video`s for one Provider ID", is also kept by a unique key in the database. See [failures](drafts/failures.md#thrown-refusals).
+- It runs before the command's transaction, so another command may change the data after the check. A check that must hold, such as "no two `Video`s for one Provider ID", is also kept by a unique key in the database. See [failures](failures.md#thrown-refusals).
 
 ## Handler
 
