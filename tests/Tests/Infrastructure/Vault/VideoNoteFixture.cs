@@ -1,11 +1,10 @@
 using Videomatic.Application.Videos;
+using Videomatic.Application.Videos.Services;
 
 namespace Videomatic.Tests.Infrastructure.Vault;
 
 public sealed class VideoNoteFixture(PostgresContainer postgres) : ApiTest(postgres)
 {
-    protected override bool RunsJobs => true;
-
     [Fact]
     public async Task What_youtube_does_not_say_is_left_out()
     {
@@ -80,12 +79,9 @@ public sealed class VideoNoteFixture(PostgresContainer postgres) : ApiTest(postg
 
     private async Task<string> WrittenNoteAsync()
     {
-        using var client = App.CreateClient(AccessToken);
-        var response = await client.PostAsJsonAsync("/videos", new { address = "BaOAjmj1Sdk" }, Cancellation);
-        response.EnsureSuccessStatusCode();
+        await WriteNoteAsync("BaOAjmj1Sdk");
         // Named after the title, which differs from test to test.
         var notes = Vault.At("Videomatic/Videos");
-        await Wait.UntilAsync(() => Directory.Exists(notes) && Directory.EnumerateFiles(notes, "*.md").Any());
         return await File.ReadAllTextAsync(Assert.Single(Directory.GetFiles(notes, "*.md")), Cancellation);
     }
 }

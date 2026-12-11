@@ -1,4 +1,4 @@
-namespace Videomatic.Application.Videos;
+namespace Videomatic.Application.Videos.Services;
 
 /// <summary>What the Provider says about a video, which is kept only in its Video note.</summary>
 public sealed record VideoDetails

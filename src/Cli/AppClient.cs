@@ -57,6 +57,12 @@ public sealed class AppClient(SignIn signIn, string refusedMessage, TimeSpan pat
         }
     }
 
+    // Typed IDs travel as the bare number.
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web)
+    {
+        Converters = { new StronglyTypedIdJsonConverterFactory() },
+    };
+
     public CommandFailedException Unexpected(HttpResponseMessage response) =>
         new(Messages.UnexpectedAnswer(_address, (int)response.StatusCode));
 
@@ -69,7 +75,7 @@ public sealed class AppClient(SignIn signIn, string refusedMessage, TimeSpan pat
     {
         try
         {
-            return await response.Content.ReadFromJsonAsync<T>(cancellationToken) ?? throw NotTheApp();
+            return await response.Content.ReadFromJsonAsync<T>(Json, cancellationToken) ?? throw NotTheApp();
         }
         catch (Exception exception) when (exception is JsonException or NotSupportedException)
         {
@@ -88,7 +94,7 @@ public sealed class AppClient(SignIn signIn, string refusedMessage, TimeSpan pat
             using var silence = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
             await using var items = JsonSerializer
-                .DeserializeAsyncEnumerable<T>(body, JsonSerializerOptions.Web, silence.Token)
+                .DeserializeAsyncEnumerable<T>(body, Json, silence.Token)
                 .GetAsyncEnumerator(silence.Token);
             while (true)
             {

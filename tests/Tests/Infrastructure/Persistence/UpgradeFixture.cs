@@ -42,7 +42,7 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
                 .Trim());
 
         var video = Assert.Single(
-            (await client.GetFromJsonAsync<VideoListItem[]>("/videos", cancellation))!);
+            (await client.GetFromJsonAsync<VideoListItem[]>("/videos", Json.Options, cancellation))!);
 
         Assert.Equal(
             ("BaOAjmj1Sdk", "https://www.youtube.com/watch?v=BaOAjmj1Sdk", "Submitted"),

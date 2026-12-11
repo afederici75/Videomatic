@@ -1,3 +1,4 @@
+using Ardalis.Specification;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -5,6 +6,7 @@ using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.Enumerations;
 using Videomatic.Domain.Videos.Events;
 using Videomatic.Domain.Videos.ValueObjects;
+using Videomatic.Infrastructure.Persistence;
 using Videomatic.SharedKernel;
 using Videomatic.SharedKernel.CQRS;
 using Videomatic.SharedKernel.Events;
@@ -22,6 +24,25 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     private static readonly NoteLocation Note = new("Videomatic/Videos/Tides.md");
 
     private readonly StoppedClock _clock = new();
+
+    [Fact]
+    public async Task What_the_read_repository_loads_is_not_tracked()
+    {
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
+        await using var scope = App.Services.CreateAsyncScope();
+        var videos = scope.ServiceProvider.GetRequiredService<IReadRepository<Video>>();
+        var database = scope.ServiceProvider.GetRequiredService<VideomaticDbContext>();
+
+        await videos.GetByIdAsync(id, Cancellation);
+        await videos.FirstOrDefaultAsync(new AllVideos(), Cancellation);
+        await videos.ListAsync(Cancellation);
+        await videos.ListAsync(new AllVideos(), Cancellation);
+        await foreach (var _ in videos.AsAsyncEnumerable(new AllVideos()))
+        {
+        }
+
+        Assert.Empty(database.ChangeTracker.Entries());
+    }
 
     [Fact]
     public async Task A_new_video_is_read_back_with_no_note_location()
@@ -519,6 +540,8 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         var videos = scope.ServiceProvider.GetRequiredService<IReadRepository<Video>>();
         return (await videos.GetByIdAsync(id, Cancellation))!;
     }
+
+    private sealed class AllVideos : Specification<Video>;
 
     /// <summary>A Video loaded for changing by one of two who may save it, with a repository of its own.</summary>
     private sealed record Loaded(AsyncServiceScope Scope, IRepository<Video> Videos, Video Video) : IAsyncDisposable

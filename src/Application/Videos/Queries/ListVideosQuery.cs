@@ -24,14 +24,14 @@ public sealed record ListVideosQuery(string? AddressOrId = null) : IQuery<IAsync
         public Task<IAsyncEnumerable<VideoListItem>> Handle(
             ListVideosQuery query, CancellationToken cancellationToken)
         {
-            var specification = query.AddressOrId is null
-                ? new VideosSpecification()
-                : new VideosSpecification(ProviderVideoId.Parse(query.AddressOrId));
+            ISpecification<Video> specification = query.AddressOrId is null
+                ? new VideosListSpecification()
+                : new VideoByProviderVideoIdSpecification(ProviderVideoId.Parse(query.AddressOrId));
             return Task.FromResult(Read(specification, cancellationToken));
         }
 
         private async IAsyncEnumerable<VideoListItem> Read(
-            VideosSpecification specification, [EnumeratorCancellation] CancellationToken cancellationToken)
+            ISpecification<Video> specification, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             await foreach (var video in _videos.AsAsyncEnumerable(specification).WithCancellation(cancellationToken))
             {

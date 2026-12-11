@@ -3,11 +3,14 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using MediatR;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using OpenTelemetry.Trace;
 using Videomatic.Application;
 using Videomatic.Application.Videos;
+using Videomatic.Application.Videos.Services;
+using Videomatic.Domain.Videos.Events;
 using Videomatic.Infrastructure;
 using Videomatic.Infrastructure.Configuration;
 using InfrastructureRegistration = Videomatic.Infrastructure.DependencyInjection;
@@ -37,7 +40,6 @@ public sealed class RunningApp : IAsyncDisposable
         RecordedTraces traces,
         Action<IServiceCollection>? alsoRegister = null,
         string vaultFolder = "Videomatic",
-        bool runsJobs = false,
         FakeProvider? youTube = null,
         string? ytDlpPath = null)
     {
@@ -58,16 +60,13 @@ public sealed class RunningApp : IAsyncDisposable
             .ConfigureTestServices(services =>
             {
                 services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddProcessor(traces));
-                if (!runsJobs)
-                {
-                    RemoveJobWorkers(services);
-                }
-
                 if (ytDlpPath is null)
                 {
-                    services.Replace(ServiceDescriptor.Singleton<IVideoDetailsFetcher>(youTube ?? new FakeProvider()));
+                    services.Replace(ServiceDescriptor.Singleton<IVideoProvider>(youTube ?? new FakeProvider()));
                 }
 
+                // So that an event of a created Video has a handler to watch.
+                services.AddTransient<INotificationHandler<VideoCreatedEvent>, CreatedHandler>();
                 alsoRegister?.Invoke(services);
             }));
         factory.UseKestrel();
@@ -86,18 +85,4 @@ public sealed class RunningApp : IAsyncDisposable
     }
 
     public ValueTask DisposeAsync() => _factory.DisposeAsync();
-
-    // Otherwise a Job would run while a test is still arranging it. The workers are what the application
-    // itself runs in the background.
-    private static void RemoveJobWorkers(IServiceCollection services)
-    {
-        var workers = services
-            .Where(service => service.ServiceType == typeof(IHostedService)
-                && service.ImplementationType?.Assembly == ApplicationAssembly.Instance)
-            .ToList();
-        foreach (var worker in workers)
-        {
-            services.Remove(worker);
-        }
-    }
 }

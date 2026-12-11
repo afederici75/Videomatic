@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Videomatic.Application.Videos;
+using Videomatic.Application.Videos.Services;
 
 namespace Videomatic.Tests.Infrastructure.Vault;
 
@@ -8,8 +9,6 @@ public sealed class NoteFileNameFixture(PostgresContainer postgres) : ApiTest(po
     private const string Notes = "Videomatic/Videos";
 
     private readonly StoppedClock _clock = new();
-
-    protected override bool RunsJobs => true;
 
     [Theory]
     [InlineData("How Tides Really Work", "How Tides Really Work")]
@@ -25,9 +24,9 @@ public sealed class NoteFileNameFixture(PostgresContainer postgres) : ApiTest(po
     {
         YouTube.Answers(new VideoDetails(title, null, null, null));
 
-        await SubmitAsync("BaOAjmj1Sdk");
+        await WriteNoteAsync("BaOAjmj1Sdk");
 
-        Assert.Equal([$"{name}.md"], await WaitForNotesAsync(1));
+        Assert.Equal([$"{name}.md"], Names());
     }
 
     [Fact]
@@ -35,10 +34,10 @@ public sealed class NoteFileNameFixture(PostgresContainer postgres) : ApiTest(po
     {
         YouTube.Answers(new VideoDetails(string.Concat(Enumerable.Repeat("\U0001F30A", 100)), null, null, null));
 
-        await SubmitAsync("BaOAjmj1Sdk");
+        await WriteNoteAsync("BaOAjmj1Sdk");
 
         // 150 bytes at most, and each of these takes four.
-        Assert.Equal([string.Concat(Enumerable.Repeat("\U0001F30A", 37)) + ".md"], await WaitForNotesAsync(1));
+        Assert.Equal([string.Concat(Enumerable.Repeat("\U0001F30A", 37)) + ".md"], Names());
     }
 
     [Fact]
@@ -48,35 +47,14 @@ public sealed class NoteFileNameFixture(PostgresContainer postgres) : ApiTest(po
         await File.WriteAllTextAsync(Vault.At($"{Notes}/tides.md"), "Mine", Cancellation);
         YouTube.Answers(new VideoDetails("Tides", null, null, null));
 
-        await SubmitAsync("BaOAjmj1Sdk");
-        await SubmitAsync("dQw4w9WgXcQ");
+        await WriteNoteAsync("BaOAjmj1Sdk");
+        await WriteNoteAsync("dQw4w9WgXcQ");
 
-        Assert.Equal(["Tides 2.md", "Tides 3.md", "tides.md"], await WaitForNotesAsync(3));
+        Assert.Equal(["Tides 2.md", "Tides 3.md", "tides.md"], Names());
         Assert.Equal("Mine", await File.ReadAllTextAsync(Vault.At($"{Notes}/tides.md"), Cancellation));
     }
 
     protected override void Register(IServiceCollection services) => services.AddSingleton<TimeProvider>(_clock);
-
-    private async Task SubmitAsync(string address)
-    {
-        using var client = App.CreateClient(AccessToken);
-        var response = await client.PostAsJsonAsync("/videos", new { address }, Cancellation);
-        response.EnsureSuccessStatusCode();
-    }
-
-    // The worker waits by the stopped clock, so it looks again only as the clock moves.
-    private async Task<IReadOnlyList<string>> WaitForNotesAsync(int count)
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-        limit.CancelAfter(TimeSpan.FromSeconds(10));
-        while (Names().Count < count)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(50), limit.Token);
-            _clock.Advance(TimeSpan.FromMilliseconds(500));
-        }
-
-        return Names();
-    }
 
     private List<string> Names() => Directory.Exists(Vault.At(Notes))
         ? [.. Directory.EnumerateFiles(Vault.At(Notes), "*.md").Select(file => Path.GetFileName(file)).Order(StringComparer.Ordinal)]

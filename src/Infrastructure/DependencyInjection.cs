@@ -40,7 +40,6 @@ public static class DependencyInjection
             return builder.Build();
         });
         services.AddScoped<ISaveChangesInterceptor, AuditableEntityInterceptor>();
-        services.AddScoped<ISaveChangesInterceptor, TraceableEntityInterceptor>();
         services.AddDatabaseOutbox<VideomaticDbContext>();
         services.AddDbContext<VideomaticDbContext>((provider, options) => options
             .UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>())
@@ -51,7 +50,7 @@ public static class DependencyInjection
                 (CoreEventId.SaveChangesFailed, LogLevel.Debug),
                 (RelationalEventId.CommandError, LogLevel.Debug))));
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
-        services.AddScoped(typeof(IReadRepository<>), typeof(EfRepository<>));
+        services.AddScoped(typeof(IReadRepository<>), typeof(EfReadRepository<>));
         services.AddHostedService<DatabaseMigrator>();
         services.AddHealthChecks().AddDbContextCheck<VideomaticDbContext>(DatabaseHealthCheckName);
         services.AddOpenTelemetry().WithTracing(tracing => tracing
@@ -73,6 +72,6 @@ public static class DependencyInjection
     private static void AddYouTube(this IServiceCollection services)
     {
         services.AddOptions<YtDlpOptions>().BindConfiguration(YtDlpOptions.SectionName);
-        services.AddSingleton<IVideoDetailsFetcher, YtDlpDetailsFetcher>();
+        services.AddSingleton<IVideoProvider, YtDlpDetailsFetcher>();
     }
 }

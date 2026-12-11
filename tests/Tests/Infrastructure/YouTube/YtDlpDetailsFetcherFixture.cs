@@ -2,6 +2,7 @@ using System.Globalization;
 using Ardalis.Result;
 using Microsoft.Extensions.DependencyInjection;
 using Videomatic.Application.Videos;
+using Videomatic.Application.Videos.Services;
 using Videomatic.Domain.Videos.ValueObjects;
 
 namespace Videomatic.Tests.Infrastructure.YouTube;
@@ -24,7 +25,7 @@ public sealed class YtDlpDetailsFetcherFixture(PostgresContainer postgres) : Api
              "upload_date": "20261014", "duration": 724.4, "live_status": "not_live", "formats": []}
             """);
 
-        var result = await FetchAsync();
+        var result = await FetchDetailsAsync();
 
         Assert.True(result.IsSuccess);
         var details = result.Value;
@@ -44,7 +45,7 @@ public sealed class YtDlpDetailsFetcherFixture(PostgresContainer postgres) : Api
     {
         await AnsweringAsync($$"""{"title": "Tides", "live_status": {{liveStatus}}}""");
 
-        var details = (await FetchAsync()).Value;
+        var details = (await FetchDetailsAsync()).Value;
 
         Assert.Equal(("Tides", null, null, null), (details.Title, details.Channel, details.Uploaded, details.Duration));
     }
@@ -92,7 +93,7 @@ public sealed class YtDlpDetailsFetcherFixture(PostgresContainer postgres) : Api
     [Fact]
     public async Task A_program_that_is_not_there_is_named()
     {
-        var result = await FetchAsync();
+        var result = await FetchDetailsAsync();
 
         Assert.Equal(ResultStatus.Error, result.Status);
         Assert.StartsWith("yt-dlp could not be started:", Assert.Single(result.Errors));
@@ -103,7 +104,7 @@ public sealed class YtDlpDetailsFetcherFixture(PostgresContainer postgres) : Api
     {
         await WriteProgramAsync($"echo $$ > '{ProcessId}'\nexec sleep 60");
         using var givingUp = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-        var fetching = Fetcher.FetchAsync(Id, givingUp.Token);
+        var fetching = Fetcher.FetchDetailsAsync(Id, givingUp.Token);
         await Wait.UntilAsync(() => File.Exists(ProcessId) && new FileInfo(ProcessId).Length > 0);
         var id = int.Parse(await File.ReadAllTextAsync(ProcessId, Cancellation), CultureInfo.InvariantCulture);
 
@@ -128,13 +129,13 @@ public sealed class YtDlpDetailsFetcherFixture(PostgresContainer postgres) : Api
     private static ProviderVideoId Id => ProviderVideoId.Parse("BaOAjmj1Sdk");
 
     // The app's own way of asking.
-    private IVideoDetailsFetcher Fetcher => App.Services.GetRequiredService<IVideoDetailsFetcher>();
+    private IVideoProvider Fetcher => App.Services.GetRequiredService<IVideoProvider>();
 
-    private Task<Result<VideoDetails>> FetchAsync() => Fetcher.FetchAsync(Id, Cancellation);
+    private Task<Result<VideoDetails>> FetchDetailsAsync() => Fetcher.FetchDetailsAsync(Id, Cancellation);
 
     private async Task AssertFailsAsync(string reason)
     {
-        var result = await FetchAsync();
+        var result = await FetchDetailsAsync();
 
         Assert.Equal(ResultStatus.Error, result.Status);
         Assert.Equal(reason, Assert.Single(result.Errors));
@@ -142,7 +143,7 @@ public sealed class YtDlpDetailsFetcherFixture(PostgresContainer postgres) : Api
 
     private async Task AssertRefusedAsync(string reason)
     {
-        var result = await FetchAsync();
+        var result = await FetchDetailsAsync();
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         Assert.Equal(reason, Assert.Single(result.ValidationErrors).ErrorMessage);

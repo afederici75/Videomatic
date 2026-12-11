@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Videomatic.Application.Videos.Services;
 using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.Infrastructure.Configuration;
@@ -34,11 +35,18 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
 
     protected string AccessToken => File.ReadAllText(AccessTokenFile).Trim();
 
-    /// <summary>Whether the app runs Jobs, which only the tests of that want.</summary>
-    protected virtual bool RunsJobs => false;
-
     /// <summary>The program the app asks YouTube with. None, and YouTube is faked.</summary>
     protected virtual string? YtDlpPath => null;
+
+    /// <summary>Writes the Video note of a video, from what the Provider says about it.</summary>
+    protected async Task WriteNoteAsync(string address)
+    {
+        var providerVideoId = ProviderVideoId.Parse(address);
+        var details = await YouTube.FetchDetailsAsync(providerVideoId, Cancellation);
+        var note = await App.Services.GetRequiredService<IVault>()
+            .CreateNoteAsync(providerVideoId, details.Value, Cancellation);
+        Assert.True(note.IsSuccess, string.Join(' ', note.Errors));
+    }
 
     public ValueTask InitializeAsync()
     {
@@ -111,6 +119,6 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     }
 
     private RunningApp Start() => RunningApp.Start(
-        ConnectionString, _config, Vault.Path, Logs, Traces, Register, runsJobs: RunsJobs, youTube: YouTube,
+        ConnectionString, _config, Vault.Path, Logs, Traces, Register, youTube: YouTube,
         ytDlpPath: YtDlpPath);
 }

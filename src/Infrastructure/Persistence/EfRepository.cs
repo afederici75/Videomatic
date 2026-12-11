@@ -3,9 +3,9 @@ using Npgsql;
 
 namespace Videomatic.Infrastructure.Persistence;
 
-/// <summary>The repositories over the database. Each write is saved at once.</summary>
+/// <summary>The repository that changes, over the database. Each write is saved at once, and what it loads is tracked.</summary>
 internal sealed class EfRepository<T>(VideomaticDbContext database)
-    : RepositoryBase<T>(database), IRepository<T>, IReadRepository<T>
+    : RepositoryBase<T>(database), IRepository<T>
     where T : class, IAggregateRoot
 {
     private readonly VideomaticDbContext _database = database ?? throw new ArgumentNullException(nameof(database));

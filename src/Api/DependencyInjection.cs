@@ -12,6 +12,8 @@ public static class DependencyInjection
     {
         var configFolder = builder.Configuration.AddConfigFolder();
         builder.Services.AddProblemDetails();
+        builder.Services.ConfigureHttpJsonOptions(options =>
+            options.SerializerOptions.Converters.Add(new StronglyTypedIdJsonConverterFactory()));
         builder.Services.AddExceptionHandler<RefusalExceptionHandler>();
         // Otherwise a request that cannot be read is turned away without a word.
         builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
