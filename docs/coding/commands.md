@@ -1,8 +1,6 @@
 # Commands
 
-> **Draft.** Still being reworked. Follow it until a better version replaces it.
-
-A command is a request to change something. It is in the imperative (`SubmitVideo`), and it can be refused. A [domain event](../domain-events.md) is the opposite: it reports what has already happened.
+A command is a request to change something. It is in the imperative (`SubmitVideo`), and it can be refused. A [domain event](domain-events.md) is the opposite: it reports what has already happened.
 
 In Videomatic, `SubmitVideoCommand` is one: the person gives a YouTube ID or an address, and the library gets a new `Video`.
 
@@ -10,7 +8,7 @@ A command is one type, and everything it needs is **inside** it:
 
 - The command itself: the inputs, and nothing else.
 - Its `Validator`: whether the inputs are acceptable.
-- Its `Handler`: the work. It loads the [aggregate](../aggregates.md), asks it to change, and saves it.
+- Its `Handler`: the work. It loads the [aggregate](aggregates.md), asks it to change, and saves it.
 - Its `Response`: what the caller gets back.
 
 Read one file, and you know the whole feature.
@@ -77,7 +75,7 @@ The generated client cannot use that name for our type, so each operation is ove
 ## Shape
 
 - A `sealed record` named for what to do, in the imperative, ending in `Command`. Its inputs are constructor parameters.
-- Takes [typed IDs](../typed-ids.md), never the plain number.
+- Takes [typed IDs](typed-ids.md), never the plain number.
 - Returns `Result` when it has nothing to give back, `Result<Response>` when it has.
 - A nested `public sealed record Response`, only if it returns something. It is never an aggregate, may carry more than the new ID, and keeps typed IDs.
 - A nested `internal sealed` `Handler`, which implements `ICommandHandler`.
@@ -88,7 +86,7 @@ No registration is written. The application scans its own assembly and finds eve
 
 ## What it returns
 
-A command never throws for what a person can cause. It returns a `Result` that says what happened, and the caller turns it into an answer. See [failures](failures.md).
+A command never throws for what a person can cause. It returns a `Result` that says what happened, and the caller turns it into an answer. See [failures](drafts/failures.md).
 
 | Return | When | Example |
 |---|---|---|
@@ -102,7 +100,7 @@ A command never throws for what a person can cause. It returns a `Result` that s
 
 The Validator's refusals come back as `Invalid` too, before the handler runs.
 
-A failure nobody planned for is not returned. It is an exception, and it rises. See [failures](failures.md).
+A failure nobody planned for is not returned. It is an exception, and it rises. See [failures](drafts/failures.md).
 
 ## Validator
 
@@ -112,12 +110,12 @@ It takes what it needs in its constructor, such as an `IReadRepository` or a ser
 
 **One read for each fact.** The handler reads the aggregate it changes, and answers `NotFound` when there is none. The Validator does not check that it exists first: the handler must load it anyway, and could not trust the Validator's read, since another command may delete the row in between. The row would be read twice, and checked twice.
 
-Reading by ID needs no [specification](specifications.md): `GetByIdAsync` does it. A specification is for any other question.
+Reading by ID needs no [specification](drafts/specifications.md): `GetByIdAsync` does it. A specification is for any other question.
 
 The Validator reads what the handler would not read. Not in Videomatic yet; a command that adds a `Video` to a `Playlist` loads the `Playlist`, which holds only the `VideoId`. Whether that `Video` exists is read once, by the Validator, and comes back as `Invalid`.
 
 - It only reads. It changes nothing.
-- It runs before the command's transaction, so another command may change the data after the check. A check that must hold, such as "no two `Video`s for one Provider ID", is also kept by a unique key in the database. See [failures](failures.md#thrown-refusals).
+- It runs before the command's transaction, so another command may change the data after the check. A check that must hold, such as "no two `Video`s for one Provider ID", is also kept by a unique key in the database. See [failures](drafts/failures.md#thrown-refusals).
 
 ## Handler
 
@@ -130,7 +128,7 @@ The handler stays **thin**. It follows the same steps each time:
 
 Rules belong in the aggregate, not here.
 
-- Reaches data through `IRepository` for what it changes and `IReadRepository` for what it only reads, with [specifications](specifications.md).
+- Reaches data through `IRepository` for what it changes and `IReadRepository` for what it only reads, with [specifications](drafts/specifications.md).
 - Saves a new aggregate with `AddAsync` and a changed one with `UpdateAsync`. It never calls `SaveChangesAsync` or manages a transaction: a behavior gives each command one, kept only if the command succeeds.
 - Never sends a command, and never publishes a domain event. The aggregate registers its events, and they go out with the save.
 
@@ -138,7 +136,7 @@ Rules belong in the aggregate, not here.
 
 Only callers from outside: the API and the command line. A person types one, and waits for its `Result`.
 
-Nothing inside the app sends one. Neither a handler nor a background worker builds a command and passes it to the mediator. When the app must do something itself, such as fetching a `Video`'s details, a [domain event handler](domain-event-handlers.md) does the step through a service, and then asks the aggregate to record it.
+Nothing inside the app sends one. Neither a handler nor a background worker builds a command and passes it to the mediator. When the app must do something itself, such as fetching a `Video`'s details, a [domain event handler](drafts/domain-event-handlers.md) does the step through a service, and then asks the aggregate to record it.
 
 ## More than one aggregate
 

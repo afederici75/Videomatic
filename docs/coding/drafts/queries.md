@@ -136,7 +136,7 @@ public sealed record Page<T>(IReadOnlyList<T> Items, string? Next);
 
 - A sealed record ending in `Query`. Its inputs are constructor parameters.
 - One thing returns `Result<T>`. A list returns `Result<Page<T>>`, never a stream.
-- Nested `Handler` and `Validator` as in [commands](commands.md). The handler implements `IQueryHandler`.
+- Nested `Handler` and `Validator` as in [commands](../commands.md). The handler implements `IQueryHandler`.
 - Uses `IReadRepository` only. It saves nothing and raises nothing.
 - Loads by ID with `GetByIdAsync`, and everything else with a [specification](specifications.md).
 

@@ -7,7 +7,7 @@ Read `GLOSSARY.md` and `docs/adr/` before writing code. Planning decisions are i
 Before writing or changing a type, read [`docs/coding/drafts/general.md`](docs/coding/drafts/general.md) and the guide for its kind:
 
 - Domain: [aggregates](docs/coding/aggregates.md), [entities](docs/coding/entities.md), [value objects](docs/coding/value-objects.md), [typed IDs](docs/coding/typed-ids.md), [domain events](docs/coding/domain-events.md)
-- Application: [commands](docs/coding/drafts/commands.md), [queries](docs/coding/drafts/queries.md), [specifications](docs/coding/drafts/specifications.md), [domain event handlers](docs/coding/drafts/domain-event-handlers.md), [integration events](docs/coding/drafts/integration-events.md), [integration event handlers](docs/coding/drafts/integration-event-handlers.md)
+- Application: [commands](docs/coding/commands.md), [queries](docs/coding/drafts/queries.md), [specifications](docs/coding/drafts/specifications.md), [domain event handlers](docs/coding/drafts/domain-event-handlers.md), [integration events](docs/coding/drafts/integration-events.md), [integration event handlers](docs/coding/drafts/integration-event-handlers.md)
 - Infrastructure: [persistence](docs/coding/drafts/persistence.md)
 - Across layers: [failures](docs/coding/drafts/failures.md), [telemetry](docs/coding/drafts/telemetry.md)
 

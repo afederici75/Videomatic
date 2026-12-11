@@ -74,7 +74,7 @@ internal sealed class FetchDetailsHandler(
 - Is not a service itself: nothing calls it through an interface, as the mediator runs it.
 - Never sends a command. Commands come only from outside, through the API and the command line. A service it calls must not just forward to a command in the same app.
 - Never raises or publishes a domain event itself. The aggregates it changes do.
-- Runs after the command's changes are saved, in a transaction of its own, so it cannot keep two aggregates in step at once. For that, see [commands](commands.md).
+- Runs after the command's changes are saved, in a transaction of its own, so it cannot keep two aggregates in step at once. For that, see [commands](../commands.md).
 - Saves what it changed through the repository, each time the change must be kept before going on, such as a claim before the work starts.
 
 ## Lanes

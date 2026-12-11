@@ -125,7 +125,7 @@ The Import is this state machine, not an aggregate of its own: Submitted, Detail
   2. checks through one private guard that the change is allowed, even when the state stays the same,
   3. sets the fields, and changes its child entities,
   4. raises its [domain event](domain-events.md) with `RegisterDomainEvent`.
-- A change that is not allowed throws a `DomainException`. It never does nothing quietly. Asking for what is already done, such as submitting a `Video` that is Ready, is the [command](drafts/commands.md)'s to answer: its handler checks first and returns a result.
+- A change that is not allowed throws a `DomainException`. It never does nothing quietly. Asking for what is already done, such as submitting a `Video` that is Ready, is the [command](commands.md)'s to answer: its handler checks first and returns a result.
 - A method that changes no state checks the state it needs.
 - `Create` and every change raise an event. The only changes without one are those that come every few seconds and that no one reacts to, such as a `Job`'s progress or the renewal of its lease. A new one is agreed in its issue before it is written.
 - A method that needs the time takes a `TimeProvider`, which is required, and reads it once.
