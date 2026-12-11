@@ -76,4 +76,5 @@ internal sealed class EfReadRepository<T>(AppDbContext database)
 - The app's database context derives from `OutboxDbContext`, which holds the outbox, and `AddDatabaseOutbox` registers the rest.
 - Save asynchronously. A synchronous save throws.
 - A row holds the event's class name, its values as JSON, and the span it was saved in, from which publishing it carries on the trace.
+- The publisher builds the event from the row with today's class. A row that no longer fits it, because the class was renamed or lost a property, is refused as a failed attempt, so that no handler is given an event with something missing.
 - The program that publishes the events also removes them, 7 days after each was published. One that was given up stays.
