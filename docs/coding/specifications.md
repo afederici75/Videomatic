@@ -23,7 +23,7 @@ if (await known.AnyAsync(new VideoByProviderVideoIdSpecification(providerVideoId
 }
 ```
 
-The library is Ardalis.Specification. A specification only **describes** the question. The [repository](drafts/persistence.md) runs it: `AnyAsync`, `FirstOrDefaultAsync`, `ListAsync`.
+The library is Ardalis.Specification. A specification only **describes** the question. The [repository](persistence.md) runs it: `AnyAsync`, `FirstOrDefaultAsync`, `ListAsync`.
 
 ## By ID, no specification
 
@@ -92,4 +92,4 @@ The **repository** decides, not the specification:
 - `IRepository` tracks, since what it loads is about to change.
 - `IReadRepository` turns tracking off for everything it reads: a specification, `GetByIdAsync` and the plain list. No specification and no handler writes `AsNoTracking()`.
 
-So a handler that only reads asks for `IReadRepository`, and gets this for free. See [persistence](drafts/persistence.md).
+So a handler that only reads asks for `IReadRepository`, and gets this for free. See [persistence](persistence.md).

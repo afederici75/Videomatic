@@ -23,7 +23,7 @@ Handlers start none. These do, under `ApplicationTelemetry.Name`:
 
 - Queries leave no trace.
 - Messages carry nothing for telemetry, and the domain knows nothing of it.
-- Work saved for later, such as an event's outbox row, implements `ITraceable`: it keeps the span it was saved in, and the work's span starts under it. So an event's handlers show under the command that raised it, even after a restart.
+- An event's outbox row keeps the span it was saved in, and the span that publishes it starts under that one. So an event's handlers show under the command that raised it, even after a restart.
 
 ## Tags
 

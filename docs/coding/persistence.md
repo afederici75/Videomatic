@@ -1,12 +1,10 @@
 # Persistence
 
-> **Draft.** Still being reworked. Follow it until a better version replaces it.
-
 Persistence is how the model is **saved and loaded**. The domain knows nothing of it: a `Video` has no attributes, no table names and no idea it is stored.
 
 Entity Framework stays in `Infrastructure`, and in `SharedKernel.EntityFrameworkCore`, which holds what any app would need. Everything else reaches data through a [repository](#repositories).
 
-In Videomatic, one database holds the `Video`s, their `Job`s and the saved events. A `Video` and its `Job`s are [one aggregate](../aggregates.md), and are saved and loaded as one.
+In Videomatic, one database holds the `Video`s, their `Job`s and the saved events. A `Video` and its `Job`s are [one aggregate](aggregates.md), and are saved and loaded as one.
 
 ## Mapping
 
@@ -37,16 +35,16 @@ internal sealed class VideoConfiguration : IEntityTypeConfiguration<Video>
 }
 ```
 
-- [Typed IDs](../typed-ids.md) are converted by a **convention** for the whole model. Never convert one property by property. The context names the domain's assembly, and calls its base for the shared kernel's own.
+- [Typed IDs](typed-ids.md) are converted by a **convention** for the whole model. Never convert one property by property. The context names the domain's assembly, and calls its base for the shared kernel's own.
 - **The database assigns keys.** `ValueGeneratedOnAdd`.
-- A child [entity](../entities.md) is included automatically (`AutoInclude`), so that it is always loaded with its aggregate.
-- A [value object](../value-objects.md) is a *complex property*, with each of its properties named. It is stored in the aggregate's own row.
+- A child [entity](entities.md) is included automatically (`AutoInclude`), so that it is always loaded with its aggregate.
+- A [value object](value-objects.md) is a *complex property*, with each of its properties named. It is stored in the aggregate's own row.
 - An enumeration is saved as its **name**, so that a row reads as text and reordering the enumeration breaks nothing.
 - A **unique index** guards whatever must be unique. It is the last word, since a check in code can race.
 
 ## Repositories
 
-A handler never sees the database context. It asks for a repository, and gives it a [specification](../specifications.md).
+A handler never sees the database context. It asks for a repository, and gives it a [specification](specifications.md).
 
 - `IRepository<T>` saves and changes. What it loads is **tracked**, which means the context watches it, so that it knows what changed when it saves.
 - `IReadRepository<T>` only reads. Nothing it loads is tracked, as watching rows nobody changes costs time and memory.
@@ -54,7 +52,7 @@ A handler never sees the database context. It asks for a repository, and gives i
 - A repository saves as it adds, updates or deletes. A handler never calls `SaveChangesAsync`.
 - `UpdateAsync` writes **only what changed** of what the repository loaded, so that saving one value does not put the others back as they were. An aggregate that was not loaded by it is refused.
 - A value object that changed in part is written whole, so that no value saved meanwhile is left inside it.
-- Saving what may be saved only once throws `DuplicateException`, and detaches the entity so that a later save does not try it again. See [failures](failures.md).
+- Saving what may be saved only once throws `DuplicateException`, and detaches the entity so that a later save does not try it again. See [failures](drafts/failures.md).
 
 The library tracks by default, so the read repository turns it off in three places:
 
@@ -81,7 +79,7 @@ internal sealed class EfReadRepository<T>(VideomaticDbContext database)
 }
 ```
 
-The code does not do this yet: one class serves both interfaces, and tracks. See [refactoring](../refactoring.md).
+The code does not do this yet: one class serves both interfaces, and tracks. See [refactoring](refactoring.md).
 
 ## Changes saved meanwhile
 
@@ -103,7 +101,7 @@ Every entity records who created it and who last changed it, and when: `CreatedB
 
 ## Events
 
-An aggregate and its [domain events](../domain-events.md) are saved **in one transaction**, so that neither exists without the other.
+An aggregate and its [domain events](domain-events.md) are saved **in one transaction**, so that neither exists without the other.
 
 - `OutboxDbContext` gives every asynchronous save that transaction, so nothing has to remember to. The interceptor starts none.
 - A unit of work, such as the command's, keeps several saves together. A save inside one joins its transaction.

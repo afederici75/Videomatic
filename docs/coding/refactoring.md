@@ -14,6 +14,20 @@ The guides are the target. This lists where the code differs from them, so that 
 - **`VideosSpecification`** does two things (all Videos, or the one a Provider knows) and says `AsNoTracking`, which the repository decides. It becomes `VideoByProviderVideoIdSpecification`, and the list gets its own. See [specifications](specifications.md).
 - **`NextVideoNeedingDetailsSpecification`** goes with `DetailsJobWorker`.
 
+## Persistence
+
+- **One repository class serves both interfaces, and tracks.** `EfRepository<T>` is registered for `IRepository<T>` and `IReadRepository<T>`. The read side becomes its own class that turns tracking off, as in [persistence](persistence.md#repositories).
+- **`ITraceable` goes.** Only `Job` implements it, so that `DetailsJobWorker` can start its span under the span the `Job` was added in. With the worker gone, nothing reads `Job.TraceParent`: a handler runs under the saved event's trace, which the outbox row keeps on its own. Removes `ITraceable`, `Job.TraceParent`, `TraceableEntityInterceptor`, the `TraceParent` column of `Jobs` (a migration) and the `Job` tests that check it.
+
+## Shared kernel
+
+Each is built with the first slice that needs it, not before.
+
+- **`Page<T>` and `Page.Of`**, with `DefaultLimit` (50) and `MaxLimit` (100): the page of a list, and the extra row that tells whether a next page exists. See [queries](queries.md#the-page).
+- **The position token**: its writing and reading, and the Validator rule `MustBeAPosition` that refuses a damaged one. See [queries](queries.md#why-a-token).
+- **The read repository** that does not track: see Persistence above.
+- **Later, only when a list needs them**: a token that holds the whole request, filters, sorts, the parser into value objects, and the map for each list. See [queries](queries.md#upcoming-in-the-shared-kernel).
+
 ## Domain
 
 - **`VideoId`** has a `[JsonConverter]` attribute; `JobId` has none. Neither should. See [typed IDs](typed-ids.md).

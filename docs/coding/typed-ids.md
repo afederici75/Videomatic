@@ -40,7 +40,7 @@ A key made of several parts does not fit: the interface has one `Value`. Nothing
 - No check on the number. See below.
 - No implicit conversion to or from the number.
 - No serialization attributes. Whatever writes or reads JSON registers the shared kernel's converter in its options, so that an ID travels as a number.
-- Saved as the number by a [convention](drafts/persistence.md), with nothing to configure for each property.
+- Saved as the number by a [convention](persistence.md), with nothing to configure for each property.
 - Overrides `ToString()` to print the number. It is the one type that does.
 
 ### Why it prints

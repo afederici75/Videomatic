@@ -121,4 +121,4 @@ public static ProviderVideoId Parse(string? text) => TryParse(text, out var prov
     : throw new DomainException("The text given names no video.");
 ```
 
-How one is saved is in [persistence](drafts/persistence.md).
+How one is saved is in [persistence](persistence.md).
