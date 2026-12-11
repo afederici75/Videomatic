@@ -1,17 +1,20 @@
 # Aggregates
 
-An aggregate is a small group of objects that belong together, such as an order and its lines. In Videomatic, a `Video` and its `Job`s are one: the `Video` is the online video kept, and each `Job` is a piece of work on it, such as fetching its details or downloading its audio.
+An aggregate is a small group of objects that belong together, such as an order and its items.
 
-What makes it an aggregate is the boundary drawn around the group: what must be saved together, and changed through one door. The aggregate's own class is that door.
+In Videomatic, a `Video` and its `Job`s are one: the `Video` is the online video kept, and each `Job` is a piece of work on it, such as fetching its details or downloading its audio.
+
+What makes it an aggregate is the **boundary** drawn around the group: what must be saved together, and changed through one door. The aggregate's own class is that door.
 
 - It is saved and loaded as one: never half of it.
 - It is changed only through its own class. Nothing outside reaches in to change a part.
 - Others refer to it by its ID, never by holding the object.
-- When it has a lifecycle, it is a state machine: one state field, methods that move it, and an event for each move.
+- When it has a *lifecycle*, it is a **state machine**: one state field, methods that move it, and an event for each move.
 - Aggregates affect each other only through events and the handlers that hear them.
 - When a flow must wait on the outcomes of several aggregates and react to them, a process manager follows them. It is a small state machine too.
 
-Not every aggregate is a state machine. Guarding its fields does not make a class an aggregate either, as every class does that; only the boundary does.
+Not every aggregate is a **state machine**.
+Guarding its fields does not make a class an aggregate either, as every class does that. The boundary does.
 
 ## Three shapes
 
