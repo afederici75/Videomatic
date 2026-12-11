@@ -49,12 +49,12 @@ A record struct prints all its parts: `$"Video {id}"` gives `Video VideoId { Val
 
 ### No negative numbers, and no check
 
-The database starts at 1 and never goes below. A negative ID can only come from a mistake in the code or from what a caller typed, and then nothing has that ID, so a [query](drafts/queries.md) answers not found. That is already the right answer.
+The database starts at 1 and never goes below. A negative ID can only come from a mistake in the code or from what a caller typed, and then nothing has that ID, so a [query](queries.md) answers not found. That is already the right answer.
 
 A check could not make the type safe in any case: `default(VideoId)` is `0` and skips the constructor, and `0` is also what a new, unsaved `Video` holds.
 
 ## Where it is used
 
-Everywhere in the app: [commands](commands.md), [queries](drafts/queries.md), responses and [domain events](domain-events.md). Only [integration events](drafts/integration-events.md) carry the plain number, since other systems know nothing of our types.
+Everywhere in the app: [commands](commands.md), [queries](queries.md), responses and [domain events](domain-events.md). Only [integration events](drafts/integration-events.md) carry the plain number, since other systems know nothing of our types.
 
 A Provider's ID is not one. `ProviderVideoId` is a [value object](value-objects.md) that says which Video a Provider means, and is never the key.
