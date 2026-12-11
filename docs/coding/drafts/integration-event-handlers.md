@@ -2,7 +2,7 @@
 
 > **Draft.** Still being reworked. Follow it until a better version replaces it.
 
-A handler reacts to an [integration event](integration-events.md) from another system or bounded context.
+A handler reacts to an [integration event](../integration-events.md) from another system or bounded context.
 
 ```csharp
 internal sealed class CancelPendingOrdersHandler(IRepository<Order> orders)

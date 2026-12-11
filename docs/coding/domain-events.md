@@ -41,7 +41,7 @@ An event is named for the change, ending in `Event`. The method that raises it i
 
 Every change raises one: `Create`, each move of state, each change to a child. See [changing state](aggregates.md#changing-state). The only changes without one are those that come every few seconds and that no one reacts to, such as a `Job`'s progress.
 
-- An event with no handler yet is still filed. A fact nobody hears today is one a later handler or [integration event](drafts/integration-events.md) may need.
+- An event with no handler yet is still filed. A fact nobody hears today is one a later handler or [integration event](integration-events.md) may need.
 - One change files one event. When a `Job`'s last attempt fails, `JobAttemptFailed` files `JobGaveUpEvent` instead of `JobAttemptFailedEvent`, not both.
 - A handler never raises or publishes one. The aggregates it changes do.
 

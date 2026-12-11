@@ -55,6 +55,6 @@ A check could not make the type safe in any case: `default(VideoId)` is `0` and 
 
 ## Where it is used
 
-Everywhere in the app: [commands](commands.md), [queries](queries.md), responses and [domain events](domain-events.md). Only [integration events](drafts/integration-events.md) carry the plain number, since other systems know nothing of our types.
+Everywhere in the app: [commands](commands.md), [queries](queries.md), responses and [domain events](domain-events.md). Only [integration events](integration-events.md) carry the plain number, since other systems know nothing of our types.
 
 A Provider's ID is not one. `ProviderVideoId` is a [value object](value-objects.md) that says which Video a Provider means, and is never the key.
