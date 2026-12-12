@@ -20,7 +20,7 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
         var id = await AddAsync(Video.Create(ProviderId, _clock));
 
         Assert.Equal(
-            [("VideoCreatedEvent", $$"""{"VideoId":{{id.Value}},{{SavedProviderId}}}""")], await SavedEventsAsync());
+            [("VideoImportStartedEvent", $$"""{"VideoId":{{id.Value}},{{SavedProviderId}}}""")], await SavedEventsAsync());
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
 
         Assert.Equal(
             [
-                ("VideoCreatedEvent", $$"""{"VideoId":{{video.Id.Value}},{{SavedProviderId}}}"""),
+                ("VideoImportStartedEvent", $$"""{"VideoId":{{video.Id.Value}},{{SavedProviderId}}}"""),
                 (
                     "JobClaimedEvent",
                     $$"""{"VideoId":{{video.Id.Value}},{{SavedProviderId}},"JobId":{{details.Value}}}"""),

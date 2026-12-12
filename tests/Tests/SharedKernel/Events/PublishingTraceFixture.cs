@@ -39,5 +39,5 @@ public sealed class PublishingTraceFixture(PostgresContainer postgres) : OutboxT
         Assert.NotEqual(ActivityStatusCode.Error, attempts[^1].Status);
     }
 
-    private static bool IsPublishing(Activity span) => span.OperationName == "Publish VideoCreatedEvent";
+    private static bool IsPublishing(Activity span) => span.OperationName == "Publish VideoImportStartedEvent";
 }

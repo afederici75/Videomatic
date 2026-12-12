@@ -26,7 +26,7 @@ A span is one step of the work, with a start and an end, nested inside the step 
 ```
 POST /videos                            ← the request, from ASP.NET Core
 └─ SubmitVideoCommand                   ← the command
-   └─ Publish VideoCreatedEvent         ← its event, published afterwards
+   └─ Publish VideoImportStartedEvent     ← its event, published afterwards
       └─ FetchDetailsHandler            ← one handler
 ```
 

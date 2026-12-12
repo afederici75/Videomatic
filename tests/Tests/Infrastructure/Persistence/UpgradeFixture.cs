@@ -108,7 +108,7 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
             await database.Database.ExecuteSqlRawAsync(
                 """
                 INSERT INTO "OutboxMessages" ("Type", "Data", "CreatedBy", "CreatedOn")
-                VALUES ('VideoCreatedEvent',
+                VALUES ('VideoImportStartedEvent',
                     '{{"VideoId":7,"ProviderVideoId":{{"Provider":"YouTube","Value":"BaOAjmj1Sdk"}}}}', 'owner', now())
                 """,
                 cancellation);
@@ -123,7 +123,7 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
 
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         limit.CancelAfter(TimeSpan.FromSeconds(10));
-        while (!logs.Entries.Any(entry => entry.Message == "Video 7 (YouTube BaOAjmj1Sdk) was created"))
+        while (!logs.Entries.Any(entry => entry.Message == "The Import of Video 7 (YouTube BaOAjmj1Sdk) started"))
         {
             await Task.Delay(TimeSpan.FromMilliseconds(50), limit.Token);
         }

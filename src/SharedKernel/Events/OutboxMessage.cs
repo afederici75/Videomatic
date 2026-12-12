@@ -76,6 +76,22 @@ public sealed class OutboxMessage : Entity<OutboxMessageId>
     }
 
     /// <summary>
+    /// The handlers ran, and the work is to be tried again at the given time, which is no failed attempt. The
+    /// event is handed out again then.
+    /// </summary>
+    internal void HandAgain(DateTimeOffset dueOn)
+    {
+        Status = OutboxMessageStatus.Waiting;
+        DueOn = dueOn;
+        ClaimedUntil = null;
+        Error = null;
+        ProcessedTimestamp = null;
+    }
+
+    /// <summary>The reader lets go of the event, as the app shuts down. It is read again at once, and no attempt is used.</summary>
+    internal void Release() => ClaimedUntil = null;
+
+    /// <summary>
     /// An attempt failed. The event waits for another, which is due at the given time, or is given up after
     /// the last.
     /// </summary>

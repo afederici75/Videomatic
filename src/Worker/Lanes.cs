@@ -7,7 +7,7 @@ internal static class Lanes
 {
     /// <summary>What goes to YouTube: the details, and later the download. One at a time, so that it is asked gently.</summary>
     public static EventLane Network { get; } = EventLane.Slow(
-        nameof(Network), typeof(VideoCreatedEvent), typeof(VideoSubmittedEvent), typeof(VideoDetailsFetchedEvent));
+        nameof(Network), typeof(VideoImportStartedEvent), typeof(VideoDetailsFetchedEvent));
 
     /// <summary>
     /// Every other event, of milliseconds, such as a Job that gave up. A new event type is

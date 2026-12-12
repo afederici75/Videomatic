@@ -33,7 +33,7 @@ It follows the same steps each time:
 3. Ask the aggregate to change, by one of its methods.
 4. Save it.
 
-The handlers and lanes below run in the `Worker`. Today the network lane and `FetchDetailsHandler` exist, and the quick lane; the graphics lane comes with transcription.
+For the path an event takes and what happens when something fails, see [how an event travels](events-and-lanes.md). The handlers and lanes below run in the `Worker`. Today the network lane and `FetchDetailsHandler` exist, and the quick lane; the graphics lane comes with transcription.
 
 ## Shape
 
@@ -59,7 +59,7 @@ Handlers run in the `Worker` process, which reads saved events in three lanes. E
 | Lane | Events | What for |
 |---|---|---|
 | Quick | `VideoDeletingEvent`, `JobGaveUpEvent`, integration events, anything of milliseconds | Delete, fail |
-| Network | `VideoCreatedEvent`, `VideoDetailsFetchedEvent` | details, download |
+| Network | `VideoImportStartedEvent`, `VideoDetailsFetchedEvent` | details, download |
 | Graphics | `AudioDownloadedEvent`, Hook runs | transcription, Hooks |
 
 - An event type belongs to **exactly one lane**, or it would be handled twice. So the quick lane takes **every event type that no slow lane names**: a new event is quick unless a slow lane is given its type.
@@ -93,9 +93,9 @@ A new `Video` needs its details:
 internal sealed class FetchDetailsHandler(
     IRepository<Video> videos, IVideoProvider provider, IVault vault, TimeProvider timeProvider,
     ILogger<FetchDetailsHandler> logger)
-    : IDomainEventHandler<VideoCreatedEvent>
+    : IDomainEventHandler<VideoImportStartedEvent>
 {
-    public async Task Handle(VideoCreatedEvent domainEvent, CancellationToken cancellationToken)
+    public async Task Handle(VideoImportStartedEvent domainEvent, CancellationToken cancellationToken)
     {
         var video = await videos.GetByIdAsync(domainEvent.VideoId, cancellationToken);
         if (video is not { State: VideoState.Submitted })
@@ -151,6 +151,8 @@ The lane, while the handler runs:
 and after it:
 
 - if the `Job` is Waiting for another attempt, hands the same event out again at the `Job`'s next start. The `Job` alone counts the attempts and spaces them.
+
+A handler run again after a crash finds its `Job` Running. If the lease has not run out, the handler returns at once, and the lane hands the event out again when it does, so the event never goes Dead for it. If the lease has run out on the last attempt, the handler gives the `Job` up.
 
 A step stopped by a Delete ends there, not Failed, and removes what it wrote. A `Job` that gave up raises `JobGaveUpEvent`, and the quick lane fails the `Video`.
 

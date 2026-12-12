@@ -20,7 +20,7 @@ An event is named for the change, ending in `Event`. The method that raises it i
 
 | Method | Event |
 |---|---|
-| `Create` | `VideoCreatedEvent` |
+| `Create` | `VideoImportStartedEvent` |
 | `DetailsFetched` | `VideoDetailsFetchedEvent` |
 | `Deleting` | `VideoDeletingEvent` |
 | `JobAttemptFailed` | `JobAttemptFailedEvent` |
@@ -54,7 +54,7 @@ An event is registered in one of two ways:
 RegisterDomainEvent(new VideoDetailsFetchedEvent(Id, ProviderVideoId));
 
 // Made at the save. Only for Create.
-video.RegisterDomainEvent(() => new VideoCreatedEvent(video.Id, video.ProviderVideoId));
+video.RegisterDomainEvent(() => new VideoImportStartedEvent(video.Id, video.ProviderVideoId));
 ```
 
 A new aggregate has no ID until its first save, so `Create` cannot make its event yet. It hands over a recipe, and the event is made right after the save, when the ID exists.

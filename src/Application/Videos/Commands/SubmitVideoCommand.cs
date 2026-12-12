@@ -61,7 +61,7 @@ public sealed record SubmitVideoCommand(string Address) : ICommand<Result<Submit
 
             if (known is not null)
             {
-                known.Submitted(_timeProvider);
+                known.ImportRestarted(_timeProvider);
                 await _videos.UpdateAsync(known, cancellationToken);
                 return Result.Success(Response.From(known));
             }

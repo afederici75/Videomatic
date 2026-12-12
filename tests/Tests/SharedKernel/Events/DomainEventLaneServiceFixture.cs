@@ -23,8 +23,8 @@ public sealed class DomainEventLaneServiceFixture(PostgresContainer postgres) : 
 
         var video = await response.Content.ReadFromJsonAsync<SubmitVideoCommand.Response>(Json.Options, Cancellation);
         var events = await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
-        Assert.Equal(new SavedEvent("VideoCreatedEvent", "Succeeded", 0, null, Processed: true), events[0]);
-        Assert.Equal([$"Video {video!.Id} (YouTube BaOAjmj1Sdk) was created"], LoggedBy("CreatedHandler"));
+        Assert.Equal(new SavedEvent("VideoImportStartedEvent", "Succeeded", 0, null, Processed: true), events[0]);
+        Assert.Equal([$"The Import of Video {video!.Id} (YouTube BaOAjmj1Sdk) started"], LoggedBy("ImportStartedHandler"));
     }
 
     [Fact]
@@ -114,8 +114,8 @@ public sealed class DomainEventLaneServiceFixture(PostgresContainer postgres) : 
             """
             INSERT INTO "OutboxMessages" ("Type", "Data", "Status", "AttemptCount", "DueOn", "CreatedBy", "CreatedOn")
             VALUES ('VideoRenamedEvent', '{"VideoId":1}', 'Waiting', 0, now(), 'owner', now()),
-                   ('VideoCreatedEvent', '{}', 'Waiting', 0, now(), 'owner', now()),
-                   ('VideoCreatedEvent', 'null', 'Waiting', 0, now(), 'owner', now())
+                   ('VideoImportStartedEvent', '{}', 'Waiting', 0, now(), 'owner', now()),
+                   ('VideoImportStartedEvent', 'null', 'Waiting', 0, now(), 'owner', now())
             """);
 
         await AddAsync(NewVideo());
@@ -124,7 +124,7 @@ public sealed class DomainEventLaneServiceFixture(PostgresContainer postgres) : 
             saved => saved is [{ Status: "Dead" }, { Status: "Dead" }, { Status: "Dead" }, { Status: "Succeeded" }]);
         Assert.Contains("VideoRenamedEvent", events[0].Error);
         Assert.Contains("VideoId", events[1].Error);
-        Assert.Contains("VideoCreatedEvent", events[2].Error);
+        Assert.Contains("VideoImportStartedEvent", events[2].Error);
     }
 
     [Fact]

@@ -5,7 +5,15 @@ public sealed class StoppedClock : TimeProvider
 {
     private readonly Lock _timing = new();
     private readonly List<StoppedTimer> _timers = [];
-    private DateTimeOffset _now = new(2026, 11, 29, 12, 0, 0, TimeSpan.Zero);
+    private DateTimeOffset _now;
+
+    public StoppedClock()
+        : this(new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero))
+    {
+    }
+
+    /// <summary>A clock that starts at the time given, such as one near the real time that the Worker keeps.</summary>
+    public StoppedClock(DateTimeOffset now) => _now = now;
 
     public DateTimeOffset Now => _now;
 

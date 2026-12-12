@@ -100,7 +100,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
             video.AudioDownloaded(_clock);
             video.JobClaimed(JobKind.Transcription, _clock);
             video.Transcribed(_clock);
-            video.Submitted(_clock);
+            video.ImportRestarted(_clock);
 
             Assert.Equal(
                 [
@@ -110,7 +110,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
                     new AudioDownloadedEvent(id, ProviderId),
                     new JobClaimedEvent(id, ProviderId, transcription),
                     new VideoTranscribedEvent(id, ProviderId),
-                    new VideoSubmittedEvent(id, ProviderId),
+                    new VideoImportStartedEvent(id, ProviderId),
                 ],
                 EventsOf(video));
         });
@@ -228,7 +228,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         var id = await AddAsync(Video.Create(ProviderId, _clock));
         var old = (await ReadAsync(id)).Jobs.Select(job => job.Id).ToList();
 
-        await ChangeAsync(id, video => video.Submitted(_clock));
+        await ChangeAsync(id, video => video.ImportRestarted(_clock));
 
         var jobs = (await ReadAsync(id)).Jobs;
         Assert.Equal(3, jobs.Count);
@@ -336,7 +336,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         var id = await AddAsync(Video.Create(ProviderId, _clock));
         Assert.Null((await ReadAsync(id)).UpdatedOn);
 
-        await ChangeAsync(id, video => video.Submitted(_clock));
+        await ChangeAsync(id, video => video.ImportRestarted(_clock));
 
         var video = await ReadAsync(id);
         Assert.NotNull(video.UpdatedBy);
@@ -496,7 +496,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         }
         else
         {
-            video.Submitted(_clock);
+            video.ImportRestarted(_clock);
         }
     }
 

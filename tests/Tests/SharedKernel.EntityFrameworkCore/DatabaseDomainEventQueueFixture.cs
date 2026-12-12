@@ -108,21 +108,21 @@ public sealed class DatabaseDomainEventQueueFixture(PostgresContainer postgres) 
 
         await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), new StoppedClock()));
 
-        Assert.Equal(["VideoCreatedEvent"], await reading.NextAsync(1, within: TimeSpan.FromSeconds(2)));
+        Assert.Equal(["VideoImportStartedEvent"], await reading.NextAsync(1, within: TimeSpan.FromSeconds(2)));
     }
 
     [Fact]
     public async Task A_lane_reads_only_its_own_event_types_and_the_quick_lane_all_the_others()
     {
-        await InsertAsync(nameof(VideoCreatedEvent), dueIn: TimeSpan.Zero);
+        await InsertAsync(nameof(VideoImportStartedEvent), dueIn: TimeSpan.Zero);
         await InsertAsync(nameof(VideoDeletingEvent), dueIn: TimeSpan.Zero);
         await InsertAsync(nameof(VideoDetailsFetchedEvent), dueIn: TimeSpan.Zero);
-        var network = EventLane.Slow("Network", typeof(VideoCreatedEvent), typeof(VideoDetailsFetchedEvent));
+        var network = EventLane.Slow("Network", typeof(VideoImportStartedEvent), typeof(VideoDetailsFetchedEvent));
         await using var networkReading = await ReadingAsync(network);
         await using var quickReading = await ReadingAsync(EventLane.Quick("Quick", network));
 
         Assert.Equal(
-            [nameof(VideoCreatedEvent), nameof(VideoDetailsFetchedEvent)],
+            [nameof(VideoImportStartedEvent), nameof(VideoDetailsFetchedEvent)],
             await networkReading.NextAsync(2, within: TimeSpan.FromSeconds(2)));
         Assert.Equal([nameof(VideoDeletingEvent)], await quickReading.NextAsync(1, within: TimeSpan.FromSeconds(2)));
         await Assert.ThrowsAsync<TimeoutException>(
@@ -136,13 +136,13 @@ public sealed class DatabaseDomainEventQueueFixture(PostgresContainer postgres) 
     {
         // A row of another lane, due far later, must neither wake this lane nor keep it from waiting.
         await InsertAsync(nameof(VideoDeletingEvent), dueIn: TimeSpan.FromMilliseconds(100));
-        var network = EventLane.Slow("Network", typeof(VideoCreatedEvent));
+        var network = EventLane.Slow("Network", typeof(VideoImportStartedEvent));
         await using var reading = await ReadingAsync(network);
 
         await Assert.ThrowsAsync<TimeoutException>(() => reading.NextAsync(1, within: TimeSpan.FromSeconds(0.5)));
-        await InsertAsync(nameof(VideoCreatedEvent), dueIn: TimeSpan.Zero, announce: true);
+        await InsertAsync(nameof(VideoImportStartedEvent), dueIn: TimeSpan.Zero, announce: true);
 
-        Assert.Equal([nameof(VideoCreatedEvent)], await reading.NextAsync(1, within: TimeSpan.FromSeconds(2)));
+        Assert.Equal([nameof(VideoImportStartedEvent)], await reading.NextAsync(1, within: TimeSpan.FromSeconds(2)));
     }
 
     private async Task<Reading> ReadingAsync(EventLane? lane = null)

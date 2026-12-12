@@ -22,7 +22,7 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
 
         await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
 
-        var span = Assert.Single(HandlerSpans("CreatedHandler"));
+        var span = Assert.Single(HandlerSpans("ImportStartedHandler"));
         Assert.Equal(id.Value, span.GetTagItem("videomatic.video.id"));
         Assert.Equal("BaOAjmj1Sdk", span.GetTagItem("videomatic.video.provider_id"));
         Assert.Equal(ActivityStatusCode.Unset, span.Status);
@@ -57,7 +57,7 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
     {
         var id = await AddAsync(NewVideo());
         await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
-        await Traces.WaitForAsync(spans => spans.Any(span => span.OperationName == "Publish VideoCreatedEvent"));
+        await Traces.WaitForAsync(spans => spans.Any(span => span.OperationName == "Publish VideoImportStartedEvent"));
         Traces.Clear();
 
         // A save outside any trace wakes the publisher, which reads, publishes and marks.

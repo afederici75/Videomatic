@@ -1,7 +1,7 @@
 namespace Videomatic.Application.Videos.EventHandlers;
 
 /// <summary>
-/// Asks the Provider about a new Video, or one submitted again, and puts what it says in a new Video note. Runs
+/// Asks the Provider about a Video whose Import has started, and puts what it says in a new Video note. Runs
 /// in the network lane.
 /// A failed attempt is recorded on the details Job, which waits for the next or gives up. A Video that is
 /// Deleted meanwhile stops the work, and the note it made is removed.
@@ -9,7 +9,7 @@ namespace Videomatic.Application.Videos.EventHandlers;
 internal sealed partial class FetchDetailsHandler(
     IRepository<Video> videos, IVideoProvider provider, IVault vault, TimeProvider timeProvider,
     ILogger<FetchDetailsHandler> logger)
-    : IDomainEventHandler<VideoCreatedEvent>, IDomainEventHandler<VideoSubmittedEvent>
+    : IDomainEventHandler<VideoImportStartedEvent>
 {
     private readonly IRepository<Video> _videos = videos ?? throw new ArgumentNullException(nameof(videos));
     private readonly IVideoProvider _provider = provider ?? throw new ArgumentNullException(nameof(provider));
@@ -17,10 +17,7 @@ internal sealed partial class FetchDetailsHandler(
     private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     private readonly ILogger<FetchDetailsHandler> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
-    public Task Handle(VideoCreatedEvent domainEvent, CancellationToken cancellationToken) =>
-        FetchAsync(domainEvent.VideoId, domainEvent.ProviderVideoId, cancellationToken);
-
-    public Task Handle(VideoSubmittedEvent domainEvent, CancellationToken cancellationToken) =>
+    public Task Handle(VideoImportStartedEvent domainEvent, CancellationToken cancellationToken) =>
         FetchAsync(domainEvent.VideoId, domainEvent.ProviderVideoId, cancellationToken);
 
     private async Task FetchAsync(VideoId videoId, ProviderVideoId providerVideoId, CancellationToken cancellationToken)
@@ -34,10 +31,12 @@ internal sealed partial class FetchDetailsHandler(
             return;
         }
 
-        // Saved before any work starts, so that a Delete can find the Job running and stop it.
-        video.JobClaimed(JobKind.Details, _timeProvider);
-        await _videos.UpdateAsync(video, cancellationToken);
-        Activity.Current.TagJob(video.Jobs.Single(job => job.Kind == JobKind.Details));
+        if (!await TryStartAttemptAsync(video, cancellationToken))
+        {
+            return;
+        }
+
+        Activity.Current.TagJob(video.DetailsJob()!);
 
         var details = await _provider.FetchDetailsAsync(video.ProviderVideoId, cancellationToken);
         if (!details.IsSuccessful())
@@ -54,6 +53,39 @@ internal sealed partial class FetchDetailsHandler(
         }
 
         await SaveDetailsFetchedAsync(video, note.Value, cancellationToken);
+    }
+
+    // Claims the details Job and saves it, before any work starts, so that a Delete can find it running and stop
+    // it. False if there is no attempt to make: the Job is held, not due, or has given up.
+    private async Task<bool> TryStartAttemptAsync(Video video, CancellationToken cancellationToken)
+    {
+        var job = video.DetailsJob()!;
+        var now = _timeProvider.GetUtcNow();
+        if (job.IsHeld(now))
+        {
+            // By an attempt that may still be at work, or that died and whose lease has yet to run out. The lane
+            // hands this event out again once the lease has.
+            LogJobStillHeld(video.Id, job.LeaseUntil);
+            return false;
+        }
+
+        if (job.IsNotDue(now))
+        {
+            LogJobNotDueYet(video.Id, job.EarliestStart);
+            return false;
+        }
+
+        if (job.LostItsLastAttempt(now))
+        {
+            video.JobGaveUp(JobKind.Details, LastAttemptLost, _timeProvider);
+            await _videos.UpdateAsync(video, cancellationToken);
+            LogAttemptFailed(video.Id, givenUp: true, LastAttemptLost);
+            return false;
+        }
+
+        video.JobClaimed(JobKind.Details, _timeProvider);
+        await _videos.UpdateAsync(video, cancellationToken);
+        return true;
     }
 
     // The note is not wanted if the Video cannot keep it: it was Deleted meanwhile, or this was stopped.
@@ -89,6 +121,14 @@ internal sealed partial class FetchDetailsHandler(
         await _videos.UpdateAsync(video, cancellationToken);
         LogAttemptFailed(video.Id, lasting, error);
     }
+
+    private const string LastAttemptLost = "The app stopped during the last attempt.";
+
+    [LoggerMessage(LogLevel.Information, "The details Job of Video {VideoId} is still held until {LeaseUntil}")]
+    private partial void LogJobStillHeld(VideoId videoId, DateTimeOffset? leaseUntil);
+
+    [LoggerMessage(LogLevel.Information, "The details Job of Video {VideoId} is not due until {EarliestStart}")]
+    private partial void LogJobNotDueYet(VideoId videoId, DateTimeOffset earliestStart);
 
     [LoggerMessage(LogLevel.Information, "The details of Video {VideoId} are not needed, as it is {State}")]
     private partial void LogDetailsNotNeeded(VideoId videoId, VideoState? state);

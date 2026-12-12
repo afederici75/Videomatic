@@ -143,12 +143,12 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 
 One aggregate, `Video`, whose Jobs are child entities, with typed IDs `VideoId` and `JobId`. The Provider's ID is a value object, `ProviderVideoId(Provider, Value)`, printed like `youtube:BaOAjmj1Sdk`.
 
-A Video changes only through these. Any other change throws. Events carry the `VideoId`, never the `Video`. `VideoCreatedEvent` is made after the first save, which gives the ID, and `VideoDeletedEvent` also carries the Provider's ID and where the note was.
+A Video changes only through these. Any other change throws. Events carry the `VideoId`, never the `Video`. `VideoImportStartedEvent` is made after the first save, which gives the ID, and `VideoDeletedEvent` also carries the Provider's ID and where the note was.
 
 | `Video` | Allowed from | State afterwards | Event | Keeps or forgets | Jobs |
 |---|---|---|---|---|---|
-| `Create(providerVideoId)` | new | Submitted | `VideoCreatedEvent` | keeps the Provider's ID | adds the three import Jobs |
-| `Submitted()` | any state but Deleting | Submitted | `VideoSubmittedEvent` | forgets the note location and reason | replaces them with three new ones |
+| `Create(providerVideoId)` | new | Submitted | `VideoImportStartedEvent` | keeps the Provider's ID | adds the three import Jobs |
+| `ImportRestarted()` | any state but Deleting | Submitted | `VideoImportStartedEvent` | forgets the note location and reason | replaces them with three new ones |
 | `DetailsFetched(noteLocation)` | Submitted, with the details Job Running | Details fetched | `VideoDetailsFetchedEvent` | keeps the note location | details succeeds |
 | `AudioDownloaded()` | Details fetched, with the download Job Running | Audio downloaded | `AudioDownloadedEvent` | | download succeeds |
 | `Transcribed()` | Audio downloaded, with the transcription Job Running | Ready | `VideoTranscribedEvent` | | transcription succeeds |
