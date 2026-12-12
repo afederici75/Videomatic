@@ -20,7 +20,7 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
     {
         var id = await AddAsync(NewVideo());
 
-        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
+        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }, { Status: "Succeeded" }]);
 
         var span = Assert.Single(HandlerSpans("CreatedHandler"));
         Assert.Equal(id.Value, span.GetTagItem("videomatic.video.id"));
@@ -33,7 +33,7 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
     {
         await AddAsync(NewVideo());
 
-        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
+        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }, { Status: "Succeeded" }]);
 
         Assert.DoesNotContain(
             Logs.Entries, entry => entry.Category.StartsWith("Videomatic.SharedKernel.", StringComparison.Ordinal));
@@ -45,7 +45,7 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
         var id = await AddAsync(NewVideo());
 
         await ChangeAsync(id, video => video.Deleting(_clock));
-        await WaitForEventsAsync(saved => saved is [_, { Status: "Failed" }]);
+        await WaitForEventsAsync(saved => saved is [_, _, { Status: "Failed" }]);
 
         var span = HandlerSpans("FailingHandler").First();
         Assert.Equal(ActivityStatusCode.Error, span.Status);
@@ -56,7 +56,7 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
     public async Task An_event_saved_outside_any_trace_starts_one_when_published_which_looking_for_it_is_not_in()
     {
         var id = await AddAsync(NewVideo());
-        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
+        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }, { Status: "Succeeded" }]);
         await Traces.WaitForAsync(spans => spans.Any(span => span.OperationName == "Publish VideoCreatedEvent"));
         Traces.Clear();
 

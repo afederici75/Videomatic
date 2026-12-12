@@ -1,7 +1,7 @@
 namespace Videomatic.Application.Videos.EventHandlers;
 
 /// <summary>
-/// Asks the Provider about a new Video, or one submitted again, and puts what it says in a new Video note. Runs
+/// Asks the Provider about a Video whose Import has started, and puts what it says in a new Video note. Runs
 /// in the network lane.
 /// A failed attempt is recorded on the details Job, which waits for the next or gives up. A Video that is
 /// Deleted meanwhile stops the work, and the note it made is removed.
@@ -9,7 +9,7 @@ namespace Videomatic.Application.Videos.EventHandlers;
 internal sealed partial class FetchDetailsHandler(
     IRepository<Video> videos, IVideoProvider provider, IVault vault, TimeProvider timeProvider,
     ILogger<FetchDetailsHandler> logger)
-    : IDomainEventHandler<VideoCreatedEvent>, IDomainEventHandler<VideoImportRestartedEvent>
+    : IDomainEventHandler<VideoImportStartedEvent>
 {
     private readonly IRepository<Video> _videos = videos ?? throw new ArgumentNullException(nameof(videos));
     private readonly IVideoProvider _provider = provider ?? throw new ArgumentNullException(nameof(provider));
@@ -17,10 +17,7 @@ internal sealed partial class FetchDetailsHandler(
     private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     private readonly ILogger<FetchDetailsHandler> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
-    public Task Handle(VideoCreatedEvent domainEvent, CancellationToken cancellationToken) =>
-        FetchAsync(domainEvent.VideoId, domainEvent.ProviderVideoId, cancellationToken);
-
-    public Task Handle(VideoImportRestartedEvent domainEvent, CancellationToken cancellationToken) =>
+    public Task Handle(VideoImportStartedEvent domainEvent, CancellationToken cancellationToken) =>
         FetchAsync(domainEvent.VideoId, domainEvent.ProviderVideoId, cancellationToken);
 
     private async Task FetchAsync(VideoId videoId, ProviderVideoId providerVideoId, CancellationToken cancellationToken)

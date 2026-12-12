@@ -33,7 +33,7 @@ public sealed class VideoFixture
     {
         var video = Video.Create(Id, _clock);
 
-        Assert.Equal(new VideoCreatedEvent(default, Id), Assert.Single(EventsOf(video)));
+        Assert.Equal([new VideoCreatedEvent(default, Id), new VideoImportStartedEvent(default, Id)], EventsOf(video));
     }
 
     [Fact]
@@ -250,7 +250,7 @@ public sealed class VideoFixture
     public void Submitting_a_video_again_starts_it_over(VideoState from)
     {
         var video = AssertAllowed(
-            In(from), video => video.ImportRestarted(_clock), VideoState.Submitted, new VideoImportRestartedEvent(default, Id));
+            In(from), video => video.ImportRestarted(_clock), VideoState.Submitted, new VideoImportStartedEvent(default, Id));
 
         Assert.Null(video.NoteLocation);
         Assert.Null(video.FailureReason);

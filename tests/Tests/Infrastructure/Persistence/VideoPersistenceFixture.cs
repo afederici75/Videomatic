@@ -110,7 +110,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
                     new AudioDownloadedEvent(id, ProviderId),
                     new JobClaimedEvent(id, ProviderId, transcription),
                     new VideoTranscribedEvent(id, ProviderId),
-                    new VideoImportRestartedEvent(id, ProviderId),
+                    new VideoImportStartedEvent(id, ProviderId),
                 ],
                 EventsOf(video));
         });

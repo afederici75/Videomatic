@@ -36,6 +36,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         };
         video.AddImportJobs(timeProvider.GetUtcNow());
         video.RegisterDomainEvent(() => new VideoCreatedEvent(video.Id, video.ProviderVideoId));
+        video.RegisterDomainEvent(() => new VideoImportStartedEvent(video.Id, video.ProviderVideoId));
         return video;
     }
 
@@ -49,7 +50,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         FailureReason = null;
         _jobs.Clear();
         AddImportJobs(now);
-        RegisterDomainEvent(new VideoImportRestartedEvent(Id, ProviderVideoId));
+        RegisterDomainEvent(new VideoImportStartedEvent(Id, ProviderVideoId));
     }
 
     /// <summary>The details are in the Video note.</summary>

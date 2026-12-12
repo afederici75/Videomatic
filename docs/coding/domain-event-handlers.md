@@ -59,7 +59,7 @@ Handlers run in the `Worker` process, which reads saved events in three lanes. E
 | Lane | Events | What for |
 |---|---|---|
 | Quick | `VideoDeletingEvent`, `JobGaveUpEvent`, integration events, anything of milliseconds | Delete, fail |
-| Network | `VideoCreatedEvent`, `VideoDetailsFetchedEvent` | details, download |
+| Network | `VideoImportStartedEvent`, `VideoDetailsFetchedEvent` | details, download |
 | Graphics | `AudioDownloadedEvent`, Hook runs | transcription, Hooks |
 
 - An event type belongs to **exactly one lane**, or it would be handled twice. So the quick lane takes **every event type that no slow lane names**: a new event is quick unless a slow lane is given its type.
@@ -93,9 +93,9 @@ A new `Video` needs its details:
 internal sealed class FetchDetailsHandler(
     IRepository<Video> videos, IVideoProvider provider, IVault vault, TimeProvider timeProvider,
     ILogger<FetchDetailsHandler> logger)
-    : IDomainEventHandler<VideoCreatedEvent>
+    : IDomainEventHandler<VideoImportStartedEvent>
 {
-    public async Task Handle(VideoCreatedEvent domainEvent, CancellationToken cancellationToken)
+    public async Task Handle(VideoImportStartedEvent domainEvent, CancellationToken cancellationToken)
     {
         var video = await videos.GetByIdAsync(domainEvent.VideoId, cancellationToken);
         if (video is not { State: VideoState.Submitted })

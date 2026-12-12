@@ -77,7 +77,7 @@ public sealed class FetchDetailsHandlerFixture(PostgresContainer postgres) : Out
         // The claim raised an event of its own, which the quick lane handles though the network lane is busy.
         var events = await WaitForEventsAsync(
             saved => saved.Any(e => e is { Type: "JobClaimedEvent", Status: "Succeeded" }));
-        Assert.Equal("Waiting", events.Single(e => e.Type == "VideoCreatedEvent").Status);
+        Assert.Equal("Waiting", events.Single(e => e.Type == "VideoImportStartedEvent").Status);
         held.SetResult(Result.Success(FakeProvider.Details("Tides")));
         await UntilAsync(id, found => found.State == VideoState.DetailsFetched);
     }
@@ -89,13 +89,13 @@ public sealed class FetchDetailsHandlerFixture(PostgresContainer postgres) : Out
         var id = await AddAsync(NewVideo());
         var running = await UntilAsync(id, found => DetailsJob(found).State == JobState.Running);
         var leaseBefore = DetailsJob(running).LeaseUntil;
-        var holdBefore = await EventHeldUntilAsync("VideoCreatedEvent");
+        var holdBefore = await EventHeldUntilAsync("VideoImportStartedEvent");
 
         var renewed = await UntilAsync(id, found => DetailsJob(found).LeaseUntil > leaseBefore);
 
         Assert.True(DetailsJob(renewed).LeaseUntil > leaseBefore);
         // The event's hold is renewed just before the Job's lease, so one tick may fall between the two reads.
-        await Wait.UntilAsync(() => EventHeldUntilAsync("VideoCreatedEvent").GetAwaiter().GetResult() > holdBefore);
+        await Wait.UntilAsync(() => EventHeldUntilAsync("VideoImportStartedEvent").GetAwaiter().GetResult() > holdBefore);
         held.SetResult(Result.Success(FakeProvider.Details("Tides")));
     }
 
@@ -109,8 +109,8 @@ public sealed class FetchDetailsHandlerFixture(PostgresContainer postgres) : Out
         await ChangeAsync(id, video => video.Deleting(_clock));
 
         var events = await WaitForEventsAsync(
-            saved => saved.Any(e => e is { Type: "VideoCreatedEvent", Status: "Succeeded" }));
-        var created = events.Single(e => e.Type == "VideoCreatedEvent");
+            saved => saved.Any(e => e is { Type: "VideoImportStartedEvent", Status: "Succeeded" }));
+        var created = events.Single(e => e.Type == "VideoImportStartedEvent");
         Assert.Equal((0, null), (created.AttemptCount, created.Error));
         var video = (await FindAsync(id))!;
         Assert.Equal((VideoState.Deleting, JobState.Stopped), (video.State, DetailsJob(video).State));
@@ -126,12 +126,12 @@ public sealed class FetchDetailsHandlerFixture(PostgresContainer postgres) : Out
         var id = await AddAsync(NewVideo());
         var failed = await UntilAsync(id, found => DetailsJob(found).State == JobState.Waiting && DetailsJob(found).Attempts == 1);
 
-        var events = await WaitForEventsAsync(saved => saved.Any(e => e.Type == "VideoCreatedEvent" && e.Status == "Waiting"));
-        Assert.Equal((0, null), (events.Single(e => e.Type == "VideoCreatedEvent").AttemptCount, events.Single(e => e.Type == "VideoCreatedEvent").Error));
-        Assert.Equal(DetailsJob(failed).EarliestStart, await EventTimeAsync("DueOn", "VideoCreatedEvent"));
+        var events = await WaitForEventsAsync(saved => saved.Any(e => e.Type == "VideoImportStartedEvent" && e.Status == "Waiting"));
+        Assert.Equal((0, null), (events.Single(e => e.Type == "VideoImportStartedEvent").AttemptCount, events.Single(e => e.Type == "VideoImportStartedEvent").Error));
+        Assert.Equal(DetailsJob(failed).EarliestStart, await EventTimeAsync("DueOn", "VideoImportStartedEvent"));
 
         // The next start is a minute away, so the test brings it and the event forward together.
-        await RunSqlAsync("""UPDATE "Jobs" SET "EarliestStart" = now(); UPDATE "OutboxMessages" SET "DueOn" = now() WHERE "Type" = 'VideoCreatedEvent'; SELECT pg_notify('outbox_saved', '')""");
+        await RunSqlAsync("""UPDATE "Jobs" SET "EarliestStart" = now(); UPDATE "OutboxMessages" SET "DueOn" = now() WHERE "Type" = 'VideoImportStartedEvent'; SELECT pg_notify('outbox_saved', '')""");
 
         var video = await UntilAsync(id, found => found.State == VideoState.DetailsFetched);
         Assert.Equal(2, DetailsJob(video).Attempts);
@@ -149,7 +149,7 @@ public sealed class FetchDetailsHandlerFixture(PostgresContainer postgres) : Out
         var video = await UntilAsync(id, found => found.State == VideoState.DetailsFetched);
         Assert.Equal(1, DetailsJob(video).Attempts);
         var events = await WaitForEventsAsync(saved => saved.Any(e => e.Type == "JobReleasedEvent"));
-        var created = events.Single(e => e.Type == "VideoCreatedEvent");
+        var created = events.Single(e => e.Type == "VideoImportStartedEvent");
         Assert.Equal((0, null), (created.AttemptCount, created.Error));
         Assert.False(held.Task.IsCompleted);
     }
@@ -166,8 +166,8 @@ public sealed class FetchDetailsHandlerFixture(PostgresContainer postgres) : Out
         var fetched = await UntilAsync(id, found => found.State == VideoState.DetailsFetched);
 
         Assert.Equal(2, DetailsJob(fetched).Attempts);
-        var events = await WaitForEventsAsync(saved => saved.Any(e => e is { Type: "VideoCreatedEvent", Status: "Succeeded" }));
-        var created = events.Single(e => e.Type == "VideoCreatedEvent");
+        var events = await WaitForEventsAsync(saved => saved.Any(e => e is { Type: "VideoImportStartedEvent", Status: "Succeeded" }));
+        var created = events.Single(e => e.Type == "VideoImportStartedEvent");
         Assert.Equal((0, null), (created.AttemptCount, created.Error));
         Assert.Single(YouTube.Asked);
     }

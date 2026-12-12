@@ -22,7 +22,7 @@ public sealed class DomainEventLaneServiceFixture(PostgresContainer postgres) : 
         var response = await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
 
         var video = await response.Content.ReadFromJsonAsync<SubmitVideoCommand.Response>(Json.Options, Cancellation);
-        var events = await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
+        var events = await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }, { Status: "Succeeded" }]);
         Assert.Equal(new SavedEvent("VideoCreatedEvent", "Succeeded", 0, null, Processed: true), events[0]);
         Assert.Equal([$"Video {video!.Id} (YouTube BaOAjmj1Sdk) was created"], LoggedBy("CreatedHandler"));
     }
@@ -44,7 +44,7 @@ public sealed class DomainEventLaneServiceFixture(PostgresContainer postgres) : 
 
             published++;
             await WaitForEventsAsync(
-                saved => saved.Count(e => e.Status == "Succeeded") == published, within: TimeSpan.FromSeconds(2));
+                saved => saved.Count(e => e.Status == "Succeeded") == published * 2, within: TimeSpan.FromSeconds(2));
         }
     }
 
@@ -52,21 +52,21 @@ public sealed class DomainEventLaneServiceFixture(PostgresContainer postgres) : 
     public async Task An_event_the_database_refuses_to_mark_as_published_is_published_again()
     {
         var id = await AddAsync(NewVideo());
-        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
+        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }, { Status: "Succeeded" }]);
         await RefuseToMarkAsPublishedAsync();
 
         await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
-        var refused = await WaitForEventsAsync(saved => saved is [_, { Status: "Failed" }]);
+        var refused = await WaitForEventsAsync(saved => saved is [_, _, { Status: "Failed" }]);
         // What the handler saved went with the mark.
         Assert.Equal(1, await VideoCountAsync());
         await RunSqlAsync("""DROP TRIGGER refuse_published ON "OutboxMessages" """);
 
         var events = await WaitForEventsAsync(
-            saved => saved.Count == 3 && saved.All(e => e.Status == "Succeeded"));
-        Assert.Equal((1, false), (refused[1].AttemptCount, refused[1].Processed));
+            saved => saved.Count == 5 && saved.All(e => e.Status == "Succeeded"));
+        Assert.Equal((1, false), (refused[2].AttemptCount, refused[2].Processed));
         // The database's own reason, not only that saving failed.
-        Assert.Equal("P0001: refused", refused[1].Error);
-        Assert.Equal(new SavedEvent("JobClaimedEvent", "Succeeded", 1, null, Processed: true), events[1]);
+        Assert.Equal("P0001: refused", refused[2].Error);
+        Assert.Equal(new SavedEvent("JobClaimedEvent", "Succeeded", 1, null, Processed: true), events[2]);
         Assert.Equal(2, await VideoCountAsync());
     }
 
@@ -77,9 +77,9 @@ public sealed class DomainEventLaneServiceFixture(PostgresContainer postgres) : 
 
         await ChangeAsync(id, video => video.Deleting(_clock));
 
-        var events = await WaitForEventsAsync(saved => saved is [_, { Status: "Dead" }]);
+        var events = await WaitForEventsAsync(saved => saved is [_, _, { Status: "Dead" }]);
         Assert.Equal(
-            new SavedEvent("VideoDeletingEvent", "Dead", 3, FailingHandler.Reason, Processed: false), events[1]);
+            new SavedEvent("VideoDeletingEvent", "Dead", 3, FailingHandler.Reason, Processed: false), events[2]);
         var failures = Logs.Entries
             .Where(entry => entry.Category.EndsWith(".DomainEventLaneService", StringComparison.Ordinal)
                 && entry.Level >= LogLevel.Warning)
@@ -93,17 +93,17 @@ public sealed class DomainEventLaneServiceFixture(PostgresContainer postgres) : 
     {
         var id = await AddAsync(NewVideo());
         await ChangeAsync(id, video => video.Deleting(_clock));
-        await WaitForEventsAsync(saved => saved is [_, { Status: "Failed" }]);
+        await WaitForEventsAsync(saved => saved is [_, _, { Status: "Failed" }]);
 
         // Several, each of which wakes the publisher.
         await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "dQw4w9WgXcQ"), _clock));
         await AddAsync(Video.Create(new ProviderVideoId(Provider.YouTube, "9bZkp7q19f0"), _clock));
 
         var events = await WaitForEventsAsync(
-            saved => saved is [_, _, { Status: "Succeeded" }, { Status: "Succeeded" }],
+            saved => saved is [_, _, _, { Status: "Succeeded" }, { Status: "Succeeded" }, { Status: "Succeeded" }, { Status: "Succeeded" }],
             within: TimeSpan.FromSeconds(2));
         // The first check after the failure may have come meanwhile, but not the two after it.
-        Assert.InRange(events[1].AttemptCount, 1, 2);
+        Assert.InRange(events[2].AttemptCount, 1, 2);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class DomainEventLaneServiceFixture(PostgresContainer postgres) : 
         await AddAsync(NewVideo());
 
         var events = await WaitForEventsAsync(
-            saved => saved is [{ Status: "Dead" }, { Status: "Dead" }, { Status: "Dead" }, { Status: "Succeeded" }]);
+            saved => saved is [{ Status: "Dead" }, { Status: "Dead" }, { Status: "Dead" }, { Status: "Succeeded" }, { Status: "Succeeded" }]);
         Assert.Contains("VideoRenamedEvent", events[0].Error);
         Assert.Contains("VideoId", events[1].Error);
         Assert.Contains("VideoCreatedEvent", events[2].Error);
@@ -132,13 +132,13 @@ public sealed class DomainEventLaneServiceFixture(PostgresContainer postgres) : 
     {
         await RefuseToMarkAsPublishedAsync();
         await AddAsync(NewVideo());
-        await WaitForEventsAsync(saved => saved is [{ Status: "Failed" }]);
+        await WaitForEventsAsync(saved => saved is [{ Status: "Failed" }, { Status: "Failed" }]);
         await RunSqlAsync("""DROP TRIGGER refuse_published ON "OutboxMessages" """);
 
         await RestartApp();
 
         // The delay is part of the row, not of the app that was running.
-        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }], within: TimeSpan.FromSeconds(8));
+        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }, { Status: "Succeeded" }], within: TimeSpan.FromSeconds(8));
     }
 
     protected override void Register(IServiceCollection services)

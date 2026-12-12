@@ -69,8 +69,7 @@ internal sealed class VideoJobLease(IRepository<Video> videos, TimeProvider time
 
     private static VideoId? VideoIdOf(IDomainEvent domainEvent) => domainEvent switch
     {
-        VideoCreatedEvent created => created.VideoId,
-        VideoImportRestartedEvent restarted => restarted.VideoId,
+        VideoImportStartedEvent started => started.VideoId,
         _ => null,
     };
 }
