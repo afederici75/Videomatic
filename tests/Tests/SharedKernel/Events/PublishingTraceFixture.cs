@@ -19,9 +19,9 @@ public sealed class PublishingTraceFixture(PostgresContainer postgres) : OutboxT
         Traces.Clear();
 
         await client.PostAsJsonAsync("/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation);
-        await WaitForEventsAsync(saved => saved is [{ Status: "Failed" }, { Status: "Failed" }]);
+        await WaitForEventsAsync(saved => saved is [{ Status: "Failed" }]);
         await RunSqlAsync("""DROP TRIGGER refuse_published ON "OutboxMessages" """);
-        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }, { Status: "Succeeded" }]);
+        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
         // The span ends a moment after the event is saved as published.
         await Traces.WaitForAsync(spans => spans.Any(span => IsPublishing(span) && span.Status != ActivityStatusCode.Error));
 
@@ -39,5 +39,5 @@ public sealed class PublishingTraceFixture(PostgresContainer postgres) : OutboxT
         Assert.NotEqual(ActivityStatusCode.Error, attempts[^1].Status);
     }
 
-    private static bool IsPublishing(Activity span) => span.OperationName == "Publish VideoCreatedEvent";
+    private static bool IsPublishing(Activity span) => span.OperationName == "Publish VideoImportStartedEvent";
 }

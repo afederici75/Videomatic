@@ -35,7 +35,6 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
             State = VideoState.Submitted,
         };
         video.AddImportJobs(timeProvider.GetUtcNow());
-        video.RegisterDomainEvent(() => new VideoCreatedEvent(video.Id, video.ProviderVideoId));
         video.RegisterDomainEvent(() => new VideoImportStartedEvent(video.Id, video.ProviderVideoId));
         return video;
     }

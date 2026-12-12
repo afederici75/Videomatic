@@ -8,7 +8,7 @@ Take a new `Video`. These steps are in order, and each names where it happens.
 
 | # | Where | What happens |
 |---|---|---|
-| 1 | `Api` or command line | A command creates the `Video`. `Create` registers `VideoCreatedEvent` and `VideoImportStartedEvent`. |
+| 1 | `Api` or command line | A command creates the `Video`. `Create` registers `VideoImportStartedEvent`. |
 | 2 | Save, in one transaction | The `Video` and a **saved event** for each domain event are written together, so a change is never kept without its event. The save also sends PostgreSQL's `NOTIFY`, once the transaction has committed. |
 | 3 | `Worker`, a lane | The lane was waiting. The `NOTIFY` wakes it, and it **claims** the oldest due saved event of its own types, holding it for a minute. |
 | 4 | The lane | It hands the event to its handlers. In a slow lane it renews the hold, and the `Job`'s lease, every 20 seconds while the handler runs. |

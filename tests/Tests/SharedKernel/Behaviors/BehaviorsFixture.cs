@@ -79,7 +79,7 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         var request = Assert.Single(Traces.Spans, IsRequest);
         var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
         var publishing = Assert.Single(Traces.Spans, IsPublishing);
-        var handler = Assert.Single(Traces.Spans, span => span.OperationName == "CreatedHandler");
+        var handler = Assert.Single(Traces.Spans, span => span.OperationName == "ImportStartedHandler");
         Assert.Equal(request.SpanId, command.ParentSpanId);
         Assert.Equal(command.SpanId, publishing.ParentSpanId);
         Assert.Equal(publishing.SpanId, handler.ParentSpanId);
@@ -134,5 +134,5 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
     private static bool IsRequest(Activity span) =>
         span.ParentId is null && span.Source.Name == "Microsoft.AspNetCore";
 
-    private static bool IsPublishing(Activity span) => span.OperationName == "Publish VideoCreatedEvent";
+    private static bool IsPublishing(Activity span) => span.OperationName == "Publish VideoImportStartedEvent";
 }

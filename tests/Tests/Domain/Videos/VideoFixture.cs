@@ -29,11 +29,11 @@ public sealed class VideoFixture
     }
 
     [Fact]
-    public void A_new_video_files_that_it_was_created()
+    public void A_new_video_files_that_its_import_started()
     {
         var video = Video.Create(Id, _clock);
 
-        Assert.Equal([new VideoCreatedEvent(default, Id), new VideoImportStartedEvent(default, Id)], EventsOf(video));
+        Assert.Equal(new VideoImportStartedEvent(default, Id), Assert.Single(EventsOf(video)));
     }
 
     [Fact]

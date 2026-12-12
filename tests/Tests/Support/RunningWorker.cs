@@ -76,8 +76,8 @@ public sealed class RunningWorker : IAsyncDisposable
             }
         }
 
-        // So that an event of a created Video has a handler to watch.
-        builder.Services.AddTransient<MediatR.INotificationHandler<VideoCreatedEvent>, CreatedHandler>();
+        // So that the event of a new Video has a handler to watch.
+        builder.Services.AddTransient<MediatR.INotificationHandler<VideoImportStartedEvent>, ImportStartedHandler>();
         alsoRegister?.Invoke(builder.Services);
         var host = builder.Build();
         await host.StartAsync();

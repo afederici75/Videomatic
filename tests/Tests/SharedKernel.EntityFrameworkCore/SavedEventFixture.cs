@@ -19,8 +19,8 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
     {
         var id = await AddAsync(Video.Create(ProviderId, _clock));
 
-        var saved = $$"""{"VideoId":{{id.Value}},{{SavedProviderId}}}""";
-        Assert.Equal([("VideoCreatedEvent", saved), ("VideoImportStartedEvent", saved)], await SavedEventsAsync());
+        Assert.Equal(
+            [("VideoImportStartedEvent", $$"""{"VideoId":{{id.Value}},{{SavedProviderId}}}""")], await SavedEventsAsync());
     }
 
     [Fact]
@@ -65,7 +65,6 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
 
         Assert.Equal(
             [
-                ("VideoCreatedEvent", $$"""{"VideoId":{{video.Id.Value}},{{SavedProviderId}}}"""),
                 ("VideoImportStartedEvent", $$"""{"VideoId":{{video.Id.Value}},{{SavedProviderId}}}"""),
                 (
                     "JobClaimedEvent",
@@ -108,7 +107,7 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
 
         await Assert.ThrowsAsync<DuplicateException>(() => AddAsync(Video.Create(ProviderId, _clock)));
 
-        Assert.Equal(2, (await SavedEventsAsync()).Count);
+        Assert.Single(await SavedEventsAsync());
     }
 
     private Task RefuseEventsAsync() => RunSqlAsync(

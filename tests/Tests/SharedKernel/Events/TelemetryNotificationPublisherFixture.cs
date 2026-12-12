@@ -20,9 +20,9 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
     {
         var id = await AddAsync(NewVideo());
 
-        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }, { Status: "Succeeded" }]);
+        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
 
-        var span = Assert.Single(HandlerSpans("CreatedHandler"));
+        var span = Assert.Single(HandlerSpans("ImportStartedHandler"));
         Assert.Equal(id.Value, span.GetTagItem("videomatic.video.id"));
         Assert.Equal("BaOAjmj1Sdk", span.GetTagItem("videomatic.video.provider_id"));
         Assert.Equal(ActivityStatusCode.Unset, span.Status);
@@ -33,7 +33,7 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
     {
         await AddAsync(NewVideo());
 
-        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }, { Status: "Succeeded" }]);
+        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
 
         Assert.DoesNotContain(
             Logs.Entries, entry => entry.Category.StartsWith("Videomatic.SharedKernel.", StringComparison.Ordinal));
@@ -45,7 +45,7 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
         var id = await AddAsync(NewVideo());
 
         await ChangeAsync(id, video => video.Deleting(_clock));
-        await WaitForEventsAsync(saved => saved is [_, _, { Status: "Failed" }]);
+        await WaitForEventsAsync(saved => saved is [_, { Status: "Failed" }]);
 
         var span = HandlerSpans("FailingHandler").First();
         Assert.Equal(ActivityStatusCode.Error, span.Status);
@@ -56,8 +56,8 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
     public async Task An_event_saved_outside_any_trace_starts_one_when_published_which_looking_for_it_is_not_in()
     {
         var id = await AddAsync(NewVideo());
-        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }, { Status: "Succeeded" }]);
-        await Traces.WaitForAsync(spans => spans.Any(span => span.OperationName == "Publish VideoCreatedEvent"));
+        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
+        await Traces.WaitForAsync(spans => spans.Any(span => span.OperationName == "Publish VideoImportStartedEvent"));
         Traces.Clear();
 
         // A save outside any trace wakes the publisher, which reads, publishes and marks.
