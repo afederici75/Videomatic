@@ -4,7 +4,7 @@ namespace Videomatic.Application.Videos.EventHandlers;
 /// Stops the Import of a Video whose Job gave up: removes the note the Import made, then fails the Video.
 /// A note that cannot be removed leaves the Video as it is, and the event is published again.
 /// </summary>
-internal sealed class FailVideoHandler(
+internal sealed partial class FailVideoHandler(
     IRepository<Video> videos, IVault vault, ILogger<FailVideoHandler> logger)
     : IDomainEventHandler<JobGaveUpEvent>
 {
@@ -19,13 +19,13 @@ internal sealed class FailVideoHandler(
         var video = await _videos.GetByIdAsync(domainEvent.VideoId, cancellationToken);
         if (video is null)
         {
-            _logger.LogVideoGone(domainEvent.VideoId);
+            LogVideoGone(domainEvent.VideoId);
             return;
         }
 
         if (!ImportStoppedAt(video, domainEvent.JobId))
         {
-            _logger.LogFailingNotWanted(video.Id, video.State);
+            LogFailingNotWanted(video.Id, video.State);
             return;
         }
 
@@ -47,4 +47,10 @@ internal sealed class FailVideoHandler(
     private static bool ImportStoppedAt(Video video, JobId jobId) =>
         video.State is VideoState.Submitted or VideoState.DetailsFetched or VideoState.AudioDownloaded
         && video.Jobs.Any(job => job.Id == jobId && job.State == JobState.Failed);
+
+    [LoggerMessage(LogLevel.Information, "Video {VideoId} was not found, so there is nothing to fail")]
+    private partial void LogVideoGone(VideoId videoId);
+
+    [LoggerMessage(LogLevel.Information, "Video {VideoId} was not failed, as it is {State} and its Import did not stop there")]
+    private partial void LogFailingNotWanted(VideoId videoId, VideoState state);
 }
