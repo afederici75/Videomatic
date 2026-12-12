@@ -16,14 +16,14 @@ public sealed class SubmissionTraceFixture(PostgresContainer postgres) : OutboxT
 
         var response = await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
 
-        var id = (await response.Content.ReadFromJsonAsync<SubmitVideoResponse>(Cancellation))!.Id;
-        await Traces.WaitForAsync(spans => spans.Any(span => span.OperationName == "LogVideoCreatedHandler"));
+        var id = (await response.Content.ReadFromJsonAsync<SubmitVideoCommand.Response>(Json.Options, Cancellation))!.Id;
+        await Traces.WaitForAsync(spans => spans.Any(span => span.OperationName == "CreatedHandler"));
         var command = Span("SubmitVideoCommand");
         Assert.Equal(
             ["owner", "Created", id.Value, "youtube", "BaOAjmj1Sdk"],
             new[] { "user.name", "outcome", "videomatic.video.id", "videomatic.video.provider", "videomatic.video.provider_id" }
                 .Select(command.GetTagItem));
-        var handler = Span("LogVideoCreatedHandler");
+        var handler = Span("CreatedHandler");
         Assert.Equal(
             [id.Value, "youtube", "BaOAjmj1Sdk"],
             new[] { "videomatic.video.id", "videomatic.video.provider", "videomatic.video.provider_id" }

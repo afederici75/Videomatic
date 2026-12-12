@@ -14,6 +14,7 @@
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <!-- Stays at 12.5.0: later versions are not under a licence this project accepts. -->
     <PackageVersion Include="MediatR" Version="[12.5.0]" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
@@ -21,6 +22,7 @@
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.0" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
     <PackageVersion Include="Npgsql.OpenTelemetry" Version="11.0.0" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.5.0" />
     <PackageVersion Include="System.CommandLine" Version="3.0.0" />
   </ItemGroup>
 

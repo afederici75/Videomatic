@@ -1,14 +1,14 @@
 using Ardalis.Specification.EntityFrameworkCore;
 using Npgsql;
 
-namespace Videomatic.Infrastructure.Persistence;
+namespace Videomatic.SharedKernel.EntityFrameworkCore.Repositories;
 
-/// <summary>The repositories over the database. Each write is saved at once.</summary>
-internal sealed class EfRepository<T>(VideomaticDbContext database)
-    : RepositoryBase<T>(database), IRepository<T>, IReadRepository<T>
+/// <summary>The repository that changes, over the database. Each write is saved at once, and what it loads is tracked.</summary>
+public sealed class EfRepository<T>(DbContext database)
+    : RepositoryBase<T>(database), IRepository<T>
     where T : class, IAggregateRoot
 {
-    private readonly VideomaticDbContext _database = database ?? throw new ArgumentNullException(nameof(database));
+    private readonly DbContext _database = database ?? throw new ArgumentNullException(nameof(database));
 
     /// <exception cref="DuplicateException">The database already keeps one like it.</exception>
     public override async Task<T> AddAsync(T entity, CancellationToken cancellationToken = default)

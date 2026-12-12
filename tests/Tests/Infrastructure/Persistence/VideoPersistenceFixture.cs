@@ -1,9 +1,12 @@
+using Ardalis.Specification;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.Enumerations;
 using Videomatic.Domain.Videos.Events;
 using Videomatic.Domain.Videos.ValueObjects;
+using Videomatic.Infrastructure.Persistence;
 using Videomatic.SharedKernel;
 using Videomatic.SharedKernel.CQRS;
 using Videomatic.SharedKernel.Events;
@@ -21,6 +24,25 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     private static readonly NoteLocation Note = new("Videomatic/Videos/Tides.md");
 
     private readonly StoppedClock _clock = new();
+
+    [Fact]
+    public async Task What_the_read_repository_loads_is_not_tracked()
+    {
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
+        await using var scope = App.Services.CreateAsyncScope();
+        var videos = scope.ServiceProvider.GetRequiredService<IReadRepository<Video>>();
+        var database = scope.ServiceProvider.GetRequiredService<VideomaticDbContext>();
+
+        await videos.GetByIdAsync(id, Cancellation);
+        await videos.FirstOrDefaultAsync(new AllVideos(), Cancellation);
+        await videos.ListAsync(Cancellation);
+        await videos.ListAsync(new AllVideos(), Cancellation);
+        await foreach (var _ in videos.AsAsyncEnumerable(new AllVideos()))
+        {
+        }
+
+        Assert.Empty(database.ChangeTracker.Entries());
+    }
 
     [Fact]
     public async Task A_new_video_is_read_back_with_no_note_location()
@@ -214,19 +236,20 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     }
 
     [Fact]
-    public async Task A_delete_adds_its_job_and_a_finished_one_leaves_none()
+    public async Task A_delete_adds_its_job_and_a_finished_one_removes_the_video_with_its_jobs()
     {
         var id = await AddAsync(Video.Create(ProviderId, _clock));
 
         await ChangeAsync(id, video => video.Deleting(_clock));
         Assert.Equal(4, (await ReadAsync(id)).Jobs.Count);
-        await ChangeAsync(id, video =>
+        await FinishDeleteAsync(id, video =>
         {
             video.JobClaimed(JobKind.Delete, _clock);
             video.Deleted();
         });
 
-        Assert.Empty((await ReadAsync(id)).Jobs);
+        Assert.Null(await FindAsync(id));
+        Assert.Equal(0L, await CountJobsAsync());
     }
 
     [Fact]
@@ -502,12 +525,23 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     private async Task<Job> ReadJobAsync(VideoId id, JobKind kind) =>
         (await ReadAsync(id)).Jobs.Single(job => job.Kind == kind);
 
+    // Read from the table, as a Job is never loaded without its Video.
+    private async Task<long> CountJobsAsync()
+    {
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync(Cancellation);
+        await using var command = new NpgsqlCommand("""SELECT COUNT(*) FROM "Jobs" """, connection);
+        return (long)(await command.ExecuteScalarAsync(Cancellation))!;
+    }
+
     private async Task<Video> ReadAsync(VideoId id)
     {
         await using var scope = App.Services.CreateAsyncScope();
         var videos = scope.ServiceProvider.GetRequiredService<IReadRepository<Video>>();
         return (await videos.GetByIdAsync(id, Cancellation))!;
     }
+
+    private sealed class AllVideos : Specification<Video>;
 
     /// <summary>A Video loaded for changing by one of two who may save it, with a repository of its own.</summary>
     private sealed record Loaded(AsyncServiceScope Scope, IRepository<Video> Videos, Video Video) : IAsyncDisposable

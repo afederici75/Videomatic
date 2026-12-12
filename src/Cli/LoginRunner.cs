@@ -18,11 +18,7 @@ public sealed class LoginRunner(TextWriter output, SignInStore signIns)
             .BuildServiceProvider())
         {
             // Reading the list through proves that the app answers there and accepts the token.
-            var videos = await services.GetRequiredService<ISender>()
-                .Send(new ListVideosQuery(), cancellationToken);
-            await foreach (var _ in videos.WithCancellation(cancellationToken))
-            {
-            }
+            await services.GetRequiredService<ISender>().Send(new ListVideosQuery(), cancellationToken);
         }
 
         await _signIns.Save(signIn, cancellationToken);

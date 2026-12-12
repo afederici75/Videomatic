@@ -1,4 +1,3 @@
-using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Videomatic.Application.Videos;
 
@@ -12,9 +11,6 @@ internal sealed class RefusalExceptionHandler : IExceptionHandler
     {
         var (status, detail) = exception switch
         {
-            ValidationException refusal => (
-                StatusCodes.Status400BadRequest,
-                string.Join(' ', refusal.Errors.Select(error => error.ErrorMessage))),
             DuplicateException => (StatusCodes.Status409Conflict, VideoMessages.AlreadyInLibrary),
             _ => (StatusCodes.Status500InternalServerError, string.Empty),
         };

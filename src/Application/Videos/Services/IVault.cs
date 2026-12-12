@@ -1,4 +1,4 @@
-namespace Videomatic.Application.Videos;
+namespace Videomatic.Application.Videos.Services;
 
 /// <summary>The Vault, as far as the app writes into it.</summary>
 public interface IVault

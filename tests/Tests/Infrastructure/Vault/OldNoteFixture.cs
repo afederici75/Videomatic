@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Videomatic.Application.Videos;
+using Videomatic.Application.Videos.Services;
 
 namespace Videomatic.Tests.Infrastructure.Vault;
 
@@ -8,8 +9,6 @@ public sealed class OldNoteFixture(PostgresContainer postgres) : ApiTest(postgre
     private const string Notes = "Videomatic/Videos";
 
     private readonly StoppedClock _clock = new();
-
-    protected override bool RunsJobs => true;
 
     [Theory]
     [InlineData("videomatic_id: BaOAjmj1Sdk")]
@@ -21,9 +20,9 @@ public sealed class OldNoteFixture(PostgresContainer postgres) : ApiTest(postgre
         await WriteAsync("Tides.md", $"---\n{idLine}\ntitle: Tides\nrating: 5\n---\n# Tides\n\nMy own words.\n");
         YouTube.Answers(new VideoDetails("Tides", null, null, null));
 
-        await SubmitAsync("BaOAjmj1Sdk");
+        await WriteNoteAsync("BaOAjmj1Sdk");
 
-        Assert.Equal(["Tides (old).md", "Tides.md"], await WaitForNotesAsync());
+        Assert.Equal(["Tides (old).md", "Tides.md"], Names());
         Assert.Equal(
             "---\nvideomatic_id: \"old-BaOAjmj1Sdk\"\ntitle: Tides\nrating: 5\n---\n# Tides\n\nMy own words.\n",
             await ReadAsync("Tides (old).md"));
@@ -37,9 +36,9 @@ public sealed class OldNoteFixture(PostgresContainer postgres) : ApiTest(postgre
         await WriteAsync("Tides.md", "---\nvideomatic_id: BaOAjmj1Sdk\n---\n");
         YouTube.Answers(new VideoDetails("Tides", null, null, null));
 
-        await SubmitAsync("BaOAjmj1Sdk");
+        await WriteNoteAsync("BaOAjmj1Sdk");
 
-        Assert.Equal(["Tides (old) 2.md", "Tides (old).md", "Tides.md"], await WaitForNotesAsync());
+        Assert.Equal(["Tides (old) 2.md", "Tides (old).md", "Tides.md"], Names());
         Assert.Equal("Mine", await ReadAsync("Tides (old).md"));
         Assert.Equal("---\nvideomatic_id: \"old-BaOAjmj1Sdk\"\n---\n", await ReadAsync("Tides (old) 2.md"));
     }
@@ -51,9 +50,9 @@ public sealed class OldNoteFixture(PostgresContainer postgres) : ApiTest(postgre
         await WriteAsync("Waves.md", "---\nvideomatic_id: BaOAjmj1Sdk\n---\n");
         YouTube.Answers(new VideoDetails("Tides", null, null, null));
 
-        await SubmitAsync("BaOAjmj1Sdk");
+        await WriteNoteAsync("BaOAjmj1Sdk");
 
-        Assert.Equal(["Tides (old).md", "Tides.md", "Waves (old).md"], await WaitForNotesAsync());
+        Assert.Equal(["Tides (old).md", "Tides.md", "Waves (old).md"], Names());
     }
 
     [Fact]
@@ -78,9 +77,9 @@ public sealed class OldNoteFixture(PostgresContainer postgres) : ApiTest(postgre
 
         YouTube.Answers(new VideoDetails("Tides", null, null, null));
 
-        await SubmitAsync("BaOAjmj1Sdk");
+        await WriteNoteAsync("BaOAjmj1Sdk");
 
-        Assert.Equal(["Body.md", "Mention.md", "Old.md", "Open.md", "Other.md", "Tides.md"], await WaitForNotesAsync());
+        Assert.Equal(["Body.md", "Mention.md", "Old.md", "Open.md", "Other.md", "Tides.md"], Names());
         foreach (var (file, text) in left)
         {
             Assert.Equal(text, await File.ReadAllTextAsync(Vault.At(file), Cancellation));
@@ -95,9 +94,9 @@ public sealed class OldNoteFixture(PostgresContainer postgres) : ApiTest(postgre
         File.CreateSymbolicLink(Vault.At($"{Notes}/Gone.md"), Vault.At("Nowhere.md"));
         YouTube.Answers(new VideoDetails("Tides", null, null, null));
 
-        await SubmitAsync("BaOAjmj1Sdk");
+        await WriteNoteAsync("BaOAjmj1Sdk");
 
-        Assert.Equal(["Gone.md", "Tides.md"], await WaitForNotesAsync());
+        Assert.Equal(["Gone.md", "Tides.md"], Names());
     }
 
     protected override void Register(IServiceCollection services) => services.AddSingleton<TimeProvider>(_clock);
@@ -109,28 +108,6 @@ public sealed class OldNoteFixture(PostgresContainer postgres) : ApiTest(postgre
     }
 
     private Task<string> ReadAsync(string name) => File.ReadAllTextAsync(Vault.At($"{Notes}/{name}"), Cancellation);
-
-    private async Task SubmitAsync(string address)
-    {
-        using var client = App.CreateClient(AccessToken);
-        var response = await client.PostAsJsonAsync("/videos", new { address }, Cancellation);
-        response.EnsureSuccessStatusCode();
-    }
-
-    // Once the Video has its details, as the older note is in two places for a moment while it is set aside.
-    // The worker waits by the stopped clock, so it looks again only as the clock moves.
-    private async Task<IReadOnlyList<string>> WaitForNotesAsync()
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-        limit.CancelAfter(TimeSpan.FromSeconds(10));
-        while (!Logs.Entries.Any(entry => entry.Message.EndsWith(" has its details", StringComparison.Ordinal)))
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(50), limit.Token);
-            _clock.Advance(TimeSpan.FromMilliseconds(500));
-        }
-
-        return Names();
-    }
 
     private List<string> Names() => Directory.Exists(Vault.At(Notes))
         ? [.. Directory.EnumerateFiles(Vault.At(Notes), "*.md").Select(file => Path.GetFileName(file)).Order(StringComparer.Ordinal)]

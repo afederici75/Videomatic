@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Videomatic.Application.Videos;
+using Videomatic.Application.Videos.Services;
 using Videomatic.Domain.Videos.ValueObjects;
 
 namespace Videomatic.Tests.Infrastructure.YouTube;
@@ -17,9 +18,9 @@ public sealed class RealYouTubeFixture(PostgresContainer postgres) : ApiTest(pos
     {
         Assert.SkipUnless(
             Environment.GetEnvironmentVariable(Switch) == "1", $"Asks the real YouTube; set {Switch}=1 to run it.");
-        var fetcher = App.Services.GetRequiredService<IVideoDetailsFetcher>();
+        var fetcher = App.Services.GetRequiredService<IVideoProvider>();
 
-        var result = await fetcher.FetchAsync(ProviderVideoId.Parse("jNQXAC9IVRw"), Cancellation);
+        var result = await fetcher.FetchDetailsAsync(ProviderVideoId.Parse("jNQXAC9IVRw"), Cancellation);
 
         Assert.True(result.IsSuccess, string.Join(' ', result.Errors));
         Assert.Equal("Me at the zoo", result.Value.Title);

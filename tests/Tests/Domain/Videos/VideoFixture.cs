@@ -60,7 +60,6 @@ public sealed class VideoFixture
     [InlineData(VideoState.Ready)]
     [InlineData(VideoState.Failed)]
     [InlineData(VideoState.Deleting)]
-    [InlineData(VideoState.Deleted)]
     public void Details_are_fetched_only_for_a_submitted_video(VideoState from) =>
         AssertRefused(In(from), video => video.DetailsFetched(Note, _clock));
 
@@ -111,7 +110,6 @@ public sealed class VideoFixture
     [InlineData(VideoState.Ready)]
     [InlineData(VideoState.Failed)]
     [InlineData(VideoState.Deleting)]
-    [InlineData(VideoState.Deleted)]
     public void Audio_is_downloaded_only_after_the_details(VideoState from) =>
         AssertRefused(In(from), video => video.AudioDownloaded(_clock));
 
@@ -133,7 +131,6 @@ public sealed class VideoFixture
     [InlineData(VideoState.Ready)]
     [InlineData(VideoState.Failed)]
     [InlineData(VideoState.Deleting)]
-    [InlineData(VideoState.Deleted)]
     public void A_video_is_transcribed_only_after_its_audio_is_downloaded(VideoState from) =>
         AssertRefused(In(from), video => video.Transcribed(_clock));
 
@@ -173,7 +170,6 @@ public sealed class VideoFixture
     [InlineData(VideoState.Ready)]
     [InlineData(VideoState.Failed)]
     [InlineData(VideoState.Deleting)]
-    [InlineData(VideoState.Deleted)]
     public void A_video_is_not_failed_unless_a_job_has_just_given_up(VideoState from) =>
         AssertRefused(In(from), video => video.Failed());
 
@@ -214,24 +210,27 @@ public sealed class VideoFixture
         Assert.Equal(before, video.NoteLocation);
     }
 
-    [Theory]
-    [InlineData(VideoState.Deleting)]
-    [InlineData(VideoState.Deleted)]
-    public void A_delete_under_way_or_finished_is_not_started_again(VideoState from) =>
-        AssertRefused(In(from), video => video.Deleting(_clock));
+    [Fact]
+    public void A_delete_under_way_is_not_started_again() =>
+        AssertRefused(In(VideoState.Deleting), video => video.Deleting(_clock));
 
     [Fact]
-    public void A_deleted_video_keeps_where_its_note_was_and_files_itself_as_deleted()
+    public void A_finished_delete_files_where_the_note_was_and_leaves_no_jobs()
     {
         var video = Working(VideoState.Deleting);
         var before = EventsOf(video).Count;
 
         video.Deleted();
 
-        Assert.Equal(VideoState.Deleted, video.State);
-        Assert.Equal(Note, video.NoteLocation);
+        // Its row is removed in the same save, so it has no state of its own to move to.
+        Assert.Equal(VideoState.Deleting, video.State);
+        Assert.Empty(video.Jobs);
         Assert.Equal(new VideoDeletedEvent(default, Id, Note), Assert.Single(EventsOf(video).Skip(before)));
     }
+
+    [Fact]
+    public void A_finished_delete_is_not_finished_again() =>
+        AssertRefused(After(Working(VideoState.Deleting), video => video.Deleted()), video => video.Deleted());
 
     [Theory]
     [InlineData(VideoState.Submitted)]
@@ -239,7 +238,6 @@ public sealed class VideoFixture
     [InlineData(VideoState.AudioDownloaded)]
     [InlineData(VideoState.Ready)]
     [InlineData(VideoState.Failed)]
-    [InlineData(VideoState.Deleted)]
     public void A_video_is_deleted_only_while_it_is_deleting(VideoState from) =>
         AssertRefused(In(from), video => video.Deleted());
 
@@ -249,7 +247,6 @@ public sealed class VideoFixture
     [InlineData(VideoState.AudioDownloaded)]
     [InlineData(VideoState.Ready)]
     [InlineData(VideoState.Failed)]
-    [InlineData(VideoState.Deleted)]
     public void Submitting_a_video_again_starts_it_over(VideoState from)
     {
         var video = AssertAllowed(
@@ -363,17 +360,10 @@ public sealed class VideoFixture
     public void A_video_is_not_deleted_until_its_delete_job_is_running() =>
         AssertRefused(In(VideoState.Deleting), video => video.Deleted());
 
-    [Fact]
-    public void A_deleted_video_has_no_jobs()
-    {
-        Assert.Empty(In(VideoState.Deleted).Jobs);
-    }
-
     [Theory]
     [InlineData(VideoState.Submitted)]
     [InlineData(VideoState.Ready)]
     [InlineData(VideoState.Failed)]
-    [InlineData(VideoState.Deleted)]
     public void Submitting_again_replaces_the_jobs_with_three_fresh_ones(VideoState from)
     {
         var video = In(from);
@@ -449,7 +439,6 @@ public sealed class VideoFixture
         VideoState.Ready => MoveOn(Working(VideoState.AudioDownloaded)),
         VideoState.Failed => After(GivenUp(VideoState.Submitted), video => video.Failed()),
         VideoState.Deleting => After(In(VideoState.Ready), video => video.Deleting(_clock)),
-        VideoState.Deleted => After(Working(VideoState.Deleting), video => video.Deleted()),
         _ => throw new ArgumentOutOfRangeException(nameof(state)),
     };
 

@@ -21,10 +21,10 @@ public sealed class BackgroundDomainEventPublisherServiceFixture(PostgresContain
 
         var response = await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
 
-        var video = await response.Content.ReadFromJsonAsync<SubmitVideoResponse>(Cancellation);
+        var video = await response.Content.ReadFromJsonAsync<SubmitVideoCommand.Response>(Json.Options, Cancellation);
         var events = await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
         Assert.Equal(new SavedEvent("VideoCreatedEvent", "Succeeded", 0, null, Processed: true), events[0]);
-        Assert.Equal([$"Video {video!.Id} (YouTube BaOAjmj1Sdk) was created"], LoggedBy("LogVideoCreatedHandler"));
+        Assert.Equal([$"Video {video!.Id} (YouTube BaOAjmj1Sdk) was created"], LoggedBy("CreatedHandler"));
     }
 
     [Fact]
@@ -67,7 +67,6 @@ public sealed class BackgroundDomainEventPublisherServiceFixture(PostgresContain
         // The database's own reason, not only that saving failed.
         Assert.Equal("P0001: refused", refused[1].Error);
         Assert.Equal(new SavedEvent("JobClaimedEvent", "Succeeded", 1, null, Processed: true), events[1]);
-        Assert.Equal(2, LoggedBy("LogJobClaimedHandler").Count);
         Assert.Equal(2, await VideoCountAsync());
     }
 

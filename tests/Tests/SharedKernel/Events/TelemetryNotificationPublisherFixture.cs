@@ -22,7 +22,7 @@ public sealed class TelemetryNotificationPublisherFixture(PostgresContainer post
 
         await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
 
-        var span = Assert.Single(HandlerSpans("LogVideoCreatedHandler"));
+        var span = Assert.Single(HandlerSpans("CreatedHandler"));
         Assert.Equal(id.Value, span.GetTagItem("videomatic.video.id"));
         Assert.Equal("BaOAjmj1Sdk", span.GetTagItem("videomatic.video.provider_id"));
         Assert.Equal(ActivityStatusCode.Unset, span.Status);

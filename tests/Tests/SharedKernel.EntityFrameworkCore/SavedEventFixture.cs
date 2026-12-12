@@ -24,7 +24,7 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
     }
 
     [Fact]
-    public async Task A_deleted_videos_event_is_saved_with_which_video_it_was_and_where_its_note_was()
+    public async Task A_deleted_videos_event_is_saved_as_its_row_goes_with_which_video_it_was_and_where_its_note_was()
     {
         var id = await AddAsync(Video.Create(ProviderId, _clock));
         await ChangeAsync(id, video =>
@@ -34,12 +34,13 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
             video.Deleting(_clock);
         });
 
-        await ChangeAsync(id, video =>
+        await FinishDeleteAsync(id, video =>
         {
             video.JobClaimed(JobKind.Delete, _clock);
             video.Deleted();
         });
 
+        Assert.Null(await FindAsync(id));
         var deleted = (await SavedEventsAsync()).Single(saved => saved.Type == "VideoDeletedEvent").Data;
         Assert.Equal(
             $$$"""

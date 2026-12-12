@@ -1,25 +1,25 @@
+using System.Net;
+
 namespace Videomatic.Cli.Videos;
 
-/// <summary>Asks the app for the Videos, which are then read as they arrive.</summary>
+/// <summary>Asks the app for the Videos and turns its answer back into the query's result.</summary>
 internal sealed class ListVideosOverHttpHandler(AppClient app)
-    : IQueryHandler<ListVideosQuery, IAsyncEnumerable<VideoListItem>>
+    : IQueryHandler<ListVideosQuery, Result<IReadOnlyList<ListVideosQuery.Item>>>
 {
     private readonly AppClient _app = app ?? throw new ArgumentNullException(nameof(app));
 
-    public async Task<IAsyncEnumerable<VideoListItem>> Handle(
+    public async Task<Result<IReadOnlyList<ListVideosQuery.Item>>> Handle(
         ListVideosQuery query, CancellationToken cancellationToken)
     {
-        var path = query.AddressOrId is null ? VideoRoutes.Videos : VideoRoutes.Named(query.AddressOrId);
-        var request = new HttpRequestMessage(HttpMethod.Get, path);
-        var response = await _app.Send(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        if (response.IsSuccessStatusCode)
+        using var response = await _app.Send(new HttpRequestMessage(HttpMethod.Get, VideoRoutes.Videos), cancellationToken);
+        return response.StatusCode switch
         {
-            return _app.ReadMany<VideoListItem>(response, cancellationToken);
-        }
-
-        using (response)
-        {
-            throw new CommandFailedException(await _app.ReadRefusal(response, cancellationToken));
-        }
+            HttpStatusCode.BadRequest => Result.Invalid(
+                new ValidationError(await _app.ReadRefusal(response, cancellationToken))),
+            HttpStatusCode.NotFound => Result.NotFound(await _app.ReadRefusal(response, cancellationToken)),
+            HttpStatusCode.Conflict => Result.Conflict(await _app.ReadRefusal(response, cancellationToken)),
+            _ => Result.Success<IReadOnlyList<ListVideosQuery.Item>>(
+                await _app.Read<ListVideosQuery.Item[]>(response, cancellationToken)),
+        };
     }
 }

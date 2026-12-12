@@ -1,6 +1,8 @@
 # General rules
 
-These hold for every type. Each kind of type also has its own guide:
+These hold for **every** type. Each kind of type also has its own guide, and this page says where to find it.
+
+## The guides
 
 | Domain | Application | Infrastructure |
 |---|---|---|
@@ -11,6 +13,19 @@ These hold for every type. Each kind of type also has its own guide:
 | [Domain events](domain-events.md) | [Integration events](integration-events.md) | |
 | | [Integration event handlers](integration-event-handlers.md) | |
 
+Two more hold across the layers: [failures](failures.md) and [telemetry](telemetry.md). Tips and designs that no one guide owns are in [ideas](ideas.md). Where the code still differs from the guides is in [refactoring](refactoring.md).
+
+## How a request flows
+
+Submitting a video shows how the kinds fit together:
+
+1. The `Api` or the command line sends a **command**. Its Validator checks the input. See [commands](commands.md).
+2. Its Handler asks a **specification** whether the `Video` is known, creates the `Video` **aggregate**, and saves it. See [aggregates](aggregates.md).
+3. The `Video` registered a **domain event**, saved in the same transaction. See [domain events](domain-events.md).
+4. The `Worker` reads the saved event and runs its **handlers**, which do the rest of the work, such as fetching the details. See [domain event handlers](domain-event-handlers.md).
+
+Each step has one job, and none reaches past its neighbour.
+
 ## C#
 
 - One type per file. A nested `Validator` or `Handler` stays with its command or query.
@@ -19,41 +34,34 @@ These hold for every type. Each kind of type also has its own guide:
 - Primary constructors, with each dependency copied into a read-only field that refuses null, declared on one line:
 
   ```csharp
-  private readonly IRepository<Order> _orders = orders ?? throw new ArgumentNullException(nameof(orders));
+  private readonly IRepository<Video> _videos = videos ?? throw new ArgumentNullException(nameof(videos));
   ```
+
+  The guides leave these lines out of their examples, to keep them short.
 
 - A method that returns a task ends in `Async`. Names a library sets stay as they are, such as `Handle`, and `ISender.Send`, which mirrors it.
 - Pass the `CancellationToken` through every call.
 - Time comes from `TimeProvider`. A point in time is a `DateTimeOffset` in UTC.
-- Log through source-generated methods.
 - No magic strings or numbers.
 - An enumeration numbers its members from 0, leaving none out, and writes each number.
 - What is not meant to change is typed read-only, such as `IReadOnlyList<T>` or `IReadOnlyDictionary<TKey, TValue>`, its values too.
 - Private constants, static tables, properties and methods go below the public and internal members, so a class opens with what it does. Only a constructor that Entity Framework requires comes after them. A dependency's field, and the field behind a property, stay at the top or beside that property.
 - Use `[DebuggerDisplay]` to help debugging. Only [typed IDs](typed-ids.md) override `ToString()`.
 
-## Failures
+## Services
 
-- An expected failure is returned as a result, not thrown.
-- Two are thrown, and answered in one place. Handlers do not catch them.
-  - `DuplicateException`: saving what may be saved only once. Only the database can tell.
-  - `ValidationException`: a refused request whose response cannot carry a result.
-- `AppException`: an [event handler](domain-event-handlers.md#when-the-work-cannot-be-done) cannot do its work, so the event is published again.
-- `DomainException` means a rule of the domain was about to be broken, which is a mistake in the calling code.
-- An exception's message says what is wrong with what was given, such as "An Order cannot be created without an address, and none was given." A fact about the domain, such as "An Order needs an address.", leaves the reader to work the problem out.
-- A lookup in a command or query returns a result, not null.
-- Parsing that can fail is a `TryParse` on the [value object](value-objects.md), with `Parse` for text already validated.
+A **service** is an interface for one cohesive set of operations, such as `IVideoProvider` or `IVault`. Where it is implemented is a detail. When the implementation reaches outside the app, the interface may be called a *port* and the implementation an *adapter*.
 
-## What every request needs
-
-- Tracing, validation and the transaction are pipeline behaviors, one for each concern. The span says who sent the request, how it ended and why it was refused.
-- Which IDs a span is about, the handler says, with one line as soon as it knows them, such as `Activity.Current.TagVideo(video)`. Messages carry nothing for telemetry, and the domain knows nothing of it.
-- A refusal's message never repeats what was sent, as it is recorded.
+- Its interface goes in the layer that calls it, `Application`, in the feature's `Services/` folder, with the values it returns, such as `VideoDetails`. Its implementation goes in `Infrastructure`.
+- A domain service holds a pure rule over several aggregates: it reaches nothing, as the handler loads and the domain service judges. It is rare, and Videomatic has none.
+- Handlers are not services. Nothing calls them through an interface: the mediator runs them.
+- **An aggregate never takes or calls a service.** A handler calls it and passes the result in.
 
 ## Names
 
 - Commands end in `Command`, queries in `Query`, domain events in `Event`, integration events in `IntegrationEvent`, specifications in `Specification`.
 - A name says what something represents. Avoid `Helper`, `Manager` and `Utility`.
+- Use the words of `GLOSSARY.md`, and none it lists under _Avoid_.
 
 ## Comments
 
@@ -63,17 +71,25 @@ These hold for every type. Each kind of type also has its own guide:
 
 ## Layout
 
-- One folder per aggregate:
+One folder per **feature**, in each project. A feature may hold several aggregates, each with its own file, and shares the folders below. For `Videos`:
 
-  ```
-  Domain/Orders/              Application/Orders/
-    Order.cs                    Commands/
-    Enumerations/               EventHandlers/
-    Events/                     IntegrationEvents/
-    ValueObjects/               Queries/
-                                Specifications/
-  ```
+```
+Domain/Videos/              Application/Videos/
+  Video.cs                    Commands/
+  Job.cs                      EventHandlers/
+  Enumerations/               IntegrationEvents/
+  Events/                     Queries/
+  ValueObjects/               Services/
+                              Specifications/
+```
 
+- `Services/` holds only the interfaces of services and the values they return. Background work is event handlers, in `EventHandlers/`.
 - Each project registers itself in a `DependencyInjection` class, with a method such as `AddApplication`.
 - Namespaces used throughout a project go in its `GlobalUsings.cs`.
 - The API and the command line stay thin: they send what `Application` declares and use its response types.
+
+### The `Worker`
+
+The `Worker` project, next to `Api` and started by the AppHost, runs all background work: the lanes of [event handlers](domain-event-handlers.md#lanes), the publisher of saved events, the removal of old ones and the Vault check. It is the design; the app still runs this work inside the `Api`.
+
+A failure in the `Worker`, such as on the graphics card, cannot take the API down, and while it is down the API still records everything.

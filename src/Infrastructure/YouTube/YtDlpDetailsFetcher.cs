@@ -13,11 +13,11 @@ namespace Videomatic.Infrastructure.YouTube;
 /// Asks YouTube about a video with the <c>yt-dlp</c> program. A video that is live, or not yet started, is
 /// answered with an invalid result; any failure of the program is an error saying what it said.
 /// </summary>
-internal sealed partial class YtDlpDetailsFetcher(IOptions<YtDlpOptions> options) : IVideoDetailsFetcher
+internal sealed partial class YtDlpDetailsFetcher(IOptions<YtDlpOptions> options) : IVideoProvider
 {
     private readonly IOptions<YtDlpOptions> _options = options ?? throw new ArgumentNullException(nameof(options));
 
-    public async Task<Result<VideoDetails>> FetchAsync(
+    public async Task<Result<VideoDetails>> FetchDetailsAsync(
         ProviderVideoId providerVideoId, CancellationToken cancellationToken)
     {
         var start = new ProcessStartInfo(_options.Value.Path)

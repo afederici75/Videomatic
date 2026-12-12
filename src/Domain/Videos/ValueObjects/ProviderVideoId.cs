@@ -7,9 +7,8 @@ namespace Videomatic.Domain.Videos.ValueObjects;
 /// What makes two submissions the same Video: the Provider and the Provider's own ID. It is never the
 /// key, which the database assigns. It reads what a person pastes, so that no client has to.
 /// </summary>
-public sealed partial record ProviderVideoId(Provider Provider, string Value)
+public sealed partial record ProviderVideoId
 {
-    private const char Separator = ':';
     private const string ShortHost = "youtu.be";
     private const string WatchPath = "watch";
     private const string WatchIdPrefix = "v=";
@@ -36,6 +35,16 @@ public sealed partial record ProviderVideoId(Provider Provider, string Value)
     // The first part of a path whose second part is the ID.
     private static readonly HashSet<string> IdPaths = ["shorts", "live", "embed", "v"];
 
+    public ProviderVideoId(Provider provider, string value)
+    {
+        Provider = provider;
+        Value = value;
+    }
+
+    public Provider Provider { get; }
+
+    public string Value { get; }
+
     public string ProviderName => Provider.ToString().ToLowerInvariant();
 
     /// <summary>Reads a YouTube ID, or any address of a YouTube video.</summary>
@@ -49,15 +58,13 @@ public sealed partial record ProviderVideoId(Provider Provider, string Value)
     }
 
     /// <summary>As <see cref="TryParse"/>, for text already known to name a video.</summary>
-    /// <exception cref="FormatException">It does not.</exception>
+    /// <exception cref="DomainException">It does not.</exception>
     public static ProviderVideoId Parse(string? text) => TryParse(text, out var providerVideoId)
         ? providerVideoId
-        : throw new FormatException("The text names no video.");
+        : throw new DomainException("The text given names no video.");
 
     /// <summary>The video's one address, the same whichever way the video was named.</summary>
     public string ToAddress() => WatchAddress + Value;
-
-    public override string ToString() => $"{ProviderName}{Separator}{Value}";
 
     private static bool IsId(string text) => IdShape().IsMatch(text) && !NotIds.Contains(text);
 

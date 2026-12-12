@@ -18,9 +18,6 @@ public enum VideoState
     /// <summary>The Import stopped on its own because a Job gave up.</summary>
     Failed = 4,
 
-    /// <summary>The Delete is still under way.</summary>
+    /// <summary>The Delete is still under way. Once it has finished, the Video is removed.</summary>
     Deleting = 5,
-
-    /// <summary>The Delete has finished. Only that fact is remembered.</summary>
-    Deleted = 6,
 }

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Ardalis.Result;
 using Videomatic.Application.Videos;
+using Videomatic.Application.Videos.Services;
 using Videomatic.Domain.Videos.ValueObjects;
 
 namespace Videomatic.Tests.Support;
@@ -9,7 +10,7 @@ namespace Videomatic.Tests.Support;
 /// Stands in for YouTube. Unless told otherwise it knows every video, each with a title naming its ID.
 /// A test can queue up answers, which are given one at a time before that.
 /// </summary>
-public sealed class FakeProvider : IVideoDetailsFetcher
+public sealed class FakeProvider : IVideoProvider
 {
     private readonly ConcurrentQueue<Func<CancellationToken, Task<Result<VideoDetails>>>> _next = new();
     private readonly ConcurrentQueue<string> _asked = new();
@@ -39,7 +40,7 @@ public sealed class FakeProvider : IVideoDetailsFetcher
         return held;
     }
 
-    public Task<Result<VideoDetails>> FetchAsync(ProviderVideoId providerVideoId, CancellationToken cancellationToken)
+    public Task<Result<VideoDetails>> FetchDetailsAsync(ProviderVideoId providerVideoId, CancellationToken cancellationToken)
     {
         _asked.Enqueue(providerVideoId.Value);
         return _next.TryDequeue(out var answer)

@@ -4,7 +4,7 @@ namespace Videomatic.Domain.Videos;
 
 /// <summary>One piece of work on a Video, and how the attempts at it have gone. Only its Video changes it.</summary>
 [DebuggerDisplay("{Kind} {State}")]
-public sealed class Job : Entity<JobId>, ITraceable
+public sealed class Job : Entity<JobId>
 {
     public JobKind Kind { get; private set; }
 
@@ -34,12 +34,6 @@ public sealed class Job : Entity<JobId>, ITraceable
     /// <summary>Why the last attempt failed.</summary>
     public string? LastError { get; private set; }
 
-    /// <summary>The span the Job was added in, which every attempt at it carries on from.</summary>
-    public string? TraceParent { get; private set; }
-
-    // Explicit, as only saving it may say.
-    void ITraceable.TrackTrace(string? traceParent) => TraceParent = traceParent;
-
     internal static Job Create(JobKind kind, DateTimeOffset now)
     {
         return new Job
@@ -51,7 +45,7 @@ public sealed class Job : Entity<JobId>, ITraceable
         };
     }
 
-    internal void BecameNext(DateTimeOffset now)
+    internal void ScheduleNext(DateTimeOffset now)
     {
         if (State != JobState.Waiting)
         {

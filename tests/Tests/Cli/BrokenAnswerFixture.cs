@@ -45,14 +45,10 @@ public sealed class BrokenAnswerFixture
             }),
             Cancellation);
         await using var services = Connect(app);
-        var videos = await services.GetRequiredService<ISender>().Send(new ListVideosQuery(), Cancellation);
 
-        var failure = await Assert.ThrowsAsync<CommandFailedException>(async () =>
-        {
-            await foreach (var _ in videos.WithCancellation(Cancellation))
-            {
-            }
-        });
+        var failure = await Assert.ThrowsAsync<CommandFailedException>(() => services
+            .GetRequiredService<ISender>()
+            .Send(new ListVideosQuery(), Cancellation));
 
         Assert.StartsWith("Cannot reach the app", failure.Message);
     }

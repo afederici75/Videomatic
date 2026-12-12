@@ -1,3 +1,4 @@
+using Videomatic.SharedKernel;
 using Videomatic.Domain.Videos.ValueObjects;
 
 namespace Videomatic.Tests.Domain.Videos;
@@ -7,7 +8,7 @@ public sealed class ProviderVideoIdFixture
     [Fact]
     public void Parsing_what_names_no_video_throws()
     {
-        Assert.Throws<FormatException>(() => ProviderVideoId.Parse("nonsense"));
+        Assert.Throws<DomainException>(() => ProviderVideoId.Parse("nonsense"));
     }
 
     [Fact]

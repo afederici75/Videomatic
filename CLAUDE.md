@@ -9,8 +9,9 @@ Before writing or changing a type, read [`docs/coding/general.md`](docs/coding/g
 - Domain: [aggregates](docs/coding/aggregates.md), [entities](docs/coding/entities.md), [value objects](docs/coding/value-objects.md), [typed IDs](docs/coding/typed-ids.md), [domain events](docs/coding/domain-events.md)
 - Application: [commands](docs/coding/commands.md), [queries](docs/coding/queries.md), [specifications](docs/coding/specifications.md), [domain event handlers](docs/coding/domain-event-handlers.md), [integration events](docs/coding/integration-events.md), [integration event handlers](docs/coding/integration-event-handlers.md)
 - Infrastructure: [persistence](docs/coding/persistence.md)
+- Across layers: [failures](docs/coding/failures.md), [telemetry](docs/coding/telemetry.md)
 
-New and changed code follows the guides; some older code does not yet. Their examples are about orders, not this project.
+New and changed code follows the guides. Some older code does not yet: [`docs/coding/refactoring.md`](docs/coding/refactoring.md) lists it.
 
 ## How we build
 

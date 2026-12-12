@@ -79,7 +79,7 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         var request = Assert.Single(Traces.Spans, IsRequest);
         var command = Assert.Single(Traces.Spans, span => span.OperationName == "SubmitVideoCommand");
         var publishing = Assert.Single(Traces.Spans, IsPublishing);
-        var handler = Assert.Single(Traces.Spans, span => span.OperationName == "LogVideoCreatedHandler");
+        var handler = Assert.Single(Traces.Spans, span => span.OperationName == "CreatedHandler");
         Assert.Equal(request.SpanId, command.ParentSpanId);
         Assert.Equal(command.SpanId, publishing.ParentSpanId);
         Assert.Equal(publishing.SpanId, handler.ParentSpanId);

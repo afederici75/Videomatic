@@ -4,6 +4,7 @@ global using Ardalis.Specification;
 global using FluentValidation;
 global using Microsoft.Extensions.Logging;
 global using Videomatic.Application.Videos;
+global using Videomatic.Application.Videos.Services;
 global using Videomatic.Domain.Videos;
 global using Videomatic.Domain.Videos.Enumerations;
 global using Videomatic.Domain.Videos.Events;

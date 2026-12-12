@@ -10,7 +10,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
 
     public VideoState State { get; private set; }
 
-    /// <summary>Where the Video note is, once the Video has one to lose. A Deleted Video keeps where it was.</summary>
+    /// <summary>Where the Video note is, once the Video has one to lose. A Deleting Video keeps it, to remove the note.</summary>
     public NoteLocation? NoteLocation { get; private set; }
 
     /// <summary>Why the Import failed.</summary>
@@ -18,7 +18,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
 
     private readonly List<Job> _jobs = [];
 
-    /// <summary>The work on the Video, at most one Job of each kind. A Deleted Video has none.</summary>
+    /// <summary>The work on the Video, at most one Job of each kind.</summary>
     public IReadOnlyList<Job> Jobs => _jobs.AsReadOnly();
 
     /// <exception cref="DomainException">The Provider's ID is missing.</exception>
@@ -62,11 +62,12 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         }
 
         var now = timeProvider.GetUtcNow();
-        var job = RunningJob(JobKind.Details);
+        var details = GetJob(JobKind.Details);
+        details.MustBeRunning();
         ChangeState(VideoState.DetailsFetched);
         NoteLocation = noteLocation;
-        job.Succeeded(now);
-        JobOfKind(JobKind.Download).BecameNext(now);
+        details.Succeeded(now);
+        GetJob(JobKind.Download).ScheduleNext(now);
         RegisterDomainEvent(new VideoDetailsFetchedEvent(Id, ProviderVideoId));
     }
 
@@ -75,10 +76,11 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     public void AudioDownloaded(TimeProvider timeProvider)
     {
         var now = timeProvider.GetUtcNow();
-        var job = RunningJob(JobKind.Download);
+        var download = GetJob(JobKind.Download);
+        download.MustBeRunning();
         ChangeState(VideoState.AudioDownloaded);
-        job.Succeeded(now);
-        JobOfKind(JobKind.Transcription).BecameNext(now);
+        download.Succeeded(now);
+        GetJob(JobKind.Transcription).ScheduleNext(now);
         RegisterDomainEvent(new AudioDownloadedEvent(Id, ProviderVideoId));
     }
 
@@ -87,9 +89,10 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     public void Transcribed(TimeProvider timeProvider)
     {
         var now = timeProvider.GetUtcNow();
-        var job = RunningJob(JobKind.Transcription);
+        var transcription = GetJob(JobKind.Transcription);
+        transcription.MustBeRunning();
         ChangeState(VideoState.Ready);
-        job.Succeeded(now);
+        transcription.Succeeded(now);
         RegisterDomainEvent(new VideoTranscribedEvent(Id, ProviderVideoId));
     }
 
@@ -107,7 +110,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     }
 
     /// <summary>A Delete is under way. The note location stays, as the Delete has the note to remove.</summary>
-    /// <exception cref="DomainException">The Video is already Deleting or Deleted.</exception>
+    /// <exception cref="DomainException">The Video is already Deleting.</exception>
     public void Deleting(TimeProvider timeProvider)
     {
         var now = timeProvider.GetUtcNow();
@@ -118,12 +121,14 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         RegisterDomainEvent(new VideoDeletingEvent(Id, ProviderVideoId));
     }
 
-    /// <summary>The Delete has finished.</summary>
+    /// <summary>
+    /// The Delete has finished, so the Video is removed in the same save, its Jobs with it. It moves to no state,
+    /// as nothing of it is kept: submitting it again imports it as a new Video.
+    /// </summary>
     /// <exception cref="DomainException">The delete Job is not Running.</exception>
     public void Deleted()
     {
-        RunningJob(JobKind.Delete);
-        ChangeState(VideoState.Deleted);
+        GetJob(JobKind.Delete).MustBeRunning();
         _jobs.Clear();
         RegisterDomainEvent(new VideoDeletedEvent(Id, ProviderVideoId, NoteLocation));
     }
@@ -133,7 +138,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     public void JobClaimed(JobKind kind, TimeProvider timeProvider)
     {
         var now = timeProvider.GetUtcNow();
-        var job = JobOfKind(kind);
+        var job = GetJob(kind);
         if (!ClaimableIn.TryGetValue(State, out var claimable) || claimable != kind)
         {
             throw new DomainException($"The {kind} Job given cannot be claimed while the Video is {State}.");
@@ -146,18 +151,18 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     /// <summary>The worker is still at it. It files no event.</summary>
     /// <exception cref="DomainException">The Job is not Running.</exception>
     public void JobLeaseRenewed(JobKind kind, TimeProvider timeProvider) =>
-        JobOfKind(kind).LeaseRenewed(timeProvider.GetUtcNow());
+        GetJob(kind).LeaseRenewed(timeProvider.GetUtcNow());
 
     /// <summary>How far the attempt has got. It files no event.</summary>
     /// <exception cref="DomainException">The progress is missing, or the Job is not Running.</exception>
     public void JobProgressReported(JobKind kind, JobProgress progress) =>
-        JobOfKind(kind).ProgressReported(progress);
+        GetJob(kind).ProgressReported(progress);
 
     /// <summary>The attempt failed. The Job waits for another, or gives up if this was the last.</summary>
     /// <exception cref="DomainException">The error is missing, or the Job is not Running.</exception>
     public void JobAttemptFailed(JobKind kind, string error, TimeProvider timeProvider)
     {
-        var job = JobOfKind(kind);
+        var job = GetJob(kind);
         job.AttemptFailed(error, timeProvider.GetUtcNow());
         // A Job that gave up files only that.
         RegisterDomainEvent(job.State == JobState.Failed
@@ -169,7 +174,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     /// <exception cref="DomainException">The error is missing, or the Job is not Running or is the Delete.</exception>
     public void JobGaveUp(JobKind kind, string error, TimeProvider timeProvider)
     {
-        var job = JobOfKind(kind);
+        var job = GetJob(kind);
         job.GaveUp(error, timeProvider.GetUtcNow());
         RegisterDomainEvent(new JobGaveUpEvent(Id, ProviderVideoId, job.Id));
     }
@@ -181,7 +186,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     /// <exception cref="DomainException">The Job is not Running.</exception>
     public void JobReleased(JobKind kind, string? message, TimeProvider timeProvider)
     {
-        var job = JobOfKind(kind);
+        var job = GetJob(kind);
         job.Released(message, timeProvider.GetUtcNow());
         RegisterDomainEvent(new JobReleasedEvent(Id, ProviderVideoId, job.Id));
     }
@@ -210,7 +215,6 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
                 VideoState.AudioDownloaded,
                 VideoState.Ready,
                 VideoState.Failed,
-                VideoState.Deleted,
             ],
             [VideoState.DetailsFetched] = [VideoState.Submitted],
             [VideoState.AudioDownloaded] = [VideoState.DetailsFetched],
@@ -224,7 +228,6 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
                 VideoState.Ready,
                 VideoState.Failed,
             ],
-            [VideoState.Deleted] = [VideoState.Deleting],
         };
 
     private void ChangeState(VideoState target)
@@ -237,16 +240,8 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         State = target;
     }
 
-    private Job JobOfKind(JobKind kind) => _jobs.SingleOrDefault(job => job.Kind == kind)
+    private Job GetJob(JobKind kind) => _jobs.SingleOrDefault(job => job.Kind == kind)
         ?? throw new DomainException($"The Video has no {kind} Job, which is the one given.");
-
-    // The change about to be made is the result of that Job's attempt.
-    private Job RunningJob(JobKind kind)
-    {
-        var job = JobOfKind(kind);
-        job.MustBeRunning();
-        return job;
-    }
 
     private void StopUnfinishedJobs()
     {

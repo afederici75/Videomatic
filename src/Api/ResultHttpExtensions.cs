@@ -10,6 +10,7 @@ internal static class ResultHttpExtensions
     public static HttpResult ToHttpResult<T>(this Result<T> result) => result.Status switch
     {
         ResultStatus.Invalid => Results.Problem(result.RefusalMessage(), statusCode: StatusCodes.Status400BadRequest),
+        ResultStatus.NotFound => Results.Problem(result.RefusalMessage(), statusCode: StatusCodes.Status404NotFound),
         ResultStatus.Conflict => Results.Problem(result.RefusalMessage(), statusCode: StatusCodes.Status409Conflict),
         _ => result.ToMinimalApiResult(),
     };

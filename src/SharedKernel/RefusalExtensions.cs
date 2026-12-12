@@ -1,5 +1,3 @@
-using FluentValidation;
-
 namespace Videomatic.SharedKernel;
 
 public static class RefusalExtensions
@@ -12,7 +10,6 @@ public static class RefusalExtensions
     {
         (var refused, outcome) = exception switch
         {
-            ValidationException => (true, ResultStatus.Invalid),
             DuplicateException => (true, ResultStatus.Conflict),
             _ => (false, ResultStatus.Error),
         };

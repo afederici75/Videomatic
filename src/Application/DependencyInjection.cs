@@ -22,11 +22,4 @@ public static class DependencyInjection
         services.AddUnitOfWorkBehavior();
         return services;
     }
-
-    /// <summary>
-    /// Runs the Jobs in the background. Only the program that is to do that work adds it, along with the
-    /// repositories and the Vault.
-    /// </summary>
-    public static IServiceCollection AddJobWorker(this IServiceCollection services) =>
-        services.AddHostedService<DetailsJobWorker>();
 }
