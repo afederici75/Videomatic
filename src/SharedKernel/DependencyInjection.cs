@@ -3,6 +3,7 @@ using System.Security.Claims;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Videomatic.SharedKernel.Behaviors.Tracing;
 using Videomatic.SharedKernel.Behaviors.UnitOfWork;
 using Videomatic.SharedKernel.Behaviors.Validation;
@@ -35,17 +36,22 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Publishes the saved events in the background, and removes the published ones once they are old. Only
-    /// the program that is to run their handlers adds it, along with an outbox that reads and removes them,
-    /// MediatR and the tracing behavior.
+    /// Publishes the saved events of a lane in the background, one at a time. Only the program that is to run
+    /// their handlers adds it, along with an outbox that reads them, MediatR and the tracing behavior. A lane is
+    /// added for every event type, as each belongs to exactly one.
     /// </summary>
-    public static IServiceCollection AddOutboxPublisher(this IServiceCollection services)
+    public static IServiceCollection AddEventLane(this IServiceCollection services, EventLane lane)
     {
-        return services
-            .AddScoped<IDomainEventPublisher, MediatrDomainEventPublisher>()
-            .AddHostedService<BackgroundDomainEventPublisherService>()
-            .AddHostedService<PublishedDomainEventRemovalService>();
+        ArgumentNullException.ThrowIfNull(lane);
+        services.TryAddSingleton(new EventLaneOptions());
+        services.TryAddScoped<IDomainEventPublisher, MediatrDomainEventPublisher>();
+        return services.AddSingleton<IHostedService>(provider =>
+            ActivatorUtilities.CreateInstance<DomainEventLaneService>(provider, lane));
     }
+
+    /// <summary>Removes the published events once they are old. The program that adds the lanes adds it too.</summary>
+    public static IServiceCollection AddPublishedEventRemoval(this IServiceCollection services) =>
+        services.AddHostedService<PublishedDomainEventRemovalService>();
 
     public static IServiceCollection AddTracingBehavior(this IServiceCollection services, ActivitySource source) =>
         services

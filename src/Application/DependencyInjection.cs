@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 
+using Videomatic.Application.Videos.EventHandlers;
+
 namespace Videomatic.Application;
 
 public static class DependencyInjection
@@ -20,6 +22,7 @@ public static class DependencyInjection
         services.AddValidationBehavior([ApplicationAssembly.Instance]);
         // Last, so that the transaction holds only the handler's work.
         services.AddUnitOfWorkBehavior();
+        services.AddScoped<IHandlingLease, VideoJobLease>();
         return services;
     }
 }

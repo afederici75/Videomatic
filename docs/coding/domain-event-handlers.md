@@ -33,7 +33,7 @@ It follows the same steps each time:
 3. Ask the aggregate to change, by one of its methods.
 4. Save it.
 
-The handlers and lanes below are the design of the `Worker`. Today only the logging handlers exist.
+The handlers and lanes below run in the `Worker`. Today the network lane and `FetchDetailsHandler` exist, and the quick lane; the graphics lane comes with transcription.
 
 ## Shape
 
@@ -62,7 +62,8 @@ Handlers run in the `Worker` process, which reads saved events in three lanes. E
 | Network | `VideoCreatedEvent`, `VideoDetailsFetchedEvent` | details, download |
 | Graphics | `AudioDownloadedEvent`, Hook runs | transcription, Hooks |
 
-- An event type belongs to **exactly one lane**, or it would be handled twice.
+- An event type belongs to **exactly one lane**, or it would be handled twice. So the quick lane takes **every event type that no slow lane names**: a new event is quick unless a slow lane is given its type.
+- In a quick lane a handler's saves and the mark that its event is published are kept together or not at all. In a slow lane each save is kept at once, as a claim must be before the work starts, and the event is marked once its handler has returned.
 - The lane is chosen in the `Worker`'s set-up, by event type. A handler does not say which lane it runs in.
 
 ### How a lane reads

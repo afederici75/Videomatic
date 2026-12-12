@@ -19,7 +19,8 @@ internal sealed class DatabaseDomainEventQueue<TDbContext>(
     private readonly NpgsqlDataSource _dataSource = dataSource ?? throw new ArgumentNullException(nameof(dataSource));
     private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
 
-    public async IAsyncEnumerable<OutboxMessage> ReadAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<OutboxMessage> ReadAsync(
+        EventLane lane, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         // A connection of its own, as one that waits for a notification can do nothing else. Listening comes
         // before the first look, so that a save in between is heard.
@@ -32,7 +33,7 @@ internal sealed class DatabaseDomainEventQueue<TDbContext>(
 
         while (true)
         {
-            var claimed = await ClaimAsync(cancellationToken);
+            var claimed = await ClaimAsync(lane, cancellationToken);
             if (claimed is not null)
             {
                 yield return claimed;
@@ -40,7 +41,7 @@ internal sealed class DatabaseDomainEventQueue<TDbContext>(
             }
 
             // A notification heard while handling an event is still there, so the wait ends at once.
-            using var due = await DueTimerAsync(cancellationToken);
+            using var due = await DueTimerAsync(lane, cancellationToken);
             using var wake = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, due.Token);
             try
             {
@@ -51,6 +52,15 @@ internal sealed class DatabaseDomainEventQueue<TDbContext>(
                 // The earliest row came due.
             }
         }
+    }
+
+    public async Task RenewAsync(OutboxMessage message, CancellationToken cancellationToken)
+    {
+        var until = _timeProvider.GetUtcNow() + Lease;
+        await _database.Set<OutboxMessage>()
+            .Where(saved => saved.Id == message.Id)
+            .ExecuteUpdateAsync(
+                update => update.SetProperty(saved => saved.ClaimedUntil, until), cancellationToken);
     }
 
     public async Task SaveAsync(OutboxMessage message, CancellationToken cancellationToken)
@@ -68,7 +78,7 @@ internal sealed class DatabaseDomainEventQueue<TDbContext>(
     private static readonly string[] Unfinished =
         [nameof(OutboxMessageStatus.Waiting), nameof(OutboxMessageStatus.Failed)];
 
-    private async Task<OutboxMessage?> ClaimAsync(CancellationToken cancellationToken)
+    private async Task<OutboxMessage?> ClaimAsync(EventLane lane, CancellationToken cancellationToken)
     {
         var now = _timeProvider.GetUtcNow();
         // Untracked, so that a row that has been handled is not kept in memory.
@@ -79,21 +89,24 @@ internal sealed class DatabaseDomainEventQueue<TDbContext>(
                 WHERE "Id" = (
                     SELECT "Id" FROM "{{OutboxMessageConfiguration.TableName}}"
                     WHERE "Status" = ANY({1}) AND "DueOn" <= {2} AND ("ClaimedUntil" IS NULL OR "ClaimedUntil" <= {2})
+                        AND ("Type" = ANY({3})) = {4}
                     ORDER BY "Id" FOR UPDATE SKIP LOCKED LIMIT 1)
                 RETURNING *
                 """,
-                now + Lease, Unfinished, now)
+                now + Lease, Unfinished, now, lane.EventTypes.ToArray(), !lane.TakesOthers)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
         return claimed.SingleOrDefault();
     }
 
     // Rings when the earliest row that is not due now comes due or its hold runs out. Never, if none will.
-    private async Task<CancellationTokenSource> DueTimerAsync(CancellationToken cancellationToken)
+    private async Task<CancellationTokenSource> DueTimerAsync(EventLane lane, CancellationToken cancellationToken)
     {
+        var types = lane.EventTypes.ToArray();
         var next = await _database.Set<OutboxMessage>()
             .Where(message => message.Status == OutboxMessageStatus.Waiting
                 || message.Status == OutboxMessageStatus.Failed)
+            .Where(message => types.Contains(message.Type) == !lane.TakesOthers)
             .Select(message => (DateTimeOffset?)(message.ClaimedUntil > message.DueOn
                 ? message.ClaimedUntil
                 : message.DueOn))

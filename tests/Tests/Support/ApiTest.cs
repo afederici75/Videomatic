@@ -14,10 +14,14 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     private readonly TemporaryFolder _config = new();
     private string? _connectionString;
     private RunningApp? _app;
+    private RunningWorker? _worker;
 
     protected static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     protected RunningApp App => _app!;
+
+    /// <summary>The Worker, if the test has one.</summary>
+    protected RunningWorker Worker => _worker!;
 
     protected string ConfigPath => _config.Path;
 
@@ -48,25 +52,33 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
         Assert.True(note.IsSuccess, string.Join(' ', note.Errors));
     }
 
-    public ValueTask InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _connectionString = _postgres.NewDatabaseConnectionString();
-        _app = Start();
-        return ValueTask.CompletedTask;
+        await StartAsync();
     }
 
-    /// <summary>Stops the app and starts it again over the same config folder and database.</summary>
+    /// <summary>Stops the app and its Worker and starts them again over the same config folder and database.</summary>
     protected async Task RestartApp()
     {
-        await App.DisposeAsync();
-        _app = Start();
+        await StopAsync();
+        await StartAsync();
     }
 
     /// <summary>
-    /// Whether the app publishes the saved events. A test that reads them itself says no, so that the app
-    /// does not take them first.
+    /// Whether the Worker runs beside the app, publishing the saved events to their handlers. A test that reads
+    /// them itself says no, so that the Worker does not take them first.
     /// </summary>
-    protected virtual bool PublishesEvents => true;
+    protected virtual bool RunsWorker => true;
+
+    /// <summary>
+    /// Whether the Worker fetches the details of a created Video. Most tests leave it, so that they see only what
+    /// they set up, and a Video stays as it was created.
+    /// </summary>
+    protected virtual bool FetchesDetails => false;
+
+    /// <summary>How often the Worker renews the lease of a slow handler's work.</summary>
+    protected virtual TimeSpan? RenewalInterval => null;
 
     /// <summary>What a test adds to the app, such as an event handler that misbehaves.</summary>
     protected virtual void Register(IServiceCollection services)
@@ -114,30 +126,39 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
 
     public virtual async ValueTask DisposeAsync()
     {
-        if (_app is not null)
-        {
-            await _app.DisposeAsync();
-        }
+        await StopAsync();
 
         _config.Dispose();
         Vault.Dispose();
         GC.SuppressFinalize(this);
     }
 
-    private void RegisterForTest(IServiceCollection services)
+    private async Task StopAsync()
     {
-        if (!PublishesEvents)
+        // The Worker first, as it may still be saving what it did for the app.
+        if (_worker is not null)
         {
-            var publisher = services.Single(descriptor => descriptor.ImplementationType?.Name == PublisherName);
-            services.Remove(publisher);
+            await _worker.DisposeAsync();
+            _worker = null;
         }
 
-        Register(services);
+        if (_app is not null)
+        {
+            await _app.DisposeAsync();
+            _app = null;
+        }
     }
 
-    private const string PublisherName = "BackgroundDomainEventPublisherService";
-
-    private RunningApp Start() => RunningApp.Start(
-        ConnectionString, _config, Vault.Path, Logs, Traces, RegisterForTest, youTube: YouTube,
-        ytDlpPath: YtDlpPath);
+    // The app first: the Worker's migrations are the app's.
+    private async Task StartAsync()
+    {
+        _app = RunningApp.Start(
+            ConnectionString, _config, Vault.Path, Logs, Traces, Register, youTube: YouTube, ytDlpPath: YtDlpPath);
+        if (RunsWorker)
+        {
+            _worker = await RunningWorker.StartAsync(
+                ConnectionString, _config, Vault.Path, Logs, Traces, Register, youTube: YouTube,
+                ytDlpPath: YtDlpPath, renewalInterval: RenewalInterval, fetchesDetails: FetchesDetails);
+        }
+    }
 }

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using Videomatic.Api.Authentication;
 using Videomatic.Api.UserContext;
+using Videomatic.Infrastructure.Configuration;
 
 namespace Videomatic.Api;
 

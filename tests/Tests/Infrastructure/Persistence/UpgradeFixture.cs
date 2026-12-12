@@ -117,7 +117,9 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
         using var config = new TemporaryFolder();
         using var vault = new TestVault();
         var logs = new RecordedLogs();
-        await using var app = RunningApp.Start(connectionString, config, vault.Path, logs, new RecordedTraces());
+        var traces = new RecordedTraces();
+        await using var app = RunningApp.Start(connectionString, config, vault.Path, logs, traces);
+        await using var worker = await RunningWorker.StartAsync(connectionString, config, vault.Path, logs, traces);
 
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         limit.CancelAfter(TimeSpan.FromSeconds(10));

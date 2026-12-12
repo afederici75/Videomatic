@@ -65,8 +65,6 @@ public sealed class RunningApp : IAsyncDisposable
                     services.Replace(ServiceDescriptor.Singleton<IVideoProvider>(youTube ?? new FakeProvider()));
                 }
 
-                // So that an event of a created Video has a handler to watch.
-                services.AddTransient<INotificationHandler<VideoCreatedEvent>, CreatedHandler>();
                 alsoRegister?.Invoke(services);
             }));
         factory.UseKestrel();

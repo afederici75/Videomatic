@@ -7,11 +7,14 @@ namespace Videomatic.SharedKernel.Events;
 public interface IDomainEventQueue
 {
     /// <summary>
-    /// The events that are due, oldest first, each held by the caller while it is handled. When none is due it
-    /// waits, for a save that makes one due or for the time the earliest comes due, and it ends only when the
-    /// token is cancelled. An event whose holder dies is handed out again once its hold has run out.
+    /// The events of the lane that are due, oldest first, each held by the caller while it is handled. When none
+    /// is due it waits, for a save that makes one due or for the time the earliest comes due, and it ends only
+    /// when the token is cancelled. An event whose holder dies is handed out again once its hold has run out.
     /// </summary>
-    IAsyncEnumerable<OutboxMessage> ReadAsync(CancellationToken cancellationToken);
+    IAsyncEnumerable<OutboxMessage> ReadAsync(EventLane lane, CancellationToken cancellationToken);
+
+    /// <summary>Holds an event for longer, as its handler is still at work.</summary>
+    Task RenewAsync(OutboxMessage message, CancellationToken cancellationToken);
 
     /// <summary>Saves how publishing an event went, in the unit of work around the call, if there is one.</summary>
     Task SaveAsync(OutboxMessage message, CancellationToken cancellationToken);

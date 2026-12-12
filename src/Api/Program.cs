@@ -12,8 +12,6 @@ builder.AddServiceDefaults();
 builder.AddApi();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
-// Here the saved events are published, their handlers run, and the old published ones are removed.
-builder.Services.AddOutboxPublisher();
 
 var app = builder.Build();
 

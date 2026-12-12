@@ -1,6 +1,7 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
 
-namespace Videomatic.Api;
+namespace Videomatic.Infrastructure.Configuration;
 
 public static class ConfigFolderConfigurationExtensions
 {
