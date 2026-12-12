@@ -8,7 +8,7 @@ The guides are the target. This lists where the code differs from them. Each ite
 
 ## Persistence
 
-- **Saved events become a queue.** A row gets a due time and a claim with a lease, and a save sends a `NOTIFY`. See [how a lane reads](domain-event-handlers.md#how-a-lane-reads). Built with the `Worker`.
+- **Saved events are a queue, but one reader takes them all.** A row has a due time and a claim with a lease, and a save sends a `NOTIFY`. What waits for the `Worker` is the choice of event types for each lane, so that `ReadAsync` takes the types of one lane, and the renewal of a claim while a slow step runs. See [how a lane reads](domain-event-handlers.md#how-a-lane-reads).
 
 ## Shared kernel
 

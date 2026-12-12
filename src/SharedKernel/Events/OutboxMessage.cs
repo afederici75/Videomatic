@@ -28,10 +28,22 @@ public sealed class OutboxMessage : Entity<OutboxMessageId>
     /// <summary>Why the last attempt failed. Null once the event is published.</summary>
     public string? Error { get; private set; }
 
+    /// <summary>
+    /// When the event may first be handled, or handled again after a failed attempt. A row that is Waiting or
+    /// Failed is read once this has passed.
+    /// </summary>
+    public DateTimeOffset DueOn { get; private set; }
+
+    /// <summary>
+    /// Until when a reader holds the event, so that no other takes it. Past, the reader is taken to have died
+    /// and the event is read again. Null when no one holds it.
+    /// </summary>
+    public DateTimeOffset? ClaimedUntil { get; private set; }
+
     /// <summary>When the event was published. Null until it is.</summary>
     public DateTimeOffset? ProcessedTimestamp { get; private set; }
 
-    public static OutboxMessage Create(IDomainEvent domainEvent)
+    public static OutboxMessage Create(IDomainEvent domainEvent, DateTimeOffset dueOn)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
         var type = domainEvent.GetType();
@@ -40,6 +52,7 @@ public sealed class OutboxMessage : Entity<OutboxMessageId>
             Type = type.Name,
             Data = JsonSerializer.Serialize(domainEvent, type, Json),
             TraceParent = Activity.Current?.Id,
+            DueOn = dueOn,
         };
     }
 
@@ -58,14 +71,20 @@ public sealed class OutboxMessage : Entity<OutboxMessageId>
         ArgumentNullException.ThrowIfNull(timeProvider);
         Status = OutboxMessageStatus.Succeeded;
         ProcessedTimestamp = timeProvider.GetUtcNow();
+        ClaimedUntil = null;
         Error = null;
     }
 
-    /// <summary>An attempt failed. The event waits for another, or is given up after the last.</summary>
-    internal void Fail(Exception exception, int maxAttempts)
+    /// <summary>
+    /// An attempt failed. The event waits for another, which is due at the given time, or is given up after
+    /// the last.
+    /// </summary>
+    internal void Fail(Exception exception, int maxAttempts, DateTimeOffset nextAttemptDueOn)
     {
         ArgumentNullException.ThrowIfNull(exception);
         AttemptCount++;
+        DueOn = nextAttemptDueOn;
+        ClaimedUntil = null;
         // The innermost, as the one around it may only say that something failed, such as a save.
         Error = exception.GetBaseException().Message;
         // The attempt may have marked it published before failing to save that.

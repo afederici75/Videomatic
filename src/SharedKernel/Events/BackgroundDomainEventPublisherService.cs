@@ -6,62 +6,66 @@ using Videomatic.SharedKernel.Behaviors.UnitOfWork;
 namespace Videomatic.SharedKernel.Events;
 
 /// <summary>
-/// Publishes the saved events: new ones as soon as they are committed, and at every check those left
-/// waiting or whose last attempt failed. An event is published at least once, and each attempt has a span
-/// in the trace the event was saved in.
+/// Publishes the saved events as they come due: new ones as soon as they are committed, and one whose
+/// attempt failed after a delay. An event is published at least once, and each attempt has a span in the
+/// trace the event was saved in.
 /// </summary>
 internal sealed class BackgroundDomainEventPublisherService(
     IServiceScopeFactory scopes,
-    DomainEventSignal signal,
     TimeProvider timeProvider,
     TracingBehaviorOptions tracing,
     ILogger<BackgroundDomainEventPublisherService> logger)
     : BackgroundService
 {
     private readonly IServiceScopeFactory _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
-    private readonly DomainEventSignal _signal = signal ?? throw new ArgumentNullException(nameof(signal));
     private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     private readonly TracingBehaviorOptions _tracing = tracing ?? throw new ArgumentNullException(nameof(tracing));
     private readonly ILogger<BackgroundDomainEventPublisherService> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // The first check is at once, for what was left waiting.
-        var nextCheck = _timeProvider.GetUtcNow();
         while (!stoppingToken.IsCancellationRequested)
         {
-            // Only a check tries a failed event again, so that new events cannot use up its attempts.
-            var checking = _timeProvider.GetUtcNow() >= nextCheck;
-            if (checking)
-            {
-                nextCheck = _timeProvider.GetUtcNow() + CheckInterval;
-            }
-
             try
             {
-                await PublishWaitingAsync(checking, stoppingToken);
+                await PublishDueAsync(stoppingToken);
             }
             catch (Exception exception) when (!exception.IsStoppingFor(stoppingToken))
             {
+                // Such as the database being away. What is saved is the record, so reading again loses nothing.
                 _logger.LogPublishingInterrupted(exception);
+                await WaitBeforeReadingAgainAsync(stoppingToken);
             }
+            catch (Exception exception) when (exception.IsStoppingFor(stoppingToken))
+            {
+                return;
+            }
+        }
+    }
 
-            var untilNextCheck = nextCheck - _timeProvider.GetUtcNow();
-            await _signal.WaitAsync(
-                untilNextCheck > TimeSpan.Zero ? untilNextCheck : TimeSpan.Zero, stoppingToken);
+    private async Task WaitBeforeReadingAgainAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await Task.Delay(RetryDelay, _timeProvider, stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Stopping: the loop ends.
         }
     }
 
     private const int MaxAttempts = 3;
 
     // Picked, not measured.
-    private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
 
-    private async Task PublishWaitingAsync(bool includeFailed, CancellationToken cancellationToken)
+    // Ends only when the app stops: the queue waits for what is saved next.
+    private async Task PublishDueAsync(CancellationToken cancellationToken)
     {
         await using var scope = _scopes.CreateAsyncScope();
-        var reader = scope.ServiceProvider.GetRequiredService<IDomainEventReader>();
-        await foreach (var message in reader.ReadEventsAsync(includeFailed, cancellationToken))
+        var queue = scope.ServiceProvider.GetRequiredService<IDomainEventQueue>();
+        await foreach (var message in queue.ReadAsync(cancellationToken))
         {
             await PublishAsync(message, cancellationToken);
         }
@@ -81,7 +85,7 @@ internal sealed class BackgroundDomainEventPublisherService(
         catch (Exception exception) when (!exception.IsStoppingFor(cancellationToken))
         {
             span.MarkFailed(exception);
-            message.Fail(exception, MaxAttempts);
+            message.Fail(exception, MaxAttempts, _timeProvider.GetUtcNow() + RetryDelay);
             // Logged before it is saved, so that the reason is on record even if saving it fails too.
             if (message.Status == OutboxMessageStatus.Dead)
             {
@@ -95,7 +99,7 @@ internal sealed class BackgroundDomainEventPublisherService(
 
             // A new scope, as the failed attempt's may still hold what was undone.
             await using var scope = _scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<IDomainEventReader>()
+            await scope.ServiceProvider.GetRequiredService<IDomainEventQueue>()
                 .SaveAsync(message, cancellationToken);
         }
     }
@@ -109,7 +113,7 @@ internal sealed class BackgroundDomainEventPublisherService(
         await scope.ServiceProvider.GetRequiredService<IDomainEventPublisher>()
             .PublishAsync(domainEvent, cancellationToken);
         message.Succeed(_timeProvider);
-        await scope.ServiceProvider.GetRequiredService<IDomainEventReader>()
+        await scope.ServiceProvider.GetRequiredService<IDomainEventQueue>()
             .SaveAsync(message, cancellationToken);
         transaction.Complete();
     }

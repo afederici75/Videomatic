@@ -112,10 +112,10 @@ public sealed class BackgroundDomainEventPublisherServiceFixture(PostgresContain
         // A name no event has, an event that has since gained a value, and no event at all.
         await RunSqlAsync(
             """
-            INSERT INTO "OutboxMessages" ("Type", "Data", "Status", "AttemptCount", "CreatedBy", "CreatedOn")
-            VALUES ('VideoRenamedEvent', '{"VideoId":1}', 'Waiting', 0, 'owner', now()),
-                   ('VideoCreatedEvent', '{}', 'Waiting', 0, 'owner', now()),
-                   ('VideoCreatedEvent', 'null', 'Waiting', 0, 'owner', now())
+            INSERT INTO "OutboxMessages" ("Type", "Data", "Status", "AttemptCount", "DueOn", "CreatedBy", "CreatedOn")
+            VALUES ('VideoRenamedEvent', '{"VideoId":1}', 'Waiting', 0, now(), 'owner', now()),
+                   ('VideoCreatedEvent', '{}', 'Waiting', 0, now(), 'owner', now()),
+                   ('VideoCreatedEvent', 'null', 'Waiting', 0, now(), 'owner', now())
             """);
 
         await AddAsync(NewVideo());
@@ -128,7 +128,7 @@ public sealed class BackgroundDomainEventPublisherServiceFixture(PostgresContain
     }
 
     [Fact]
-    public async Task Events_left_waiting_are_published_when_the_app_starts()
+    public async Task An_event_whose_attempt_failed_is_published_once_due_even_if_the_app_restarted_meanwhile()
     {
         await RefuseToMarkAsPublishedAsync();
         await AddAsync(NewVideo());
@@ -137,7 +137,8 @@ public sealed class BackgroundDomainEventPublisherServiceFixture(PostgresContain
 
         await RestartApp();
 
-        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }], within: TimeSpan.FromSeconds(3));
+        // The delay is part of the row, not of the app that was running.
+        await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }], within: TimeSpan.FromSeconds(8));
     }
 
     protected override void Register(IServiceCollection services)
