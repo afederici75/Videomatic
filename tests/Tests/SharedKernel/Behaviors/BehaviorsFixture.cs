@@ -117,15 +117,24 @@ public sealed class BehaviorsFixture(PostgresContainer postgres) : ApiTest(postg
         Assert.Equal(outcome, command.GetTagItem("outcome"));
     }
 
-    [Theory]
-    [InlineData("/videos")]
-    [InlineData("/health")]
-    public async Task Reading_leaves_no_trace(string path)
+    [Fact]
+    public async Task A_read_is_traced()
     {
         using var client = App.CreateClient(AccessToken);
         Traces.Clear();
 
-        var response = await client.GetAsync(path, Cancellation);
+        await client.GetAsync("/videos", Cancellation);
+
+        await Traces.WaitForAsync(spans => spans.Any(IsRequest));
+    }
+
+    [Fact]
+    public async Task A_health_check_leaves_no_trace()
+    {
+        using var client = App.CreateClient(AccessToken);
+        Traces.Clear();
+
+        var response = await client.GetAsync("/health", Cancellation);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Empty(Traces.Spans);

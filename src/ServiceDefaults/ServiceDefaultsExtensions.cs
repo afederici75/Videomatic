@@ -14,7 +14,7 @@ namespace Videomatic.ServiceDefaults;
 /// <summary>What every service of an Install reports to the dashboard.</summary>
 public static class ServiceDefaultsExtensions
 {
-    private const string HealthPath = "/health";
+    public const string HealthPath = "/health";
     private const string ExporterEndpointSetting = "OTEL_EXPORTER_OTLP_ENDPOINT";
 
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder)
@@ -30,11 +30,11 @@ public static class ServiceDefaultsExtensions
             .WithMetrics(metrics => metrics.AddAspNetCoreInstrumentation().AddRuntimeInstrumentation())
             .WithTracing(tracing => tracing
                 // A span under an untraced request must not be traced either. The development tools
-                // ask for every span to be kept, which would leave a read's database work behind.
+                // ask for every span to be kept, which would leave a health check's database work behind.
                 .SetSampler(new ParentBasedSampler(new AlwaysOnSampler()))
-                // Reads are asked for about once a second and would bury everything else.
+                // Health checks are asked for over and over and would bury everything else.
                 .AddAspNetCoreInstrumentation(options =>
-                    options.Filter = context => !HttpMethods.IsGet(context.Request.Method)));
+                    options.Filter = context => !context.Request.Path.StartsWithSegments(HealthPath)));
 
         if (!string.IsNullOrWhiteSpace(builder.Configuration[ExporterEndpointSetting]))
         {

@@ -4,7 +4,7 @@ namespace Videomatic.SharedKernel.Behaviors.Tracing;
 
 /// <summary>
 /// One span for each command, so that no handler starts its own: it says who sent the command, how it ended
-/// and why it was refused. Which IDs it is about, the handler adds. Queries leave no trace.
+/// and why it was refused. Which IDs it is about, the handler adds. Queries add no span of their own.
 /// </summary>
 public sealed class TracingBehavior<TRequest, TResponse>(TracingBehaviorOptions options, IUserContext userContext)
     : IPipelineBehavior<TRequest, TResponse>

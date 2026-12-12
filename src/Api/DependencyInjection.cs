@@ -61,6 +61,8 @@ public static class DependencyInjection
 
     public static WebApplication UseApi(this WebApplication app)
     {
+        // First, so that it sees the status the person gets.
+        app.UseMiddleware<RequestLogMiddleware>();
         app.UseExceptionHandler();
         app.UseMiddleware<RejectedRequestMiddleware>();
         app.UseAuthentication();

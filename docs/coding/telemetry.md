@@ -12,10 +12,10 @@ Each process has something that starts its first span:
 
 | Process | Starts the first span | Then |
 |---|---|---|
-| `Api` | ASP.NET Core, for each request that changes something | The tracing behavior's span for the command nests under it. A `GET` is not traced, even one that fails. |
+| `Api` | ASP.NET Core, for each request except a health check | The tracing behavior's span for the command nests under it. A query adds no span of its own. |
 | `Worker` (planned) | The event publisher, for each saved event it picks up | The handlers' spans nest under it. |
 
-A `GET` is left out because reads are asked for about once a second and would bury everything else. The filter decides when the request starts, before anyone knows how it will end, so a `GET` that fails leaves a log line and no trace. Its counts still reach the metrics.
+A health check is left out, as it is asked for over and over and would bury everything else. Reads (`GET`) are traced. Once progress is polled about once a second, they may have to be left out again.
 
 Nothing is traced that a person did not ask for, apart from the events that follow what they asked. The `Worker` has no request, so its spans continue the trace the event was saved in, which the `Api` started.
 
@@ -38,7 +38,7 @@ Handlers start none. These do, under `ApplicationTelemetry.Name`:
 | `Publish {Type}`, one per event | the event publisher | an Error status if a handler threw |
 | `FetchDetailsHandler`, one per handler | the notification publisher | what the handler tags |
 
-- **Queries leave no trace.** The tracing behavior applies to commands only.
+- **Queries add no span of their own.** The tracing behavior applies to commands only.
 - Messages carry nothing for telemetry, and the domain knows nothing of it.
 - An event's outbox row keeps the span it was saved in, and the span that publishes it starts under that one. So an event's handlers show under the command that raised it, even after a restart.
 
@@ -75,11 +75,12 @@ A tag is a name and a value on a span. The helpers in `ApplicationTelemetry` say
 - A handler logs its own decisions, such as that there was nothing to do. No handler exists only to log.
 - A line names its IDs as values: `"Video {VideoId} ({Provider} {ProviderVideoId}) has its details"`.
 - Information for a decision, Warning for what will be tried again, Error for what was given up. A failure is logged [once](failures.md#how-each-shows).
+- The `Api` also says one line for each request, such as `GET /videos responded 200 in 12 ms`, health checks left out.
 - Nothing that may quote what was sent.
 
 ## Metrics
 
-A metric is a number measured over time, such as how long requests take. It is cheap, so it is kept for **every** request, including the `GET`s that have no trace.
+A metric is a number measured over time, such as how long requests take. It is cheap, so it is kept for **every** request, including health checks, which have no trace.
 
 `ServiceDefaults` turns on two sets for every process: ASP.NET Core's, which times each request by method, route and status (`http.server.request.duration`), and the runtime's, such as memory and garbage collection. The dashboard shows them as charts, with percentiles.
 
