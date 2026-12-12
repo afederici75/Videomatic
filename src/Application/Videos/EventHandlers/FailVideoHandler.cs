@@ -1,0 +1,50 @@
+namespace Videomatic.Application.Videos.EventHandlers;
+
+/// <summary>
+/// Stops the Import of a Video whose Job gave up: removes the note the Import made, then fails the Video.
+/// A note that cannot be removed leaves the Video as it is, and the event is published again.
+/// </summary>
+internal sealed class FailVideoHandler(
+    IRepository<Video> videos, IVault vault, ILogger<FailVideoHandler> logger)
+    : IDomainEventHandler<JobGaveUpEvent>
+{
+    private readonly IRepository<Video> _videos = videos ?? throw new ArgumentNullException(nameof(videos));
+    private readonly IVault _vault = vault ?? throw new ArgumentNullException(nameof(vault));
+    private readonly ILogger<FailVideoHandler> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+
+    public async Task Handle(JobGaveUpEvent domainEvent, CancellationToken cancellationToken)
+    {
+        Activity.Current.TagVideo(domainEvent.VideoId, domainEvent.ProviderVideoId);
+        Activity.Current.TagJob(domainEvent.JobId);
+        var video = await _videos.GetByIdAsync(domainEvent.VideoId, cancellationToken);
+        if (video is null)
+        {
+            _logger.LogVideoGone(domainEvent.VideoId);
+            return;
+        }
+
+        if (!ImportStoppedAt(video, domainEvent.JobId))
+        {
+            _logger.LogFailingNotWanted(video.Id, video.State);
+            return;
+        }
+
+        // A Video without a location has made no note, so one there is older and stays.
+        if (video.NoteLocation is { } note)
+        {
+            var removed = await _vault.RemoveNoteAsync(note, cancellationToken);
+            if (!removed.IsSuccessful())
+            {
+                throw new IOException($"The note of Video {video.Id} could not be removed: {removed.RefusalMessage()}");
+            }
+        }
+
+        video.Failed();
+        await _videos.UpdateAsync(video, cancellationToken);
+    }
+
+    // Not so for a Video submitted again since, Failed already, or being Deleted.
+    private static bool ImportStoppedAt(Video video, JobId jobId) =>
+        video.State is VideoState.Submitted or VideoState.DetailsFetched or VideoState.AudioDownloaded
+        && video.Jobs.Any(job => job.Id == jobId && job.State == JobState.Failed);
+}

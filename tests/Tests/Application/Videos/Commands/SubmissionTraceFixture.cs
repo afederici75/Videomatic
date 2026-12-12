@@ -34,7 +34,8 @@ public sealed class SubmissionTraceFixture(PostgresContainer postgres) : OutboxT
     public async Task A_duplicate_says_which_video_and_why_it_was_refused()
     {
         using var client = App.CreateClient(AccessToken);
-        await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
+        var first = await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
+        var id = (await first.Content.ReadFromJsonAsync<SubmitVideoCommand.Response>(Json.Options, Cancellation))!.Id;
         await Traces.WaitForAsync(spans => spans.Any(span => span.OperationName == "SubmitVideoCommand"));
         Traces.Clear();
 
@@ -43,7 +44,7 @@ public sealed class SubmissionTraceFixture(PostgresContainer postgres) : OutboxT
 
         var command = Span("SubmitVideoCommand");
         Assert.Equal("BaOAjmj1Sdk", command.GetTagItem("videomatic.video.provider_id"));
-        Assert.Null(command.GetTagItem("videomatic.video.id"));
+        Assert.Equal(id.Value, command.GetTagItem("videomatic.video.id"));
         Assert.Equal("Conflict", command.GetTagItem("outcome"));
         Assert.Equal((ActivityStatusCode.Error, "Already in the library."), (command.Status, command.StatusDescription));
     }

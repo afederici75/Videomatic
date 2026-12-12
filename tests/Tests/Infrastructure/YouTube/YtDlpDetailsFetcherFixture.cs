@@ -63,17 +63,44 @@ public sealed class YtDlpDetailsFetcherFixture(PostgresContainer postgres) : Api
 
     [Theory]
     [InlineData(
-        "ERROR: [youtube] BaOAjmj1Sdk: Private video. Sign in if you've been granted access to this video",
-        "Private video. Sign in if you've been granted access to this video")]
-    [InlineData(
-        "WARNING: Something else\nERROR: [youtube] BaOAjmj1Sdk: Video unavailable.\nIt was removed.",
-        "Video unavailable. It was removed.")]
+        "WARNING: Something else\nERROR: [youtube] BaOAjmj1Sdk: Unable to download webpage.\nIt timed out.",
+        "Unable to download webpage. It timed out.")]
     [InlineData("ERROR: Unable to download webpage", "Unable to download webpage")]
     [InlineData("Traceback (most recent call last):\nKeyError: 'title'", "KeyError: 'title'")]
     [InlineData("", "yt-dlp stopped with exit code 1.")]
     public async Task A_program_that_fails_says_why(string error, string reason)
     {
         await WriteProgramAsync($"cat >&2 <<'END'\n{error}\nEND\nexit 1");
+
+        await AssertFailsAsync(reason);
+    }
+
+    [Theory]
+    [InlineData("Private video. Sign in if you've been granted access to this video")]
+    [InlineData("Video unavailable. This video has been removed by the uploader")]
+    [InlineData("Video unavailable. This video is no longer available because the YouTube account associated with this video has been terminated.")]
+    [InlineData("Sign in to confirm your age. This video may be inappropriate for some users.")]
+    [InlineData("Join this channel to get access to members-only content like this video")]
+    [InlineData("This video requires payment to watch")]
+    [InlineData("The uploader has not made this video available in your country")]
+    [InlineData("This live event will begin in 3 hours.")]
+    [InlineData("Premieres in 2 days")]
+    public async Task A_video_youtube_will_never_give_is_forbidden(string reason)
+    {
+        await WriteProgramAsync($"cat >&2 <<'END'\nERROR: [youtube] BaOAjmj1Sdk: {reason}\nEND\nexit 1");
+
+        var result = await FetchDetailsAsync();
+
+        Assert.Equal(ResultStatus.Forbidden, result.Status);
+        Assert.Equal(reason, Assert.Single(result.Errors));
+    }
+
+    [Theory]
+    [InlineData("Sign in to confirm you're not a bot. Use --cookies-from-browser or --cookies")]
+    [InlineData("Video unavailable. This content isn't available, try again later.")]
+    public async Task A_refusal_that_may_pass_is_an_error_so_that_the_job_tries_again(string reason)
+    {
+        await WriteProgramAsync($"cat >&2 <<'END'\nERROR: [youtube] BaOAjmj1Sdk: {reason}\nEND\nexit 1");
 
         await AssertFailsAsync(reason);
     }

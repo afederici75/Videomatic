@@ -27,7 +27,6 @@ internal sealed class VaultOptionsValidator : AbstractValidator<VaultOptions>
         RuleFor(vault => vault).Custom(CheckWhatIsThere);
     }
 
-    private const string ObsidianFolder = ".obsidian";
     private const char HiddenPrefix = '.';
 
     private static readonly SearchValues<char> Separators = SearchValues.Create('/', '\\');
@@ -45,7 +44,7 @@ internal sealed class VaultOptionsValidator : AbstractValidator<VaultOptions>
             if (!HoldsObsidianFolder(vault.Path))
             {
                 context.AddFailure(
-                    $"{vault.Path} is not an Obsidian vault, as it has no {ObsidianFolder} folder. Set "
+                    $"{vault.Path} is not an Obsidian vault, as it has no {VaultOptions.ObsidianFolder} folder. Set "
                     + $"{VaultOptions.PathKey} to the root of your vault.");
                 return;
             }
@@ -65,7 +64,7 @@ internal sealed class VaultOptionsValidator : AbstractValidator<VaultOptions>
     {
         try
         {
-            return File.GetAttributes(Path.Combine(path, ObsidianFolder)).HasFlag(FileAttributes.Directory);
+            return File.GetAttributes(Path.Combine(path, VaultOptions.ObsidianFolder)).HasFlag(FileAttributes.Directory);
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {

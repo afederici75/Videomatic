@@ -9,4 +9,8 @@ public interface IVault
     /// </returns>
     Task<Result<NoteLocation>> CreateNoteAsync(
         ProviderVideoId providerVideoId, VideoDetails details, CancellationToken cancellationToken);
+
+    /// <summary>Removes a Video note, with anything written in it. One that is already gone is fine.</summary>
+    /// <returns>Success, or an error saying why the note is still there.</returns>
+    Task<Result> RemoveNoteAsync(NoteLocation noteLocation, CancellationToken cancellationToken);
 }
