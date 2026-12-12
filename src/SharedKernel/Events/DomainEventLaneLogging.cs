@@ -25,6 +25,12 @@ internal static partial class DomainEventLaneLogging
     public static partial void LogNoLongerWanted(
         this ILogger logger, string eventName, OutboxMessageId outboxMessageId, string laneName);
 
+    [LoggerMessage(
+        LogLevel.Warning,
+        "Could not hand back the work of {EventName} #{OutboxMessageId} as the app stopped; its hold will run out")]
+    public static partial void LogReleaseFailed(
+        this ILogger logger, Exception exception, string eventName, OutboxMessageId outboxMessageId);
+
     [LoggerMessage(LogLevel.Warning, "Could not renew the hold on {EventName} #{OutboxMessageId}; it will be tried again")]
     public static partial void LogRenewalFailed(
         this ILogger logger, Exception exception, string eventName, OutboxMessageId outboxMessageId);

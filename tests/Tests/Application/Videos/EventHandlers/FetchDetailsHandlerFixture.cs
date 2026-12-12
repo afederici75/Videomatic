@@ -119,6 +119,78 @@ public sealed class FetchDetailsHandlerFixture(PostgresContainer postgres) : Out
         Assert.False(held.Task.IsCompleted);
     }
 
+    [Fact]
+    public async Task A_failed_attempts_event_is_handed_out_again_at_the_jobs_next_start()
+    {
+        YouTube.FailsNext("No connection.");
+        var id = await AddAsync(NewVideo());
+        var failed = await UntilAsync(id, found => DetailsJob(found).State == JobState.Waiting && DetailsJob(found).Attempts == 1);
+
+        var events = await WaitForEventsAsync(saved => saved.Any(e => e.Type == "VideoCreatedEvent" && e.Status == "Waiting"));
+        Assert.Equal((0, null), (events.Single(e => e.Type == "VideoCreatedEvent").AttemptCount, events.Single(e => e.Type == "VideoCreatedEvent").Error));
+        Assert.Equal(DetailsJob(failed).EarliestStart, await EventTimeAsync("DueOn", "VideoCreatedEvent"));
+
+        // The next start is a minute away, so the test brings it and the event forward together.
+        await RunSqlAsync("""UPDATE "Jobs" SET "EarliestStart" = now(); UPDATE "OutboxMessages" SET "DueOn" = now() WHERE "Type" = 'VideoCreatedEvent'; SELECT pg_notify('outbox_saved', '')""");
+
+        var video = await UntilAsync(id, found => found.State == VideoState.DetailsFetched);
+        Assert.Equal(2, DetailsJob(video).Attempts);
+    }
+
+    [Fact]
+    public async Task A_shutdown_hands_the_attempt_back_unused_and_the_next_start_runs_it()
+    {
+        var held = YouTube.HoldsNext();
+        var id = await AddAsync(NewVideo());
+        await UntilAsync(id, found => DetailsJob(found).State == JobState.Running);
+
+        await RestartApp();
+
+        var video = await UntilAsync(id, found => found.State == VideoState.DetailsFetched);
+        Assert.Equal(1, DetailsJob(video).Attempts);
+        var events = await WaitForEventsAsync(saved => saved.Any(e => e.Type == "JobReleasedEvent"));
+        var created = events.Single(e => e.Type == "VideoCreatedEvent");
+        Assert.Equal((0, null), (created.AttemptCount, created.Error));
+        Assert.False(held.Task.IsCompleted);
+    }
+
+    [Fact]
+    public async Task A_job_still_held_by_a_lease_is_left_alone_and_its_event_waits_for_the_lease_to_end()
+    {
+        // As after a crash: the Job is Running, and its lease has about two seconds left.
+        var clock = new StoppedClock(DateTimeOffset.UtcNow - TimeSpan.FromSeconds(58));
+        var video = Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), clock);
+        video.JobClaimed(JobKind.Details, clock);
+        var id = await AddAsync(video);
+
+        var fetched = await UntilAsync(id, found => found.State == VideoState.DetailsFetched);
+
+        Assert.Equal(2, DetailsJob(fetched).Attempts);
+        var events = await WaitForEventsAsync(saved => saved.Any(e => e is { Type: "VideoCreatedEvent", Status: "Succeeded" }));
+        var created = events.Single(e => e.Type == "VideoCreatedEvent");
+        Assert.Equal((0, null), (created.AttemptCount, created.Error));
+        Assert.Single(YouTube.Asked);
+    }
+
+    [Fact]
+    public async Task A_job_whose_last_attempt_was_lost_in_a_crash_gives_up_and_fails_the_video()
+    {
+        var clock = new StoppedClock(DateTimeOffset.UtcNow - TimeSpan.FromMinutes(10));
+        var video = Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), clock);
+        video.JobClaimed(JobKind.Details, clock);
+        clock.Advance(TimeSpan.FromMinutes(5));
+        video.JobClaimed(JobKind.Details, clock);
+        clock.Advance(TimeSpan.FromMinutes(2));
+        video.JobClaimed(JobKind.Details, clock);
+        var id = await AddAsync(video);
+
+        var failed = await UntilAsync(id, found => found.State == VideoState.Failed);
+
+        Assert.Equal("The app stopped during the last attempt.", failed.FailureReason);
+        Assert.Equal((JobState.Failed, 3), (DetailsJob(failed).State, DetailsJob(failed).Attempts));
+        Assert.Empty(YouTube.Asked);
+    }
+
     private static Job DetailsJob(Video video) => video.Jobs.Single(job => job.Kind == JobKind.Details);
 
     private Video NewVideo() => Video.Create(new ProviderVideoId(Provider.YouTube, "BaOAjmj1Sdk"), _clock);
@@ -138,12 +210,14 @@ public sealed class FetchDetailsHandlerFixture(PostgresContainer postgres) : Out
         }
     }
 
-    private async Task<DateTimeOffset> EventHeldUntilAsync(string type)
+    private Task<DateTimeOffset> EventHeldUntilAsync(string type) => EventTimeAsync("ClaimedUntil", type);
+
+    private async Task<DateTimeOffset> EventTimeAsync(string column, string type)
     {
         await using var connection = new Npgsql.NpgsqlConnection(ConnectionString);
         await connection.OpenAsync(Cancellation);
         await using var command = new Npgsql.NpgsqlCommand(
-            """SELECT "ClaimedUntil" FROM "OutboxMessages" WHERE "Type" = @type""", connection);
+            $"""SELECT "{column}" FROM "OutboxMessages" WHERE "Type" = @type""", connection);
         command.Parameters.AddWithValue("type", type);
         await using var rows = await command.ExecuteReaderAsync(Cancellation);
         await rows.ReadAsync(Cancellation);

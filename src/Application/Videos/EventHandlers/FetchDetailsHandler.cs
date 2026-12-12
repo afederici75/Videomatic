@@ -34,6 +34,31 @@ internal sealed partial class FetchDetailsHandler(
             return;
         }
 
+        var job = video.Jobs.Single(candidate => candidate.Kind == JobKind.Details);
+        var now = _timeProvider.GetUtcNow();
+        if (job.State == JobState.Running && now < job.LeaseUntil)
+        {
+            // Held by an attempt that may still be at work, or that died and whose lease has yet to run out.
+            // The lane hands this event out again once the lease has.
+            LogJobStillHeld(videoId, job.LeaseUntil);
+            return;
+        }
+
+        if (job.State == JobState.Waiting && now < job.EarliestStart)
+        {
+            LogJobNotDueYet(videoId, job.EarliestStart);
+            return;
+        }
+
+        if (job.State == JobState.Running && !job.HasAttemptsLeft)
+        {
+            // The last attempt began and its worker is gone, so there is nothing left to try.
+            video.JobGaveUp(JobKind.Details, LastAttemptLost, _timeProvider);
+            await _videos.UpdateAsync(video, cancellationToken);
+            LogAttemptFailed(videoId, givenUp: true, LastAttemptLost);
+            return;
+        }
+
         // Saved before any work starts, so that a Delete can find the Job running and stop it.
         video.JobClaimed(JobKind.Details, _timeProvider);
         await _videos.UpdateAsync(video, cancellationToken);
@@ -89,6 +114,14 @@ internal sealed partial class FetchDetailsHandler(
         await _videos.UpdateAsync(video, cancellationToken);
         LogAttemptFailed(video.Id, lasting, error);
     }
+
+    private const string LastAttemptLost = "The app stopped during the last attempt.";
+
+    [LoggerMessage(LogLevel.Information, "The details Job of Video {VideoId} is still held until {LeaseUntil}")]
+    private partial void LogJobStillHeld(VideoId videoId, DateTimeOffset? leaseUntil);
+
+    [LoggerMessage(LogLevel.Information, "The details Job of Video {VideoId} is not due until {EarliestStart}")]
+    private partial void LogJobNotDueYet(VideoId videoId, DateTimeOffset earliestStart);
 
     [LoggerMessage(LogLevel.Information, "The details of Video {VideoId} are not needed, as it is {State}")]
     private partial void LogDetailsNotNeeded(VideoId videoId, VideoState? state);

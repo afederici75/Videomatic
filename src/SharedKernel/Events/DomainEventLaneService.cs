@@ -107,6 +107,13 @@ internal sealed class DomainEventLaneService(
             _logger.LogNoLongerWanted(message.Type, message.Id, _lane.Name);
             await SaveSucceededAsync(message, stopping);
         }
+        catch (Exception exception) when (exception.IsStoppingFor(stopping) && _lane.IsSlow)
+        {
+            // Shutting down. The work is handed back and the event let go, so that the next start runs it at
+            // once and no attempt is lost.
+            await ReleaseAsync(message);
+            throw;
+        }
         catch (Exception exception) when (!exception.IsStoppingFor(stopping))
         {
             span.MarkFailed(exception);
@@ -159,8 +166,67 @@ internal sealed class DomainEventLaneService(
                 .PublishAsync(domainEvent, cancellationToken);
         }
 
+        await SaveHandledAsync(message, domainEvent, cancellationToken);
+    }
+
+    // Done, or to be done again at the time the work gives, such as when a failed attempt's Job starts anew.
+    private async Task SaveHandledAsync(
+        OutboxMessage message, IDomainEvent domainEvent, CancellationToken cancellationToken)
+    {
+        DateTimeOffset? next;
+        await using (var scope = _scopes.CreateAsyncScope())
+        {
+            var starts = new List<DateTimeOffset>();
+            foreach (var lease in scope.ServiceProvider.GetServices<IHandlingLease>())
+            {
+                if (await lease.NextStartAsync(domainEvent, cancellationToken) is { } start)
+                {
+                    starts.Add(start);
+                }
+            }
+
+            next = starts.Count == 0 ? null : starts.Min();
+        }
+
+        if (next is { } dueOn)
+        {
+            message.HandAgain(dueOn);
+            await using var scope = _scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IDomainEventQueue>()
+                .SaveAsync(message, cancellationToken);
+            return;
+        }
+
         await SaveSucceededAsync(message, cancellationToken);
     }
+
+    // Not cancellable, as the app is stopping and this is what it must still do. A try that fails leaves the
+    // hold and the lease to run out, which a crash does as well.
+    private async Task ReleaseAsync(OutboxMessage message)
+    {
+        try
+        {
+            using var limit = new CancellationTokenSource(ReleaseWithin, _timeProvider);
+            var domainEvent = message.ToDomainEvent();
+            await using (var scope = _scopes.CreateAsyncScope())
+            {
+                foreach (var lease in scope.ServiceProvider.GetServices<IHandlingLease>())
+                {
+                    await lease.ReleaseAsync(domainEvent, limit.Token);
+                }
+            }
+
+            message.Release();
+            await using var saving = _scopes.CreateAsyncScope();
+            await saving.ServiceProvider.GetRequiredService<IDomainEventQueue>().SaveAsync(message, limit.Token);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogReleaseFailed(exception, message.Type, message.Id);
+        }
+    }
+
+    private static readonly TimeSpan ReleaseWithin = TimeSpan.FromSeconds(5);
 
     private async Task SaveSucceededAsync(OutboxMessage message, CancellationToken cancellationToken)
     {

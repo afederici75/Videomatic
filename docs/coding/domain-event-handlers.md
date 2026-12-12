@@ -152,6 +152,8 @@ and after it:
 
 - if the `Job` is Waiting for another attempt, hands the same event out again at the `Job`'s next start. The `Job` alone counts the attempts and spaces them.
 
+A handler run again after a crash finds its `Job` Running. If the lease has not run out, the handler returns at once, and the lane hands the event out again when it does, so the event never goes Dead for it. If the lease has run out on the last attempt, the handler gives the `Job` up.
+
 A step stopped by a Delete ends there, not Failed, and removes what it wrote. A `Job` that gave up raises `JobGaveUpEvent`, and the quick lane fails the `Video`.
 
 ## Safe to run twice
