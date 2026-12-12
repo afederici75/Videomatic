@@ -148,7 +148,7 @@ A Video changes only through these. Any other change throws. Events carry the `V
 | `Video` | Allowed from | State afterwards | Event | Keeps or forgets | Jobs |
 |---|---|---|---|---|---|
 | `Create(providerVideoId)` | new | Submitted | `VideoCreatedEvent` | keeps the Provider's ID | adds the three import Jobs |
-| `Submitted()` | any state but Deleting | Submitted | `VideoSubmittedEvent` | forgets the note location and reason | replaces them with three new ones |
+| `ImportRestarted()` | any state but Deleting | Submitted | `VideoImportRestartedEvent` | forgets the note location and reason | replaces them with three new ones |
 | `DetailsFetched(noteLocation)` | Submitted, with the details Job Running | Details fetched | `VideoDetailsFetchedEvent` | keeps the note location | details succeeds |
 | `AudioDownloaded()` | Details fetched, with the download Job Running | Audio downloaded | `AudioDownloadedEvent` | | download succeeds |
 | `Transcribed()` | Audio downloaded, with the transcription Job Running | Ready | `VideoTranscribedEvent` | | transcription succeeds |

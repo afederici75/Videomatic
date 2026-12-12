@@ -41,7 +41,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
 
     /// <summary>The person submitted the video again, so its Import starts from the beginning.</summary>
     /// <exception cref="DomainException">The Video is Deleting.</exception>
-    public void Submitted(TimeProvider timeProvider)
+    public void ImportRestarted(TimeProvider timeProvider)
     {
         var now = timeProvider.GetUtcNow();
         ChangeState(VideoState.Submitted);
@@ -49,7 +49,7 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         FailureReason = null;
         _jobs.Clear();
         AddImportJobs(now);
-        RegisterDomainEvent(new VideoSubmittedEvent(Id, ProviderVideoId));
+        RegisterDomainEvent(new VideoImportRestartedEvent(Id, ProviderVideoId));
     }
 
     /// <summary>The details are in the Video note.</summary>

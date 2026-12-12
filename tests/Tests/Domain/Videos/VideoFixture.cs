@@ -250,7 +250,7 @@ public sealed class VideoFixture
     public void Submitting_a_video_again_starts_it_over(VideoState from)
     {
         var video = AssertAllowed(
-            In(from), video => video.Submitted(_clock), VideoState.Submitted, new VideoSubmittedEvent(default, Id));
+            In(from), video => video.ImportRestarted(_clock), VideoState.Submitted, new VideoImportRestartedEvent(default, Id));
 
         Assert.Null(video.NoteLocation);
         Assert.Null(video.FailureReason);
@@ -258,7 +258,7 @@ public sealed class VideoFixture
 
     [Fact]
     public void A_deleting_video_cannot_be_submitted_again() =>
-        AssertRefused(In(VideoState.Deleting), video => video.Submitted(_clock));
+        AssertRefused(In(VideoState.Deleting), video => video.ImportRestarted(_clock));
 
     [Theory]
     [InlineData(VideoState.Submitted, JobKind.Details)]
@@ -370,7 +370,7 @@ public sealed class VideoFixture
         var old = video.Jobs.ToList();
         _clock.Advance(TimeSpan.FromMinutes(10));
 
-        video.Submitted(_clock);
+        video.ImportRestarted(_clock);
 
         Assert.Equal(
             [
@@ -387,7 +387,7 @@ public sealed class VideoFixture
     {
         var video = Working(VideoState.Submitted);
 
-        video.Submitted(_clock);
+        video.ImportRestarted(_clock);
 
         AssertRefused(video, video => video.DetailsFetched(Note, _clock));
     }

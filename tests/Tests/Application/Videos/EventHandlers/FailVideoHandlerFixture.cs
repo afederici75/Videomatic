@@ -104,7 +104,7 @@ public sealed class FailVideoHandlerFixture(PostgresContainer postgres) : Outbox
         {
             video.JobClaimed(JobKind.Download, _clock);
             video.JobGaveUp(JobKind.Download, "Private video.", _clock);
-            video.Submitted(_clock);
+            video.ImportRestarted(_clock);
         });
         await WaitForEventsAsync(saved => saved.All(e => e.Status == "Succeeded"));
 

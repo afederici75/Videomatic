@@ -59,7 +59,7 @@ public sealed class FetchDetailsHandlerFixture(PostgresContainer postgres) : Out
         var id = await AddAsync(NewVideo());
         await UntilAsync(id, found => found.State == VideoState.Failed);
 
-        await ChangeAsync(id, video => video.Submitted(_clock));
+        await ChangeAsync(id, video => video.ImportRestarted(_clock));
 
         var video = await UntilAsync(id, found => found.State == VideoState.DetailsFetched);
         Assert.Null(video.FailureReason);

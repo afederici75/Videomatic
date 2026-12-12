@@ -9,7 +9,7 @@ namespace Videomatic.Application.Videos.EventHandlers;
 internal sealed partial class FetchDetailsHandler(
     IRepository<Video> videos, IVideoProvider provider, IVault vault, TimeProvider timeProvider,
     ILogger<FetchDetailsHandler> logger)
-    : IDomainEventHandler<VideoCreatedEvent>, IDomainEventHandler<VideoSubmittedEvent>
+    : IDomainEventHandler<VideoCreatedEvent>, IDomainEventHandler<VideoImportRestartedEvent>
 {
     private readonly IRepository<Video> _videos = videos ?? throw new ArgumentNullException(nameof(videos));
     private readonly IVideoProvider _provider = provider ?? throw new ArgumentNullException(nameof(provider));
@@ -20,7 +20,7 @@ internal sealed partial class FetchDetailsHandler(
     public Task Handle(VideoCreatedEvent domainEvent, CancellationToken cancellationToken) =>
         FetchAsync(domainEvent.VideoId, domainEvent.ProviderVideoId, cancellationToken);
 
-    public Task Handle(VideoSubmittedEvent domainEvent, CancellationToken cancellationToken) =>
+    public Task Handle(VideoImportRestartedEvent domainEvent, CancellationToken cancellationToken) =>
         FetchAsync(domainEvent.VideoId, domainEvent.ProviderVideoId, cancellationToken);
 
     private async Task FetchAsync(VideoId videoId, ProviderVideoId providerVideoId, CancellationToken cancellationToken)
