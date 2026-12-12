@@ -14,7 +14,7 @@ This page says what is true now. Where an older ticket says otherwise, this page
 - Submitting a new or Failed Video starts its Import from the beginning, and a Deleted one is new again. A known one keeps its record. Submitting one whose Import is under way, or that is Ready, by its ID or in any link style, is refused as a duplicate and changes nothing, unless its note is gone (below). Submitting a Deleting one is always refused.
 - Three Jobs import a Video, in order: details, audio download, transcription. A fourth kind Deletes it. Each kind has its own lane, running one at a time.
 - A Video gets its three import Jobs when it is submitted, and has at most one Job of each kind. Only the one its state calls for runs.
-- A Job is Waiting, Running, Succeeded, Failed or Stopped. An Import Job has 3 attempts with growing delays, so a short loss of the connection fails nothing. Private, removed and still-live videos fail at once.
+- A Job is Waiting, Running, Succeeded, Failed or Stopped. An Import Job has 3 attempts with growing delays, so a short loss of the connection fails nothing. Live, scheduled or still processing videos, and lasting refusals (private, removed, sign-in needed, members only, paid, blocked in this country), fail at once. Anything unrecognised gets the 3 attempts.
 - A crash uses an attempt. A normal shutdown does not: the Job carries on at the next start.
 - A Job succeeds only once its result is saved, including any Video note write. One that runs again uses the note already there.
 - A Video is Ready once the Transcript is in its note, even with no speech (the note says so). The audio is then deleted.
@@ -254,7 +254,8 @@ Why: [build steps](https://github.com/afederici75/Videomatic/issues/12), [testin
 **Step 2**
 - yt-dlp (2026.11.23 tested) needs a JavaScript runtime. Name it with `--js-runtimes node`; `deno` is not installed.
 - No cookies or PO token plugin are needed at one download at a time, 5 to 10 s apart, with the VPN off ([download test](https://github.com/afederici75/Videomatic/issues/14)).
-- Today every known Video is refused. A Failed one must start over on the same record.
+- A Failed Video starts over on the same record. YouTube is asked first, so one it still refuses stays Failed with its old reason.
+- What yt-dlp says decides whether a Job gives up at once: private, removed, "Video unavailable", age sign-in, members only, paid, blocked in this country, and live events not yet begun. A bot check, and anything that says "try again later", is not among them. The words were taken from yt-dlp's messages, not from tries against YouTube.
 - An unmounted Vault must never look like an empty one, so a folder counts as the Vault only while it holds `.obsidian`.
 
 **Step 3** ([cancellation test](https://github.com/afederici75/Videomatic/issues/19))

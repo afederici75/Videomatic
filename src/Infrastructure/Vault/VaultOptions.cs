@@ -15,6 +15,9 @@ internal sealed class VaultOptions
     /// <summary>The folder for the Video notes, inside <see cref="Folder"/>.</summary>
     public const string NotesFolder = "Videos";
 
+    /// <summary>The folder whose presence makes a folder a Vault, so that an unmounted one is not taken for empty.</summary>
+    public const string ObsidianFolder = ".obsidian";
+
     /// <summary>The Vault's root. Empty by default, as the app cannot guess it.</summary>
     public string Path { get; init; } = string.Empty;
 
@@ -28,4 +31,7 @@ internal sealed class VaultOptions
 
     /// <summary>Where a file of that name in the folder for the Video notes is, from the Vault's root.</summary>
     public NoteLocation LocationOfNote(string fileName) => new($"{Folder}/{NotesFolder}/{fileName}");
+
+    /// <summary>The full path of a note, from where it is in the Vault.</summary>
+    public string PathOf(NoteLocation noteLocation) => System.IO.Path.Combine(Path, noteLocation.Value);
 }

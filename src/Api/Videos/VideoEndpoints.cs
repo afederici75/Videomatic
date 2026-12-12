@@ -16,6 +16,7 @@ public static class VideoEndpoints
             async (SubmitVideoCommand command, ISender sender, CancellationToken cancellationToken) =>
                 (await sender.Send(command, cancellationToken)).ToHttpResult())
             .Produces<SubmitVideoCommand.Response>(StatusCodes.Status201Created)
+            .Produces<SubmitVideoCommand.Response>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
         endpoints.MapGet(
