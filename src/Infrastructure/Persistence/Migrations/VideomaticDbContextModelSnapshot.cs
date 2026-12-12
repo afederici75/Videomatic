@@ -17,7 +17,7 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211223601_RemoveJobTraceParent";
+    public override string LastMigrationId => "20261212003436_AddOutboxQueue";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -174,6 +174,9 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("AttemptCount")
                     .HasColumnType("integer");
 
+                b.Property<DateTimeOffset?>("ClaimedUntil")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<string>("CreatedBy")
                     .IsRequired()
                     .HasColumnType("text");
@@ -184,6 +187,9 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Data")
                     .IsRequired()
                     .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("DueOn")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("Error")
                     .HasColumnType("text");
@@ -210,6 +216,8 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
+
+                b.HasIndex("Status", "DueOn");
 
                 b.ToTable("OutboxMessages");
             });

@@ -62,6 +62,12 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
         _app = Start();
     }
 
+    /// <summary>
+    /// Whether the app publishes the saved events. A test that reads them itself says no, so that the app
+    /// does not take them first.
+    /// </summary>
+    protected virtual bool PublishesEvents => true;
+
     /// <summary>What a test adds to the app, such as an event handler that misbehaves.</summary>
     protected virtual void Register(IServiceCollection services)
     {
@@ -118,7 +124,20 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
         GC.SuppressFinalize(this);
     }
 
+    private void RegisterForTest(IServiceCollection services)
+    {
+        if (!PublishesEvents)
+        {
+            var publisher = services.Single(descriptor => descriptor.ImplementationType?.Name == PublisherName);
+            services.Remove(publisher);
+        }
+
+        Register(services);
+    }
+
+    private const string PublisherName = "BackgroundDomainEventPublisherService";
+
     private RunningApp Start() => RunningApp.Start(
-        ConnectionString, _config, Vault.Path, Logs, Traces, Register, youTube: YouTube,
+        ConnectionString, _config, Vault.Path, Logs, Traces, RegisterForTest, youTube: YouTube,
         ytDlpPath: YtDlpPath);
 }

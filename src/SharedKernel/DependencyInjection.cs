@@ -41,7 +41,6 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddOutboxPublisher(this IServiceCollection services)
     {
-        services.TryAddSingleton<DomainEventSignal>();
         return services
             .AddScoped<IDomainEventPublisher, MediatrDomainEventPublisher>()
             .AddHostedService<BackgroundDomainEventPublisherService>()
