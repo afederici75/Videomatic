@@ -242,7 +242,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
 
         await ChangeAsync(id, video => video.Deleting(_clock));
         Assert.Equal(4, (await ReadAsync(id)).Jobs.Count);
-        await RemoveAsync(id, video =>
+        await FinishDeleteAsync(id, video =>
         {
             video.JobClaimed(JobKind.Delete, _clock);
             video.Deleted();

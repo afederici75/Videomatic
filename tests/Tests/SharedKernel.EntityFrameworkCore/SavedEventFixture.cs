@@ -34,7 +34,7 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
             video.Deleting(_clock);
         });
 
-        await RemoveAsync(id, video =>
+        await FinishDeleteAsync(id, video =>
         {
             video.JobClaimed(JobKind.Delete, _clock);
             video.Deleted();

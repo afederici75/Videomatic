@@ -23,6 +23,18 @@ public static class DependencyInjection
                 type.Type.DeclaringType is { } outer && !type.Type.IsGenericType
                     ? outer.Name + type.Type.Name
                     : OpenApiOptions.CreateDefaultSchemaReferenceId(type);
+            // A typed ID travels as the bare number inside it, so that is how it is described.
+            options.AddSchemaTransformer((schema, context, _) =>
+            {
+                if (context.JsonTypeInfo.Type.IsAssignableTo(typeof(IStronglyTypedId<int>)))
+                {
+                    schema.Type = JsonSchemaType.Integer;
+                    schema.Format = "int32";
+                    schema.Properties = null;
+                }
+
+                return Task.CompletedTask;
+            });
             options.AddDocumentTransformer((document, _, _) =>
             {
                 // So that the page asks for the Access token and sends it with every request.

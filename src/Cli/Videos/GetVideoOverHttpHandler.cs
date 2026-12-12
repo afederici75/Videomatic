@@ -14,7 +14,10 @@ internal sealed class GetVideoOverHttpHandler(AppClient app)
             new HttpRequestMessage(HttpMethod.Get, VideoRoutes.Named(query.Id)), cancellationToken);
         return response.StatusCode switch
         {
+            HttpStatusCode.BadRequest => Result.Invalid(
+                new ValidationError(await _app.ReadRefusal(response, cancellationToken))),
             HttpStatusCode.NotFound => Result.NotFound(await _app.ReadRefusal(response, cancellationToken)),
+            HttpStatusCode.Conflict => Result.Conflict(await _app.ReadRefusal(response, cancellationToken)),
             _ => Result.Success(await _app.Read<GetVideoQuery.Response>(response, cancellationToken)),
         };
     }

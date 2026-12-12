@@ -88,8 +88,8 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
         await videos.UpdateAsync(video, Cancellation);
     }
 
-    /// <summary>Loads a Video, changes it and removes it, as a finished Delete does.</summary>
-    protected async Task RemoveAsync(VideoId id, Action<Video> change)
+    /// <summary>Loads a Video, changes it and finishes its Delete.</summary>
+    protected async Task FinishDeleteAsync(VideoId id, Action<Video> change)
     {
         await using var scope = App.Services.CreateAsyncScope();
         var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();

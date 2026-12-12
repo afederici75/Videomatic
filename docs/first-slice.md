@@ -95,8 +95,7 @@ Plain HTTP on the local network. Every endpoint needs the Access token.
 |---|---|
 | `POST /videos` | `add`, Import page |
 | `GET /videos` | `list`, Import page |
-| `GET /videos?video=<YouTube ID or address>` | `delete`, progress box |
-| `GET /videos/{id}` | progress in `add` |
+| `GET /videos/{id}` | `videos get`, `delete`, progress box and progress in `add` |
 | `DELETE /videos/{id}` | `delete`, Delete and Abort buttons; does nothing if Deleting or already gone |
 
 - A refused request answers with problem details and the reason: 400 for what names no video, 409 for adding one whose Import is under way, or that is Ready or Deleting. Adding a video YouTube gives no details for is a 400 with the reason.
