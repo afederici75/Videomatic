@@ -33,7 +33,7 @@ It follows the same steps each time:
 3. Ask the aggregate to change, by one of its methods.
 4. Save it.
 
-The handlers and lanes below run in the `Worker`. Today the network lane and `FetchDetailsHandler` exist, and the quick lane; the graphics lane comes with transcription.
+For the path an event takes and what happens when something fails, see [how an event travels](events-and-lanes.md). The handlers and lanes below run in the `Worker`. Today the network lane and `FetchDetailsHandler` exist, and the quick lane; the graphics lane comes with transcription.
 
 ## Shape
 

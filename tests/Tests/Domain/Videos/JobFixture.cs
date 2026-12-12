@@ -57,6 +57,60 @@ public sealed class JobFixture
         AssertRefused(Submitted(), video => video.JobClaimed(kind, _clock));
 
     [Fact]
+    public void A_running_job_is_held_until_its_lease_runs_out()
+    {
+        var video = Submitted();
+        video.JobClaimed(JobKind.Details, _clock);
+        var job = JobOf(video, JobKind.Details);
+
+        Assert.True(job.IsHeld(_clock.Now.AddSeconds(59)));
+        Assert.False(job.IsHeld(_clock.Now.AddMinutes(1)));
+        Assert.False(JobOf(video, JobKind.Download).IsHeld(_clock.Now));
+    }
+
+    [Fact]
+    public void A_job_that_waits_for_its_next_attempt_is_not_due_until_its_earliest_start()
+    {
+        var video = Submitted();
+        video.JobClaimed(JobKind.Details, _clock);
+        video.JobAttemptFailed(JobKind.Details, Error, _clock);
+        var job = JobOf(video, JobKind.Details);
+
+        Assert.True(job.IsNotDue(_clock.Now.AddSeconds(59)));
+        Assert.False(job.IsNotDue(job.EarliestStart));
+    }
+
+    [Fact]
+    public void A_running_job_whose_lease_ran_out_on_its_last_attempt_has_lost_it()
+    {
+        var video = Submitted();
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            video.JobClaimed(JobKind.Details, _clock);
+            Assert.False(JobOf(video, JobKind.Details).LostItsLastAttempt(_clock.Now));
+            _clock.Advance(TimeSpan.FromMinutes(2));
+        }
+
+        var job = JobOf(video, JobKind.Details);
+        Assert.True(job.LostItsLastAttempt(_clock.Now));
+        Assert.False(job.LostItsLastAttempt(job.StartedOn!.Value.AddSeconds(30)));
+    }
+
+    [Fact]
+    public void The_next_start_is_the_end_of_the_lease_of_a_running_job_or_the_earliest_start_after_a_failed_attempt()
+    {
+        var video = Submitted();
+        var job = JobOf(video, JobKind.Details);
+        Assert.Null(job.NextStart());
+
+        video.JobClaimed(JobKind.Details, _clock);
+        Assert.Equal(_clock.Now.AddMinutes(1), job.NextStart());
+
+        video.JobAttemptFailed(JobKind.Details, Error, _clock);
+        Assert.Equal(job.EarliestStart, job.NextStart());
+    }
+
+    [Fact]
     public void A_running_job_is_claimed_again_only_once_its_lease_runs_out()
     {
         var video = Claimed();

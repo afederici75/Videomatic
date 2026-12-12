@@ -18,7 +18,7 @@ internal sealed class VideoJobLease(IRepository<Video> videos, TimeProvider time
         }
 
         var video = await _videos.GetByIdAsync(id, cancellationToken);
-        if (video?.Jobs.SingleOrDefault(job => job.Kind == JobKind.Details) is not { State: JobState.Running })
+        if (video?.DetailsJob() is not { State: JobState.Running })
         {
             return false;
         }
@@ -35,19 +35,10 @@ internal sealed class VideoJobLease(IRepository<Video> videos, TimeProvider time
             return null;
         }
 
-        // Only a Submitted Video still needs its details. A Waiting Job that has had no attempt is not waiting
-        // for this event's handler, which would have claimed it, so it is left. A Job that is Running is held by
-        // a lease that has yet to run out, for the handler claims it at once otherwise.
+        // Only a Submitted Video still needs its details. A Job not yet claimed is not waiting for this event's
+        // handler, which would have claimed it, so it has no next start.
         var video = await _videos.GetByIdAsync(id, cancellationToken);
-        var details = video?.Jobs.SingleOrDefault(job => job.Kind == JobKind.Details);
-        return video is { State: VideoState.Submitted }
-            ? details switch
-            {
-                { State: JobState.Waiting, Attempts: > 0 } => details.EarliestStart,
-                { State: JobState.Running } => details.LeaseUntil,
-                _ => null,
-            }
-            : null;
+        return video is { State: VideoState.Submitted } ? video.DetailsJob()?.NextStart() : null;
     }
 
     public async Task ReleaseAsync(IDomainEvent domainEvent, CancellationToken cancellationToken)
@@ -58,7 +49,7 @@ internal sealed class VideoJobLease(IRepository<Video> videos, TimeProvider time
         }
 
         var video = await _videos.GetByIdAsync(id, cancellationToken);
-        if (video?.Jobs.SingleOrDefault(job => job.Kind == JobKind.Details) is not { State: JobState.Running })
+        if (video?.DetailsJob() is not { State: JobState.Running })
         {
             return;
         }

@@ -31,35 +31,12 @@ internal sealed partial class FetchDetailsHandler(
             return;
         }
 
-        var job = video.Jobs.Single(candidate => candidate.Kind == JobKind.Details);
-        var now = _timeProvider.GetUtcNow();
-        if (job.State == JobState.Running && now < job.LeaseUntil)
+        if (!await TryStartAttemptAsync(video, cancellationToken))
         {
-            // Held by an attempt that may still be at work, or that died and whose lease has yet to run out.
-            // The lane hands this event out again once the lease has.
-            LogJobStillHeld(videoId, job.LeaseUntil);
             return;
         }
 
-        if (job.State == JobState.Waiting && now < job.EarliestStart)
-        {
-            LogJobNotDueYet(videoId, job.EarliestStart);
-            return;
-        }
-
-        if (job.State == JobState.Running && !job.HasAttemptsLeft)
-        {
-            // The last attempt began and its worker is gone, so there is nothing left to try.
-            video.JobGaveUp(JobKind.Details, LastAttemptLost, _timeProvider);
-            await _videos.UpdateAsync(video, cancellationToken);
-            LogAttemptFailed(videoId, givenUp: true, LastAttemptLost);
-            return;
-        }
-
-        // Saved before any work starts, so that a Delete can find the Job running and stop it.
-        video.JobClaimed(JobKind.Details, _timeProvider);
-        await _videos.UpdateAsync(video, cancellationToken);
-        Activity.Current.TagJob(video.Jobs.Single(job => job.Kind == JobKind.Details));
+        Activity.Current.TagJob(video.DetailsJob()!);
 
         var details = await _provider.FetchDetailsAsync(video.ProviderVideoId, cancellationToken);
         if (!details.IsSuccessful())
@@ -76,6 +53,39 @@ internal sealed partial class FetchDetailsHandler(
         }
 
         await SaveDetailsFetchedAsync(video, note.Value, cancellationToken);
+    }
+
+    // Claims the details Job and saves it, before any work starts, so that a Delete can find it running and stop
+    // it. False if there is no attempt to make: the Job is held, not due, or has given up.
+    private async Task<bool> TryStartAttemptAsync(Video video, CancellationToken cancellationToken)
+    {
+        var job = video.DetailsJob()!;
+        var now = _timeProvider.GetUtcNow();
+        if (job.IsHeld(now))
+        {
+            // By an attempt that may still be at work, or that died and whose lease has yet to run out. The lane
+            // hands this event out again once the lease has.
+            LogJobStillHeld(video.Id, job.LeaseUntil);
+            return false;
+        }
+
+        if (job.IsNotDue(now))
+        {
+            LogJobNotDueYet(video.Id, job.EarliestStart);
+            return false;
+        }
+
+        if (job.LostItsLastAttempt(now))
+        {
+            video.JobGaveUp(JobKind.Details, LastAttemptLost, _timeProvider);
+            await _videos.UpdateAsync(video, cancellationToken);
+            LogAttemptFailed(video.Id, givenUp: true, LastAttemptLost);
+            return false;
+        }
+
+        video.JobClaimed(JobKind.Details, _timeProvider);
+        await _videos.UpdateAsync(video, cancellationToken);
+        return true;
     }
 
     // The note is not wanted if the Video cannot keep it: it was Deleted meanwhile, or this was stopped.

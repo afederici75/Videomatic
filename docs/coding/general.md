@@ -13,7 +13,7 @@ These hold for **every** type. Each kind of type also has its own guide, and thi
 | [Domain events](domain-events.md) | [Integration events](integration-events.md) | |
 | | [Integration event handlers](integration-event-handlers.md) | |
 
-Two more hold across the layers: [failures](failures.md) and [telemetry](telemetry.md). Tips and designs that no one guide owns are in [ideas](ideas.md). Where the code still differs from the guides is in [refactoring](refactoring.md).
+How an event is saved, read and handled is in [how an event travels](events-and-lanes.md). Two more hold across the layers: [failures](failures.md) and [telemetry](telemetry.md). Tips and designs that no one guide owns are in [ideas](ideas.md). Where the code still differs from the guides is in [refactoring](refactoring.md).
 
 ## How a request flows
 
@@ -41,12 +41,31 @@ Each step has one job, and none reaches past its neighbour.
 
 - A method that returns a task ends in `Async`. Names a library sets stay as they are, such as `Handle`, and `ISender.Send`, which mirrors it.
 - Pass the `CancellationToken` through every call.
+- Keep methods short. A part of a method that forms one step with a name, such as deciding whether work may start, becomes a method of its own. When the caller must then either stop or carry on, that method returns a `bool` and starts with `Try`: `true` means carry on.
+- Do not keep growing a class. A method that needs only the type's public members, such as a question about its state or a lookup, is an [extension method](#extension-methods), not a new member.
 - Time comes from `TimeProvider`. A point in time is a `DateTimeOffset` in UTC.
 - No magic strings or numbers.
 - An enumeration numbers its members from 0, leaving none out, and writes each number.
 - What is not meant to change is typed read-only, such as `IReadOnlyList<T>` or `IReadOnlyDictionary<TKey, TValue>`, its values too.
 - Private constants, static tables, properties and methods go below the public and internal members, so a class opens with what it does. Only a constructor that Entity Framework requires comes after them. A dependency's field, and the field behind a property, stay at the top or beside that property.
 - Use `[DebuggerDisplay]` to help debugging. Only [typed IDs](typed-ids.md) override `ToString()`.
+
+## Extension methods
+
+A class holds its state and the changes that guard it. What can be asked or worked out from its public members goes in an extension class, so the class does not grow with every caller's need:
+
+```csharp
+public static class JobExtensions
+{
+    public static bool IsHeld(this Job job, DateTimeOffset now) =>
+        job.State == JobState.Running && now < job.LeaseUntil;
+}
+```
+
+- A method that changes state, or needs a private member, stays on the class.
+- The class is named for the type, ending in `Extensions`, such as `JobExtensions`.
+- It goes in the layer that needs it: in `Domain` beside the type when it states a domain rule, in `Application/<feature>/` when only the app asks it, such as `DetailsJob()`.
+- Never make a member public only so that an extension can read it, unless callers may read it anyway.
 
 ## Services
 
