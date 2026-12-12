@@ -10,7 +10,7 @@ using Videomatic.SharedKernel.CQRS;
 namespace Videomatic.Tests.SharedKernel.Events;
 
 /// <summary>Saved events are published to their handlers.</summary>
-public sealed class BackgroundDomainEventPublisherServiceFixture(PostgresContainer postgres) : OutboxTest(postgres)
+public sealed class DomainEventLaneServiceFixture(PostgresContainer postgres) : OutboxTest(postgres)
 {
     private readonly StoppedClock _clock = new();
 
@@ -81,7 +81,7 @@ public sealed class BackgroundDomainEventPublisherServiceFixture(PostgresContain
         Assert.Equal(
             new SavedEvent("VideoDeletingEvent", "Dead", 3, FailingHandler.Reason, Processed: false), events[1]);
         var failures = Logs.Entries
-            .Where(entry => entry.Category.EndsWith(".BackgroundDomainEventPublisherService", StringComparison.Ordinal)
+            .Where(entry => entry.Category.EndsWith(".DomainEventLaneService", StringComparison.Ordinal)
                 && entry.Level >= LogLevel.Warning)
             .ToList();
         Assert.Equal([LogLevel.Warning, LogLevel.Warning, LogLevel.Error], failures.Select(entry => entry.Level));

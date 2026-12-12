@@ -8,6 +8,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../src/Api/Api.csproj" />
     <ProjectReference Include="../../src/Cli/Cli.csproj" />
+    <ProjectReference Include="../../src/Worker/Worker.csproj" />
   </ItemGroup>
 
   <!-- The command line is run from its own build output, where everything it needs is. -->

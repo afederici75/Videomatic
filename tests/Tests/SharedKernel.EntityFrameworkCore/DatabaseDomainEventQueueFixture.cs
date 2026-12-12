@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.Enumerations;
+using Videomatic.Domain.Videos.Events;
 using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.SharedKernel.Events;
 
@@ -12,7 +13,7 @@ namespace Videomatic.Tests.SharedKernel.EntityFrameworkCore;
 /// </summary>
 public sealed class DatabaseDomainEventQueueFixture(PostgresContainer postgres) : OutboxTest(postgres)
 {
-    protected override bool PublishesEvents => false;
+    protected override bool RunsWorker => false;
 
     [Fact]
     public async Task A_row_saved_by_another_program_is_read_as_soon_as_it_is_announced()
@@ -110,11 +111,45 @@ public sealed class DatabaseDomainEventQueueFixture(PostgresContainer postgres) 
         Assert.Equal(["VideoCreatedEvent"], await reading.NextAsync(1, within: TimeSpan.FromSeconds(2)));
     }
 
-    private async Task<Reading> ReadingAsync()
+    [Fact]
+    public async Task A_lane_reads_only_its_own_event_types_and_the_quick_lane_all_the_others()
+    {
+        await InsertAsync(nameof(VideoCreatedEvent), dueIn: TimeSpan.Zero);
+        await InsertAsync(nameof(VideoDeletingEvent), dueIn: TimeSpan.Zero);
+        await InsertAsync(nameof(VideoDetailsFetchedEvent), dueIn: TimeSpan.Zero);
+        var network = EventLane.Slow("Network", typeof(VideoCreatedEvent), typeof(VideoDetailsFetchedEvent));
+        await using var networkReading = await ReadingAsync(network);
+        await using var quickReading = await ReadingAsync(EventLane.Quick("Quick", network));
+
+        Assert.Equal(
+            [nameof(VideoCreatedEvent), nameof(VideoDetailsFetchedEvent)],
+            await networkReading.NextAsync(2, within: TimeSpan.FromSeconds(2)));
+        Assert.Equal([nameof(VideoDeletingEvent)], await quickReading.NextAsync(1, within: TimeSpan.FromSeconds(2)));
+        await Assert.ThrowsAsync<TimeoutException>(
+            () => networkReading.NextAsync(1, within: TimeSpan.FromSeconds(0.5)));
+        await Assert.ThrowsAsync<TimeoutException>(
+            () => quickReading.NextAsync(1, within: TimeSpan.FromSeconds(0.5)));
+    }
+
+    [Fact]
+    public async Task A_lane_waits_for_its_own_rows_not_for_those_of_others_that_are_due_later()
+    {
+        // A row of another lane, due far later, must neither wake this lane nor keep it from waiting.
+        await InsertAsync(nameof(VideoDeletingEvent), dueIn: TimeSpan.FromMilliseconds(100));
+        var network = EventLane.Slow("Network", typeof(VideoCreatedEvent));
+        await using var reading = await ReadingAsync(network);
+
+        await Assert.ThrowsAsync<TimeoutException>(() => reading.NextAsync(1, within: TimeSpan.FromSeconds(0.5)));
+        await InsertAsync(nameof(VideoCreatedEvent), dueIn: TimeSpan.Zero, announce: true);
+
+        Assert.Equal([nameof(VideoCreatedEvent)], await reading.NextAsync(1, within: TimeSpan.FromSeconds(2)));
+    }
+
+    private async Task<Reading> ReadingAsync(EventLane? lane = null)
     {
         var scope = App.Services.CreateAsyncScope();
         var queue = scope.ServiceProvider.GetRequiredService<IDomainEventQueue>();
-        return new Reading(scope, queue, Cancellation);
+        return new Reading(scope, queue, lane ?? EventLane.Quick("All"), Cancellation);
     }
 
     // Straight into the table, as another program would.
@@ -159,7 +194,8 @@ public sealed class DatabaseDomainEventQueueFixture(PostgresContainer postgres) 
             System.Threading.Channels.Channel.CreateBounded<OutboxMessage>(1);
         private readonly Task _reading;
 
-        public Reading(AsyncServiceScope scope, IDomainEventQueue queue, CancellationToken cancellationToken)
+        public Reading(
+            AsyncServiceScope scope, IDomainEventQueue queue, EventLane lane, CancellationToken cancellationToken)
         {
             _scope = scope;
             _stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -167,7 +203,7 @@ public sealed class DatabaseDomainEventQueueFixture(PostgresContainer postgres) 
             {
                 try
                 {
-                    await foreach (var message in queue.ReadAsync(_stop.Token))
+                    await foreach (var message in queue.ReadAsync(lane, _stop.Token))
                     {
                         await _read.Writer.WriteAsync(message, _stop.Token);
                     }
