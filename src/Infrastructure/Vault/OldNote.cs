@@ -10,48 +10,23 @@ internal static class OldNote
     /// <param name="note">A note's text, whoever wrote it.</param>
     public static string? SetAside(string note, ProviderVideoId providerVideoId)
     {
-        var lines = note.Split('\n');
-        if (lines[0] != VideoNote.Fence)
+        if (NoteProperties.Read(note).Id != providerVideoId.Value)
         {
             return null;
         }
 
-        for (var index = 1; index < lines.Length; index++)
+        var lines = note.Split('\n');
+        var index = Array.FindIndex(lines, line => line.StartsWith(IdPrefix, StringComparison.Ordinal));
+        // The ID can be written in ways that YAML reads and this cannot change.
+        if (index < 0)
         {
-            var line = lines[index];
-            if (line == VideoNote.Fence)
-            {
-                return null;
-            }
-
-            if (!line.StartsWith(IdPrefix, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            if (Unquoted(line[IdPrefix.Length..].Trim()) != providerVideoId.Value)
-            {
-                return null;
-            }
-
-            // Only a note whose properties end is one, as Obsidian reads it.
-            if (!lines.Skip(index + 1).Contains(VideoNote.Fence))
-            {
-                return null;
-            }
-
-            lines[index] = $"{IdPrefix} {NoteText.Quote(OldPrefix + providerVideoId.Value)}";
-            return string.Join('\n', lines);
+            return null;
         }
 
-        return null;
+        lines[index] = $"{IdPrefix} {NoteText.Quote(OldPrefix + providerVideoId.Value)}";
+        return string.Join('\n', lines);
     }
 
     private const string IdPrefix = VideoNote.IdProperty + ":";
     private const string OldPrefix = "old-";
-    private const char Quote = '"';
-
-    // Written in quotes, and without them once Obsidian has rewritten the properties.
-    private static string Unquoted(string value) =>
-        value.Length >= 2 && value[0] == Quote && value[^1] == Quote ? value[1..^1] : value;
 }

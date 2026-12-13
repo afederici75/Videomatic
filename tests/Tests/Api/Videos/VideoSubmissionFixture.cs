@@ -57,7 +57,8 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
         Assert.True(listed.Id.Value > 0);
         Assert.Equal(
             new ListVideosQuery.Item(
-                listed.Id, "youtube", "BaOAjmj1Sdk", "https://www.youtube.com/watch?v=BaOAjmj1Sdk", "Submitted"),
+                listed.Id, "youtube", "BaOAjmj1Sdk", "https://www.youtube.com/watch?v=BaOAjmj1Sdk", Title: null, "Submitted",
+                Reason: null),
             listed);
         Assert.Equal(
             new SubmitVideoCommand.Response(
@@ -78,8 +79,10 @@ public sealed class VideoSubmissionFixture(PostgresContainer postgres) : ApiTest
 
         var id = (await submitted.Content.ReadFromJsonAsync<SubmitVideoCommand.Response>(Json.Options, Cancellation))!.Id.Value;
         var expected = $$"""{"id":{{id}},"provider":"youtube","providerVideoId":"BaOAjmj1Sdk","address":"https://www.youtube.com/watch?v=BaOAjmj1Sdk","state":"Submitted"}""";
+        // A listed Video says more: its title and why it failed or waits, both empty for one just added.
+        var listed = $$"""{"id":{{id}},"provider":"youtube","providerVideoId":"BaOAjmj1Sdk","address":"https://www.youtube.com/watch?v=BaOAjmj1Sdk","title":null,"state":"Submitted","reason":null}""";
         Assert.Equal(expected, one);
-        Assert.Equal($"[{expected}]", all);
+        Assert.Equal($"[{listed}]", all);
     }
 
     [Theory]

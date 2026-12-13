@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Videomatic.Application.Videos.Services;
 using Videomatic.Domain.Videos;
+using Videomatic.Domain.Videos.Enumerations;
 using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.Infrastructure.Configuration;
 using Videomatic.SharedKernel.CQRS;
@@ -43,13 +44,27 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     protected virtual string? YtDlpPath => null;
 
     /// <summary>Writes the Video note of a video, from what the Provider says about it.</summary>
-    protected async Task WriteNoteAsync(string address)
+    protected async Task<NoteLocation> WriteNoteAsync(string address)
     {
         var providerVideoId = ProviderVideoId.Parse(address);
         var details = await YouTube.FetchDetailsAsync(providerVideoId, Cancellation);
         var note = await App.Services.GetRequiredService<IVault>()
             .CreateNoteAsync(providerVideoId, details.Value, Cancellation);
         Assert.True(note.IsSuccess, string.Join(' ', note.Errors));
+        return note.Value;
+    }
+
+    /// <summary>A Video whose details are in its note, as the details Job leaves it.</summary>
+    protected async Task<NoteLocation> AddWithNoteAsync(string youTubeId)
+    {
+        var id = await AddAsync(Video.Create(ProviderVideoId.Parse(youTubeId), TimeProvider.System));
+        var note = await WriteNoteAsync(youTubeId);
+        await ChangeAsync(id, video =>
+        {
+            video.JobClaimed(JobKind.Details, TimeProvider.System);
+            video.DetailsFetched(note, TimeProvider.System);
+        });
+        return note;
     }
 
     public async ValueTask InitializeAsync()

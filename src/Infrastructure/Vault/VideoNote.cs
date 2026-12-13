@@ -9,8 +9,14 @@ internal static class VideoNote
     /// <summary>The property that says which video a Video note is of.</summary>
     public const string IdProperty = "videomatic_id";
 
+    /// <summary>The property that holds the title, which the app reads back.</summary>
+    public const string TitleProperty = "title";
+
     /// <summary>The line before and after the properties.</summary>
     public const string Fence = "---";
+
+    /// <summary>How the upload date is written.</summary>
+    public const string DateFormat = "yyyy-MM-dd";
 
     public static string Write(ProviderVideoId providerVideoId, VideoDetails details)
     {
@@ -46,7 +52,6 @@ internal static class VideoNote
         return note.ToString();
     }
 
-    private const string TitleProperty = "title";
     private const string AddressProperty = "url";
     private const string ChannelProperty = "channel";
     private const string UploadedProperty = "uploaded";
@@ -55,7 +60,6 @@ internal static class VideoNote
     private const string OwnNotesHeading = "## My notes";
     private const string TranscriptHeading = "## Transcript";
     private const string Tag = "youtube";
-    private const string DateFormat = "yyyy-MM-dd";
 
     private static string DurationText(TimeSpan duration) => duration.TotalHours >= 1
         ? string.Create(CultureInfo.InvariantCulture, $"{(int)duration.TotalHours}:{duration:mm\\:ss}")

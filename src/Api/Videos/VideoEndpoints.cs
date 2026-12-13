@@ -11,6 +11,7 @@ public static class VideoEndpoints
 
     public static IEndpointRouteBuilder MapVideoEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        // POST /videos
         endpoints.MapPost(
             Route,
             async (SubmitVideoCommand command, ISender sender, CancellationToken cancellationToken) =>
@@ -19,11 +20,13 @@ public static class VideoEndpoints
             .Produces<SubmitVideoCommand.Response>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        // GET /videos
         endpoints.MapGet(
             Route,
             async (ISender sender, CancellationToken cancellationToken) =>
                 (await sender.Send(new ListVideosQuery(), cancellationToken)).ToHttpResult())
             .Produces<IReadOnlyList<ListVideosQuery.Item>>();
+        // GET /videos/{id}
         endpoints.MapGet(
             OneRoute,
             async (int id, ISender sender, CancellationToken cancellationToken) =>

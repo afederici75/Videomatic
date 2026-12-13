@@ -40,7 +40,7 @@ Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32
 - Created when the details are known, named after the title, all in one folder. Titles are made safe and unique as file names: characters some file system refuses or Obsidian links use (`\ / : * ? " < > | # ^ [ ]`) become spaces, leading and trailing dots and spaces go, the name is cut to 150 bytes between characters, a name Windows reserves gets the Provider's ID in front, and an empty one is the Provider's ID. A name already there, in any capitals, gets ` 2`, ` 3` and so on.
 - Properties, written once: the Provider's ID, title, address, channel, upload date, duration and the `youtube` tag. No state or progress.
 - Body, with no title heading, as Obsidian shows the file name above the note: a button that reads Abort while the Import is under way and Delete once Ready, progress box (while the Import is under way), My notes, Transcript with timestamp links. The button is added in step 6.
-- The app reads back only the ID and the title. A Video with no readable title is shown by its YouTube ID.
+- The app reads back the ID, title, channel, upload date and duration. A Video with no readable title is shown by its YouTube ID. `list` reads the title only from where the note was last seen, so a moved note shows none.
 - The app writes once more, with the Transcript: it removes the progress box, or adds the Transcript at the end if its placeholder is gone. It never replaces a Transcript or changes what the person wrote.
 - Text from outside (titles, Transcripts) must not be able to form code blocks.
 - The note is found by the Provider's ID, looking first where the database says it is, so renaming it in the notes folder is fine.
@@ -75,10 +75,11 @@ Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32
 |---|---|
 | `videomatic login <app address>` | asks for the Access token without showing it, once per machine |
 | `videomatic videos add <video>` | imports a new or Failed Video and shows progress; refused for one whose Import is under way, or that is Ready or Deleting, and for one YouTube gives no details for, with the reason |
-| `videomatic videos list` | every Video, with its state, and why it failed, waits or is still Deleting |
+| `videomatic videos list` | every Video, with its state and title, and why it failed, waits or is still Deleting |
 | `videomatic delete <video>` | asks first, then Deletes; `--yes` skips the question |
 | `videomatic check` | shows the Videos whose note is gone, asks, then Deletes them; `--yes` skips the question |
 
+- A Job that is only waiting for its turn gives no reason in `list`.
 - `<video>` is the YouTube ID or any address of the video. An ID can start with `-` and must not be read as an option. The app's own ID is never shown.
 - Progress view: the title (the YouTube ID until known), then Details, Download and Transcribe. A finished line shows its time; the running one a bar and percentage (Details has no bar), and the attempt after the first. A waiting Job says why. A failed one shows the error. If the Video is Deleted while being watched, `add` says so.
 - Ctrl+C only closes the command line, like a closed terminal or a lost connection: the Import carries on, and the server is never stopped by it. `add` says so, and from step 6 shows the `delete` command.
@@ -131,7 +132,7 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 ### Projects and packages
 
 - Projects: `SharedKernel`, `SharedKernel.EntityFrameworkCore`, `Domain`, `Application`, `Infrastructure`, `Api`, a command line, tests, and Aspire's `AppHost` and `ServiceDefaults`.
-- .NET 11, Aspire 17, PostgreSQL 18, EF Core 11 with `Npgsql.EntityFrameworkCore.PostgreSQL`, `MediatR` 12.5.0, FluentValidation, and the `Ardalis.Result` and `Ardalis.Specification` packages.
+- .NET 11, Aspire 17, PostgreSQL 18, EF Core 11 with `Npgsql.EntityFrameworkCore.PostgreSQL`, `MediatR` 12.5.0, FluentValidation, the `Ardalis.Result` and `Ardalis.Specification` packages, and `YamlDotNet` to read note properties back.
 - Only stable MIT or Apache 2.0 packages. Aspire's PostgreSQL client package is a preview, so health checks and tracing are wired by hand.
 - `Domain` and `Application` use only `SharedKernel`'s names for messages, whose interfaces descend from `MediatR`'s.
 - Handlers reach data through `IRepository` and `IReadRepository` with specifications. The Entity Framework repository is in `Infrastructure`, and saves as it adds.

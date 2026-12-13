@@ -46,6 +46,37 @@ internal sealed class ObsidianVault(IOptions<VaultOptions> options) : IVault
         }
     }
 
+    public async Task<IReadOnlyDictionary<VideoId, VideoDetails>> ReadDetailsAsync(
+        IReadOnlyCollection<Video> videos, CancellationToken cancellationToken)
+    {
+        var read = new Dictionary<VideoId, VideoDetails>();
+        foreach (var video in videos)
+        {
+            if (video.NoteLocation is { } location
+                && await ReadDetailsAsync(video.ProviderVideoId, location, cancellationToken) is { } details)
+            {
+                read.Add(video.Id, details);
+            }
+        }
+
+        return read;
+    }
+
+    private async Task<VideoDetails?> ReadDetailsAsync(
+        ProviderVideoId providerVideoId, NoteLocation noteLocation, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var note = await ReadIfThereAsync(_options.Value.PathOf(noteLocation), cancellationToken);
+            var properties = note is null ? null : NoteProperties.Read(note);
+            return properties?.Id == providerVideoId.Value ? properties.ToDetails() : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     // A copy is written before the note is removed, so that a stop in between leaves an extra old note
     // rather than none.
     private static async Task SetAsideOldNotesAsync(
@@ -73,7 +104,7 @@ internal sealed class ObsidianVault(IOptions<VaultOptions> options) : IVault
         {
             return await File.ReadAllTextAsync(file, cancellationToken);
         }
-        catch (FileNotFoundException)
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
             return null;
         }

@@ -6,8 +6,10 @@ public sealed class VideoActions(TextWriter output, TextWriter error, SignInStor
     private const string IdHeading = "ID";
     private const string ProviderIdHeading = "Provider ID";
     private const string StateHeading = "State";
+    private const string TitleHeading = "Title";
     private const int IdWidth = 6;
     private const int ProviderIdWidth = 13;
+    private const int StateWidth = 17;
 
     private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
     private readonly TextWriter _error = error ?? throw new ArgumentNullException(nameof(error));
@@ -41,10 +43,10 @@ public sealed class VideoActions(TextWriter output, TextWriter error, SignInStor
             return ExitCode.Success;
         }
 
-        await Write(IdHeading, ProviderIdHeading, StateHeading, cancellationToken);
+        await WriteHeadingsAsync(cancellationToken);
         foreach (var video in result.Value)
         {
-            await Write(video.Id.ToString(), video.ProviderVideoId, video.State, cancellationToken);
+            await WriteVideoAsync(video.Id, video.ProviderVideoId, video.State, video.Title, video.Reason, cancellationToken);
         }
 
         return ExitCode.Success;
@@ -62,14 +64,32 @@ public sealed class VideoActions(TextWriter output, TextWriter error, SignInStor
             return ExitCode.Error;
         }
 
-        await Write(IdHeading, ProviderIdHeading, StateHeading, cancellationToken);
-        await Write(result.Value.Id.ToString(), result.Value.ProviderVideoId, result.Value.State, cancellationToken);
+        var video = result.Value;
+        await WriteHeadingsAsync(cancellationToken);
+        await WriteVideoAsync(video.Id, video.ProviderVideoId, video.State, video.Title, video.Reason, cancellationToken);
         return ExitCode.Success;
     }
 
     private async Task<ServiceProvider> Connect(CancellationToken cancellationToken) =>
         new ServiceCollection().AddCli(await _signIns.Read(cancellationToken)).BuildServiceProvider();
 
-    private Task Write(string id, string providerId, string state, CancellationToken cancellationToken) =>
-        _output.Say($"{id,-IdWidth}{providerId,-ProviderIdWidth}{state}", cancellationToken);
+    private Task WriteHeadingsAsync(CancellationToken cancellationToken) =>
+        WriteRowAsync(IdHeading, ProviderIdHeading, StateHeading, TitleHeading, cancellationToken);
+
+    // A Video's row, and under its state why it failed or waits.
+    private async Task WriteVideoAsync(
+        VideoId id, string providerId, string state, string? title, string? reason,
+        CancellationToken cancellationToken)
+    {
+        await WriteRowAsync(id.ToString()!, providerId, state, title, cancellationToken);
+        if (reason is not null)
+        {
+            await WriteRowAsync(string.Empty, string.Empty, reason, null, cancellationToken);
+        }
+    }
+
+    private Task WriteRowAsync(
+        string id, string providerId, string state, string? title, CancellationToken cancellationToken) =>
+        _output.Say(
+            $"{id,-IdWidth}{providerId,-ProviderIdWidth}{state,-StateWidth}{title}".TrimEnd(), cancellationToken);
 }
