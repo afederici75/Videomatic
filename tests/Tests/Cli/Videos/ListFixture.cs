@@ -2,7 +2,7 @@ using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.Enumerations;
 using Videomatic.Domain.Videos.ValueObjects;
 
-namespace Videomatic.Tests.Cli;
+namespace Videomatic.Tests.Cli.Videos;
 
 public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(postgres)
 {

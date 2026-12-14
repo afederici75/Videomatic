@@ -4,7 +4,7 @@ The guides are the target. This lists where the code differs from them. Each ite
 
 ## Commands and queries
 
-- **`ListVideosQuery` is not paged.** It returns every Video as a `Result<IReadOnlyList<Item>>`. Lists return pages, as in [queries](queries.md): a search, a sort, a limit and a position, and a nested `Response`. Built with the first slice that needs a list.
+- **`ListVideosQuery` is not paged.** Its `Response` holds every Video in `Items`, and no `Next`. Lists return pages, as in [queries](queries.md): a search, a sort, a limit and a position, and a nested `Response`. Built with the first slice that needs a list.
 
 ## Persistence
 

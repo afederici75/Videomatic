@@ -1,4 +1,4 @@
-namespace Videomatic.Cli;
+namespace Videomatic.Cli.Login;
 
 /// <summary><c>videomatic login</c>: checks the Access token with the app, then remembers it.</summary>
 public sealed class LoginRunner(TextWriter output, SignInStore signIns)
@@ -13,13 +13,8 @@ public sealed class LoginRunner(TextWriter output, SignInStore signIns)
         var address = Read(appAddress);
         var token = await new SecretPrompt(_output).Ask(TokenPrompt, cancellationToken);
         var signIn = new SignIn(address, token);
-        await using (var services = new ServiceCollection()
-            .AddCli(signIn, Messages.TokenRefused)
-            .BuildServiceProvider())
-        {
-            // Reading the list through proves that the app answers there and accepts the token.
-            await services.GetRequiredService<ISender>().Send(new ListVideosQuery(), cancellationToken);
-        }
+        // Reading the list proves that the app answers there and accepts the token.
+        await AppClient.Connect(signIn, Messages.TokenRefused).ListVideos(cancellationToken);
 
         await _signIns.Save(signIn, cancellationToken);
         await _output.Say(Messages.SignedIn(address), cancellationToken);

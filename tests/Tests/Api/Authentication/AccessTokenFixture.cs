@@ -10,7 +10,7 @@ public sealed class AccessTokenFixture(PostgresContainer postgres) : ApiTest(pos
         var response = await client.GetAsync("/videos", Cancellation);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("[]", await response.Content.ReadAsStringAsync(Cancellation));
+        Assert.Equal("""{"items":[]}""", await response.Content.ReadAsStringAsync(Cancellation));
     }
 
     [Theory]
@@ -35,7 +35,7 @@ public sealed class AccessTokenFixture(PostgresContainer postgres) : ApiTest(pos
         Assert.Equal(HttpStatusCode.Unauthorized, list.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, submit.StatusCode);
         using var signedIn = App.CreateClient(AccessToken);
-        Assert.Equal("[]", await signedIn.GetStringAsync("/videos", Cancellation));
+        Assert.Equal("""{"items":[]}""", await signedIn.GetStringAsync("/videos", Cancellation));
     }
 
     [Fact]

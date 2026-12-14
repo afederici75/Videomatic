@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Videomatic.Cli;
+namespace Videomatic.Cli.Login;
 
 /// <summary>Remembers the sign-in on this machine, so it is asked for once.</summary>
 public sealed class SignInStore(string path)

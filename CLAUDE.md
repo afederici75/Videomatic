@@ -32,7 +32,7 @@ New and changed code follows the guides. Some older code does not yet: [`docs/co
 ## This project
 
 - A Provider's ID is never the key.
-- The command line sends the same commands and queries, with handlers of its own that carry them to the app.
+- The command line calls the API through the client generated from its description, with the commands and responses of `Application`.
 
 ## Tests
 

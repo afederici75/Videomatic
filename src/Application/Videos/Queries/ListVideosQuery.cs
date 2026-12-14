@@ -3,8 +3,12 @@ using Videomatic.Application.Videos.Specifications;
 namespace Videomatic.Application.Videos.Queries;
 
 /// <summary>Every Video, oldest first.</summary>
-public sealed record ListVideosQuery : IQuery<Result<IReadOnlyList<ListVideosQuery.Item>>>
+public sealed record ListVideosQuery : IQuery<Result<ListVideosQuery.Response>>
 {
+    /// <summary>The list that was asked for.</summary>
+    /// <param name="Items">The Videos, one row each.</param>
+    public sealed record Response(IReadOnlyList<Item> Items);
+
     /// <summary>One Video of a list.</summary>
     /// <param name="Id">The Video's ID.</param>
     /// <param name="Provider">The site it comes from.</param>
@@ -28,19 +32,19 @@ public sealed record ListVideosQuery : IQuery<Result<IReadOnlyList<ListVideosQue
     }
 
     internal sealed class Handler(IReadRepository<Video> videos, IVault vault)
-        : IQueryHandler<ListVideosQuery, Result<IReadOnlyList<Item>>>
+        : IQueryHandler<ListVideosQuery, Result<Response>>
     {
         private readonly IReadRepository<Video> _videos = videos ?? throw new ArgumentNullException(nameof(videos));
 
         private readonly IVault _vault = vault ?? throw new ArgumentNullException(nameof(vault));
 
-        public async Task<Result<IReadOnlyList<Item>>> Handle(
+        public async Task<Result<Response>> Handle(
             ListVideosQuery query, CancellationToken cancellationToken)
         {
             var found = await _videos.ListAsync(new VideosListSpecification(), cancellationToken);
             var titles = await _vault.ReadTitlesAsync(found, cancellationToken);
-            return Result.Success<IReadOnlyList<Item>>(
-                [.. found.Select(video => Item.From(video, titles.GetValueOrDefault(video.Id)))]);
+            return Result.Success(new Response(
+                [.. found.Select(video => Item.From(video, titles.GetValueOrDefault(video.Id)))]));
         }
     }
 }
