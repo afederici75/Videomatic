@@ -11,9 +11,10 @@ public sealed record GetVideoQuery(int Id) : IQuery<Result<GetVideoQuery.Respons
     /// <param name="Title">What its note says; null while it has no readable note.</param>
     /// <param name="State">Where it stands.</param>
     /// <param name="Reason">Why it failed or waits.</param>
+    /// <param name="Jobs">The work on it, in the order it is done.</param>
     public sealed record Response(
         int Id, string Provider, string ProviderVideoId, string Address, string? Title, string State,
-        string? Reason)
+        string? Reason, IReadOnlyList<JobItem> Jobs)
     {
         internal static Response From(Video video, string? title) => new(
             video.Id.Value,
@@ -22,7 +23,29 @@ public sealed record GetVideoQuery(int Id) : IQuery<Result<GetVideoQuery.Respons
             video.ProviderVideoId.ToAddress(),
             title,
             video.State.ToString(),
-            video.FailureOrWaitingReason());
+            video.FailureOrWaitingReason(),
+            [.. video.Jobs.OrderBy(job => job.Kind).Select(JobItem.From)]);
+    }
+
+    /// <summary>One piece of work on the Video, and how it is going.</summary>
+    /// <param name="Kind">Which work it is.</param>
+    /// <param name="State">Where it stands.</param>
+    /// <param name="Percent">How far the latest attempt got.</param>
+    /// <param name="Message">What it is doing, or why it waits.</param>
+    /// <param name="Attempts">How many attempts have been used.</param>
+    /// <param name="Duration">How long the latest finished attempt took.</param>
+    /// <param name="Error">Why the last attempt failed.</param>
+    public sealed record JobItem(
+        string Kind, string State, int Percent, string Message, int Attempts, TimeSpan? Duration, string? Error)
+    {
+        internal static JobItem From(Job job) => new(
+            job.Kind.ToString(),
+            job.State.ToString(),
+            job.Progress.Percent,
+            job.Progress.Message,
+            job.Attempts,
+            job.Duration,
+            job.LastError);
     }
 
     internal sealed class Handler(IReadRepository<Video> videos, IVault vault)
