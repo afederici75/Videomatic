@@ -60,7 +60,7 @@ public static class AppClient
             ValueTask.FromResult<Exception?>(new CommandFailedException(Messages.NotTheApp(address))),
         TransportExceptionFactory = (_, exception, cancellationToken) => cancellationToken.IsCancellationRequested
             ? exception
-            : new CommandFailedException(Messages.CannotReach(address)),
+            : new AppUnreachableException(Messages.CannotReach(address)),
     };
 
     private static async Task<string> ExplainAsync(HttpResponseMessage response, Uri address, string refusedMessage)

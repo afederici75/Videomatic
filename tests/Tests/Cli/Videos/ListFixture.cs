@@ -21,8 +21,8 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
     public async Task Every_video_is_listed_with_its_state_oldest_first()
     {
         await SignIn();
-        await Videomatic.Run(["videos", "add", "https://youtu.be/BaOAjmj1Sdk"]);
-        await Videomatic.Run(["videos", "add", "https://youtu.be/-aOAjmj1S_k"]);
+        await AddSubmittedAsync("BaOAjmj1Sdk");
+        await AddSubmittedAsync("-aOAjmj1S_k");
 
         var list = await Videomatic.Run(["videos", "list"]);
 
@@ -100,8 +100,8 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
     public async Task One_video_is_got_by_its_id()
     {
         await SignIn();
-        await Videomatic.Run(["videos", "add", "https://youtu.be/BaOAjmj1Sdk"]);
-        await Videomatic.Run(["videos", "add", "https://youtu.be/-aOAjmj1S_k"]);
+        await AddSubmittedAsync("BaOAjmj1Sdk");
+        await AddSubmittedAsync("-aOAjmj1S_k");
 
         var got = await Videomatic.Run(["videos", "get", "2"]);
 
@@ -121,6 +121,9 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
         Assert.NotEqual(Success, got.ExitCode);
         Assert.Equal("There is no such Video.", got.Error.Trim());
     }
+
+    private Task AddSubmittedAsync(string youTubeId) =>
+        AddAsync(Video.Create(ProviderVideoId.Parse(youTubeId), TimeProvider.System));
 
     private static string[] Lines(string output) =>
         [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd())];

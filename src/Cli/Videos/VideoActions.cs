@@ -13,15 +13,18 @@ public sealed class VideoActions(TextWriter output, SignInStore signIns)
     private const int ProviderIdWidth = 13;
     private const int StateWidth = 17;
 
+    private static readonly TimeSpan AskEvery = TimeSpan.FromSeconds(1);
+
     private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
     private readonly SignInStore _signIns = signIns ?? throw new ArgumentNullException(nameof(signIns));
 
     /// <summary><c>videomatic videos add</c></summary>
-    public async Task Add(string address, CancellationToken cancellationToken)
+    public async Task<int> Add(string address, CancellationToken cancellationToken)
     {
         var api = await Connect(cancellationToken);
-        var video = await api.SubmitVideo(new SubmitVideoCommand(address), cancellationToken);
-        await _output.Say(Messages.Added(video.ProviderVideoId), cancellationToken);
+        var added = await api.SubmitVideo(new SubmitVideoCommand(address), cancellationToken);
+        var watcher = new ImportWatcher(api, AskEvery);
+        return await ProgressScreen.Run(_output, show => watcher.Watch(added, show, cancellationToken));
     }
 
     /// <summary><c>videomatic videos list</c></summary>

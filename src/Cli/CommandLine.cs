@@ -53,7 +53,7 @@ public sealed class CommandLine(TextWriter output, TextWriter error, SignInStore
         var videoAddress = new Argument<string>("address") { Description = "The video's YouTube ID or address." };
         var add = new Command("add", "Add a video.") { videoAddress };
         add.SetAction((parsed, cancellationToken) =>
-            Succeed(actions.Add(parsed.GetRequiredValue(videoAddress), cancellationToken)));
+            actions.Add(parsed.GetRequiredValue(videoAddress), cancellationToken));
 
         var list = new Command("list", "Every video and its state.");
         list.SetAction((_, cancellationToken) => Succeed(actions.List(cancellationToken)));

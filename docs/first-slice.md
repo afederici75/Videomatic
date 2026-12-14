@@ -139,7 +139,7 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 - Handlers reach data through `IRepository` and `IReadRepository` with specifications. The Entity Framework repository is in `Infrastructure`, and saves as it adds.
 - Each command runs in one transaction, which a pipeline behavior commits only if the command succeeds.
 - Each project registers itself with one method, such as `AddApplication`.
-- The library that draws the progress view is not chosen.
+- `Spectre.Console` draws the progress view, redrawn in place in a terminal and written line by line otherwise. Until audio is downloaded, `add` ends once the note is written.
 
 ### Domain
 

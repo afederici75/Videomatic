@@ -26,7 +26,7 @@ public sealed class BrokenAnswerFixture
             Cancellation);
         var api = Connect(app);
 
-        var failure = await Assert.ThrowsAsync<CommandFailedException>(() =>
+        var failure = await Assert.ThrowsAsync<AppUnreachableException>(() =>
             api.SubmitVideo(new SubmitVideoCommand("https://youtu.be/BaOAjmj1Sdk"), Cancellation));
 
         Assert.StartsWith("Cannot reach the app", failure.Message);
@@ -46,7 +46,7 @@ public sealed class BrokenAnswerFixture
             Cancellation);
         var api = Connect(app);
 
-        var failure = await Assert.ThrowsAsync<CommandFailedException>(() => api.ListVideos(Cancellation));
+        var failure = await Assert.ThrowsAsync<AppUnreachableException>(() => api.ListVideos(Cancellation));
 
         Assert.StartsWith("Cannot reach the app", failure.Message);
     }

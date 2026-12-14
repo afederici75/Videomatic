@@ -11,7 +11,10 @@ public static class Messages
 
     public static string SignedIn(Uri address) => $"Signed in to {Shown(address)}.";
 
-    public static string Added(string id) => $"Added {id}.";
+    public const string NoteWritten = "Note written. This version stops here.";
+    public const string StoppedWatching = "Stopped watching. The import carries on.";
+
+    public static string TryingAgain(string problem) => $"{problem}. Trying again.";
 
     public static string CannotReach(Uri address) => $"Cannot reach the app at {Shown(address)}";
 

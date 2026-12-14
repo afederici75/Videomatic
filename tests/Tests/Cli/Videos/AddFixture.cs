@@ -2,17 +2,38 @@ namespace Videomatic.Tests.Cli.Videos;
 
 public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(postgres)
 {
+    // The command waits for the note, so the Worker has to write it.
+    protected override bool FetchesDetails => true;
+
     [Fact]
-    public async Task A_new_video_is_added_and_listed_as_submitted()
+    public async Task A_new_video_is_watched_until_its_note_is_written()
     {
+        YouTube.Answers(FakeProvider.Details("How Tides Really Work"));
         await SignIn();
 
         var add = await Videomatic.Run(["videos", "add", "https://youtu.be/BaOAjmj1Sdk"]);
 
         Assert.Equal(Success, add.ExitCode);
-        Assert.Equal("Added BaOAjmj1Sdk.", add.Output.Trim());
+        Assert.Contains("How Tides Really Work", add.Output);
+        Assert.Matches(@"✓ Details   \d+s", add.Output);
+        Assert.EndsWith("Note written. This version stops here.", add.Output.Trim());
         var list = await Videomatic.Run(["videos", "list"]);
-        Assert.Matches(@"BaOAjmj1Sdk\s+Submitted", list.Output);
+        Assert.Matches(@"BaOAjmj1Sdk\s+DetailsFetched", list.Output);
+    }
+
+    [Fact]
+    public async Task An_import_that_fails_says_why_and_ends_with_its_own_code()
+    {
+        await SignIn();
+        // YouTube knows the video when it is submitted, and refuses it to the details Job.
+        YouTube.KnowsNext();
+        YouTube.RefusesNext("Private video.");
+
+        var add = await Videomatic.Run(["videos", "add", "https://youtu.be/BaOAjmj1Sdk"]);
+
+        Assert.Equal(ImportFailed, add.ExitCode);
+        Assert.Contains("✗ Details   Private video.", add.Output);
+        Assert.DoesNotContain("Note written", add.Output);
     }
 
     [Fact]
@@ -63,7 +84,7 @@ public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(pos
         var add = await Videomatic.Run(["videos", "add", "-aOAjmj1S_k"]);
 
         Assert.Equal(Success, add.ExitCode);
-        Assert.Equal("Added -aOAjmj1S_k.", add.Output.Trim());
+        Assert.Contains("Note written", add.Output);
     }
 
     [Fact]
