@@ -151,9 +151,9 @@ public sealed class VideoNoteFixture(PostgresContainer postgres) : ApiTest(postg
     {
         await using var scope = App.Services.CreateAsyncScope();
         var videos = await scope.ServiceProvider.GetRequiredService<IReadRepository<Video>>().ListAsync(Cancellation);
-        var details = await App.Services.GetRequiredService<IVault>().ReadDetailsAsync(videos, Cancellation);
-        return [.. videos.OrderBy(video => video.Id.Value).Where(video => details.ContainsKey(video.Id))
-            .Select(video => details[video.Id])];
+        var locations = videos.OrderBy(video => video.Id.Value).Select(video => video.NoteLocation!).ToList();
+        var notes = await App.Services.GetRequiredService<IVault>().ReadNotesAsync(locations, Cancellation);
+        return [.. locations.Where(notes.ContainsKey).Select(location => notes[location].Details)];
     }
 
     private async Task<string> AddedNoteAsync() => Vault.At((await AddWithNoteAsync("BaOAjmj1Sdk")).Value);

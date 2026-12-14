@@ -40,8 +40,8 @@ public sealed record GetVideoQuery(VideoId Id) : IQuery<Result<GetVideoQuery.Res
                 return Result.NotFound(VideoMessages.NotFound);
             }
 
-            var details = await _vault.ReadDetailsAsync([video], cancellationToken);
-            return Result.Success(Response.From(video, details.GetValueOrDefault(video.Id)?.Title));
+            var titles = await _vault.ReadTitlesAsync([video], cancellationToken);
+            return Result.Success(Response.From(video, titles.GetValueOrDefault(video.Id)));
         }
     }
 }

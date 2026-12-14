@@ -10,14 +10,13 @@ public interface IVault
     Task<Result<NoteLocation>> CreateNoteAsync(
         ProviderVideoId providerVideoId, VideoDetails details, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// What the Video notes say about their videos, all in one read, each only from where the note was last seen.
-    /// </summary>
+    /// <summary>What the Video notes at these locations say, all in one read.</summary>
     /// <returns>
-    /// The details by Video. A Video is left out when its note is not there, is not readable or has no title.
+    /// What each says, by location. A location is left out when no note is there, or what is there is not readable
+    /// or has no ID or title.
     /// </returns>
-    Task<IReadOnlyDictionary<VideoId, VideoDetails>> ReadDetailsAsync(
-        IReadOnlyCollection<Video> videos, CancellationToken cancellationToken);
+    Task<IReadOnlyDictionary<NoteLocation, NoteContents>> ReadNotesAsync(
+        IEnumerable<NoteLocation> locations, CancellationToken cancellationToken);
 
     /// <summary>Removes a Video note, with anything written in it. One that is already gone is fine.</summary>
     /// <returns>Success, or an error saying why the note is still there.</returns>

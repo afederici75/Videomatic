@@ -38,9 +38,9 @@ public sealed record ListVideosQuery : IQuery<Result<IReadOnlyList<ListVideosQue
             ListVideosQuery query, CancellationToken cancellationToken)
         {
             var found = await _videos.ListAsync(new VideosListSpecification(), cancellationToken);
-            var details = await _vault.ReadDetailsAsync(found, cancellationToken);
+            var titles = await _vault.ReadTitlesAsync(found, cancellationToken);
             return Result.Success<IReadOnlyList<Item>>(
-                [.. found.Select(video => Item.From(video, details.GetValueOrDefault(video.Id)?.Title))]);
+                [.. found.Select(video => Item.From(video, titles.GetValueOrDefault(video.Id)))]);
         }
     }
 }

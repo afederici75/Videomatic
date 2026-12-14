@@ -46,30 +46,30 @@ internal sealed class ObsidianVault(IOptions<VaultOptions> options) : IVault
         }
     }
 
-    public async Task<IReadOnlyDictionary<VideoId, VideoDetails>> ReadDetailsAsync(
-        IReadOnlyCollection<Video> videos, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<NoteLocation, NoteContents>> ReadNotesAsync(
+        IEnumerable<NoteLocation> locations, CancellationToken cancellationToken)
     {
-        var read = new Dictionary<VideoId, VideoDetails>();
-        foreach (var video in videos)
+        var notes = new Dictionary<NoteLocation, NoteContents>();
+        foreach (var location in locations.Distinct())
         {
-            if (video.NoteLocation is { } location
-                && await ReadDetailsAsync(video.ProviderVideoId, location, cancellationToken) is { } details)
+            if (await ReadNoteAsync(location, cancellationToken) is { } note)
             {
-                read.Add(video.Id, details);
+                notes.Add(location, note);
             }
         }
 
-        return read;
+        return notes;
     }
 
-    private async Task<VideoDetails?> ReadDetailsAsync(
-        ProviderVideoId providerVideoId, NoteLocation noteLocation, CancellationToken cancellationToken)
+    private async Task<NoteContents?> ReadNoteAsync(NoteLocation location, CancellationToken cancellationToken)
     {
         try
         {
-            var note = await ReadIfThereAsync(_options.Value.PathOf(noteLocation), cancellationToken);
+            var note = await ReadIfThereAsync(_options.Value.PathOf(location), cancellationToken);
             var properties = note is null ? null : NoteProperties.Read(note);
-            return properties?.Id == providerVideoId.Value ? properties.ToDetails() : null;
+            return properties is { Id: { } id } && properties.ToDetails() is { } details
+                ? new NoteContents(id, details)
+                : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
