@@ -127,6 +127,50 @@
   },
   "components": {
     "schemas": {
+      "GetVideoQueryJobItem": {
+        "required": [
+          "kind",
+          "state",
+          "percent",
+          "message",
+          "attempts",
+          "duration",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "percent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "duration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "GetVideoQueryResponse": {
         "required": [
           "id",
@@ -135,7 +179,8 @@
           "address",
           "title",
           "state",
-          "reason"
+          "reason",
+          "jobs"
         ],
         "type": "object",
         "properties": {
@@ -166,6 +211,12 @@
               "null",
               "string"
             ]
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GetVideoQueryJobItem"
+            }
           }
         }
       },
