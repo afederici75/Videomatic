@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Videomatic.Cli;
+namespace Videomatic.Cli.Login;
 
 /// <summary>Asks for a secret without showing it on screen.</summary>
 public sealed class SecretPrompt(TextWriter output)

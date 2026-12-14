@@ -13,7 +13,7 @@
 
   <!-- Listed, or a changed description would leave the generated client as it was. -->
   <ItemGroup>
-    <AdditionalFiles Include="openapi.json" />
+    <AdditionalFiles Include="Client/openapi.json" />
   </ItemGroup>
 
   <ItemGroup>

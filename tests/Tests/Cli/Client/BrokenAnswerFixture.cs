@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Videomatic.Cli;
+using Videomatic.Cli.Client;
 using Videomatic.Cli.Generated;
+using Videomatic.Cli.Login;
 
-namespace Videomatic.Tests.Cli;
+namespace Videomatic.Tests.Cli.Client;
 
 public sealed class BrokenAnswerFixture
 {

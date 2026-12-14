@@ -2,7 +2,7 @@
 
   <!-- Each build writes the API's description where the command line's client is generated from it. -->
   <PropertyGroup>
-    <OpenApiDocumentsDirectory>../Cli</OpenApiDocumentsDirectory>
+    <OpenApiDocumentsDirectory>../Cli/Client</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
   </PropertyGroup>
 

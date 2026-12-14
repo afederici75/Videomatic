@@ -6,7 +6,7 @@ using System.Text.Json.Serialization.Metadata;
 using Refit;
 using Videomatic.Cli.Generated;
 
-namespace Videomatic.Cli;
+namespace Videomatic.Cli.Client;
 
 /// <summary>
 /// Makes the client of the app's API, which is generated from the app's description of it. Every way a call can

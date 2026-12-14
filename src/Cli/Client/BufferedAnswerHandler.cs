@@ -1,4 +1,4 @@
-namespace Videomatic.Cli;
+namespace Videomatic.Cli.Client;
 
 /// <summary>
 /// Reads the whole answer before passing it on, so that the client's time limit covers all of it and one cut

@@ -1,4 +1,4 @@
-namespace Videomatic.Cli;
+namespace Videomatic.Cli.Login;
 
 /// <summary><c>videomatic login</c>: checks the Access token with the app, then remembers it.</summary>
 public sealed class LoginRunner(TextWriter output, SignInStore signIns)

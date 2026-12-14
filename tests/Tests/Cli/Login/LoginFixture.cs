@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Builder;
-namespace Videomatic.Tests.Cli;
+namespace Videomatic.Tests.Cli.Login;
 
 public sealed class LoginFixture(PostgresContainer postgres) : CommandLineTest(postgres)
 {
