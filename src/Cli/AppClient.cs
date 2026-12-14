@@ -3,6 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using Refit;
+using Videomatic.Cli.Generated;
 
 namespace Videomatic.Cli;
 
@@ -15,23 +18,33 @@ public sealed class AppClient(SignIn signIn, string refusedMessage, TimeSpan pat
     private readonly HttpClient _http = Connect(signIn, refusedMessage, patience);
     private readonly string _refusedMessage = refusedMessage ?? throw new ArgumentNullException(nameof(refusedMessage));
 
+    // Refit reads and writes no JSON until told how to find out what a type holds.
+    private static readonly RefitSettings Settings = new()
+    {
+        ContentSerializer = new SystemTextJsonContentSerializer(
+            new JsonSerializerOptions(JsonSerializerOptions.Web) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() }),
+    };
+
+    private IVideomaticApi? _api;
+
+    /// <summary>The app's endpoints, as generated from its description of them.</summary>
+    internal IVideomaticApi Api => _api ??= RestService.ForGenerated<IVideomaticApi>(_http, Settings);
+
     /// <summary>
-    /// Sends a request. A success is returned, and so is a refusal of what was sent, for the caller
+    /// Calls the app. A success is returned, and so is a refusal of what was sent, for the caller
     /// to explain with <see cref="ReadRefusal"/>.
     /// </summary>
     public async Task<HttpResponseMessage> Send(
-        HttpRequestMessage request, CancellationToken cancellationToken)
+        Func<Task<HttpResponseMessage>> call, CancellationToken cancellationToken)
     {
         HttpResponseMessage response;
         try
         {
-            using (request)
-            {
-                response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken);
-            }
+            response = await call();
         }
-        catch (HttpRequestException)
+        catch (Exception exception) when (exception is HttpRequestException or ApiRequestException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             throw CannotReach();
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -84,7 +97,7 @@ public sealed class AppClient(SignIn signIn, string refusedMessage, TimeSpan pat
             throw new CommandFailedException(refusedMessage);
         }
 
-        var http = new HttpClient { BaseAddress = signIn.Address, Timeout = patience };
+        var http = new HttpClient(new BufferedAnswerHandler()) { BaseAddress = signIn.Address, Timeout = patience };
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(TokenScheme, signIn.Token);
         return http;
     }

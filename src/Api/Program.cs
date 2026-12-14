@@ -1,3 +1,4 @@
+using System.Reflection;
 using Scalar.AspNetCore;
 using Videomatic.Api;
 using Videomatic.Api.Videos;
@@ -8,14 +9,25 @@ using Videomatic.SharedKernel;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// The build runs this program to have its endpoints described, and then there is no token, Vault or database.
+var describing = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+
 builder.AddServiceDefaults();
-builder.AddApi();
+builder.AddApiDescription();
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure();
+if (!describing)
+{
+    builder.AddApi();
+    builder.Services.AddInfrastructure();
+}
 
 var app = builder.Build();
 
-app.UseApi();
+if (!describing)
+{
+    app.UseApi();
+}
+
 app.MapDefaultEndpoints();
 app.MapVideoEndpoints();
 if (app.Environment.IsDevelopment())

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 
 namespace Videomatic.Cli.Videos;
 
@@ -12,12 +11,8 @@ internal sealed class SubmitVideoOverHttpHandler(AppClient app)
     public async Task<Result<SubmitVideoCommand.Response>> Handle(
         SubmitVideoCommand command, CancellationToken cancellationToken)
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, VideoRoutes.Videos)
-        {
-            Content = JsonContent.Create(command),
-        };
-        // The whole answer, so that one cut short is noticed here.
-        using var response = await _app.Send(request, cancellationToken);
+        using var response = await _app.Send(
+            () => _app.Api.SubmitVideo(command, cancellationToken), cancellationToken);
         switch (response.StatusCode)
         {
             case HttpStatusCode.BadRequest:

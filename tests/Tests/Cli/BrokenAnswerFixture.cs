@@ -53,6 +53,20 @@ public sealed class BrokenAnswerFixture
         Assert.StartsWith("Cannot reach the app", failure.Message);
     }
 
+    [Fact]
+    public async Task An_app_served_under_a_path_is_asked_under_it()
+    {
+        await using var app = await StandInApp.Start(
+            stand => stand.MapGet("/videomatic/videos", () => Array.Empty<ListVideosQuery.Item>()), Cancellation);
+        await using var services = new ServiceCollection()
+            .AddCli(new SignIn(new Uri(app.Address, "videomatic/"), "token"))
+            .BuildServiceProvider();
+
+        var list = await services.GetRequiredService<ISender>().Send(new ListVideosQuery(), Cancellation);
+
+        Assert.Empty(list.Value);
+    }
+
     private static ServiceProvider Connect(StandInApp app) => new ServiceCollection()
         .AddCli(new SignIn(app.Address, "token"), patience: TimeSpan.FromSeconds(1))
         .BuildServiceProvider();

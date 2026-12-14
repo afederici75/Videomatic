@@ -11,7 +11,7 @@ internal sealed class GetVideoOverHttpHandler(AppClient app)
     public async Task<Result<GetVideoQuery.Response>> Handle(GetVideoQuery query, CancellationToken cancellationToken)
     {
         using var response = await _app.Send(
-            new HttpRequestMessage(HttpMethod.Get, VideoRoutes.Named(query.Id)), cancellationToken);
+            () => _app.Api.GetVideo(query.Id, cancellationToken), cancellationToken);
         return response.StatusCode switch
         {
             HttpStatusCode.BadRequest => Result.Invalid(

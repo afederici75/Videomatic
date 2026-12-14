@@ -11,7 +11,7 @@ internal sealed class ListVideosOverHttpHandler(AppClient app)
     public async Task<Result<IReadOnlyList<ListVideosQuery.Item>>> Handle(
         ListVideosQuery query, CancellationToken cancellationToken)
     {
-        using var response = await _app.Send(new HttpRequestMessage(HttpMethod.Get, VideoRoutes.Videos), cancellationToken);
+        using var response = await _app.Send(() => _app.Api.ListVideos(cancellationToken), cancellationToken);
         return response.StatusCode switch
         {
             HttpStatusCode.BadRequest => Result.Invalid(

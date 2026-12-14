@@ -13,11 +13,9 @@ public static class DependencyInjection
 {
     private const string BearerScheme = "Bearer";
 
-    /// <summary>What only a web host needs: the config folder, the Access token, and who is asking.</summary>
-    public static WebApplicationBuilder AddApi(this WebApplicationBuilder builder)
+    /// <summary>What the API's description of its endpoints depends on, which needs nothing from outside.</summary>
+    public static WebApplicationBuilder AddApiDescription(this WebApplicationBuilder builder)
     {
-        var configFolder = builder.Configuration.AddConfigFolder();
-        builder.Services.AddProblemDetails();
         builder.Services.AddOpenApi(options =>
         {
             // A nested type is named after its outer one, or every command's Response would be one schema.
@@ -40,6 +38,14 @@ public static class DependencyInjection
         // A number is only ever a number, so that an ID is described as one and not also as text.
         builder.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
+        return builder;
+    }
+
+    /// <summary>What only a running web host needs: the config folder, the Access token, and who is asking.</summary>
+    public static WebApplicationBuilder AddApi(this WebApplicationBuilder builder)
+    {
+        var configFolder = builder.Configuration.AddConfigFolder();
+        builder.Services.AddProblemDetails();
         builder.Services.AddExceptionHandler<RefusalExceptionHandler>();
         // Otherwise a request that cannot be read is turned away without a word.
         builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);

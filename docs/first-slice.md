@@ -133,6 +133,7 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 
 - Projects: `SharedKernel`, `SharedKernel.EntityFrameworkCore`, `Domain`, `Application`, `Infrastructure`, `Api`, a command line, tests, and Aspire's `AppHost` and `ServiceDefaults`.
 - .NET 11, Aspire 17, PostgreSQL 18, EF Core 11 with `Npgsql.EntityFrameworkCore.PostgreSQL`, `MediatR` 12.5.0, FluentValidation, the `Ardalis.Result` and `Ardalis.Specification` packages, and `YamlDotNet` to read note properties back.
+- The command line's client is generated: each build of the API writes its OpenAPI document to `src/Cli/openapi.json`, from which Refitter makes a `Refit` interface. Turning answers into results and messages is written by hand.
 - Only stable MIT or Apache 2.0 packages. Aspire's PostgreSQL client package is a preview, so health checks and tracing are wired by hand.
 - `Domain` and `Application` use only `SharedKernel`'s names for messages, whose interfaces descend from `MediatR`'s.
 - Handlers reach data through `IRepository` and `IReadRepository` with specifications. The Entity Framework repository is in `Infrastructure`, and saves as it adds.

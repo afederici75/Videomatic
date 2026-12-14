@@ -1,0 +1,16 @@
+{
+  "openApiPath": "openapi.json",
+  "namespace": "Videomatic.Cli.Generated",
+  "naming": { "useOpenApiTitle": false, "interfaceName": "VideomaticApi" },
+  "generateContracts": false,
+  "additionalNamespaces": [
+    "Videomatic.Application.Videos.Commands"
+  ],
+  "typeAccessibility": "Internal",
+  "useCancellationTokens": true,
+  "responseTypeOverride": {
+    "SubmitVideo": "System.Net.Http.HttpResponseMessage",
+    "ListVideos": "System.Net.Http.HttpResponseMessage",
+    "GetVideo": "System.Net.Http.HttpResponseMessage"
+  }
+}
