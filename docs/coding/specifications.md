@@ -30,7 +30,7 @@ The library is Ardalis.Specification. A specification only **describes** the que
 Loading one aggregate by its ID is the one question the repository answers itself:
 
 ```csharp
-var video = await videos.GetByIdAsync(command.VideoId, cancellationToken);
+var video = await videos.GetByIdAsync(new VideoId(command.VideoId), cancellationToken);
 ```
 
 Do not write a specification for it. A specification is for any other question.

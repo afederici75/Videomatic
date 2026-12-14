@@ -26,7 +26,9 @@ public sealed class PostgresContainer : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        var builder = new PostgreSqlBuilder(Image);
+        // Each test has a database of its own, whose idle connections stay open for a while, so the server's usual
+        // 100 run out.
+        var builder = new PostgreSqlBuilder(Image).WithCommand("-c", "max_connections=500");
         if (UserPodmanSocket() is { } socket)
         {
             builder = builder.WithDockerEndpoint(socket);

@@ -33,7 +33,7 @@ public sealed class SendingFixture(PostgresContainer postgres) : ApiTest(postgre
             .BuildServiceProvider();
 
         var found = await services.GetRequiredService<ISender>()
-            .Send(new GetVideoQuery(new VideoId(12345)), Cancellation);
+            .Send(new GetVideoQuery(12345), Cancellation);
 
         Assert.Equal((ResultStatus.NotFound, "There is no such Video."), (found.Status, found.RefusalMessage()));
     }

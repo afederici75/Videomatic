@@ -10,7 +10,7 @@ public sealed class VideoGetFixture(PostgresContainer postgres) : ApiTest(postgr
         var second = await Submit(client, "https://youtu.be/-aOAjmj1S_k");
 
         var found = await client.GetFromJsonAsync<GetVideoQuery.Response>(
-            $"/videos/{second.Id}", Json.Options, Cancellation);
+            $"/videos/{second.Id}", Cancellation);
 
         Assert.Equal((second.Id, "-aOAjmj1S_k"), (found!.Id, found.ProviderVideoId));
     }
@@ -31,6 +31,6 @@ public sealed class VideoGetFixture(PostgresContainer postgres) : ApiTest(postgr
     {
         var response = await client.PostAsJsonAsync("/videos", new { address }, Cancellation);
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<SubmitVideoCommand.Response>(Json.Options, Cancellation))!;
+        return (await response.Content.ReadFromJsonAsync<SubmitVideoCommand.Response>(Cancellation))!;
     }
 }

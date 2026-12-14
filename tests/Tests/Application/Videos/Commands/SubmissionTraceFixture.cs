@@ -16,16 +16,16 @@ public sealed class SubmissionTraceFixture(PostgresContainer postgres) : OutboxT
 
         var response = await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
 
-        var id = (await response.Content.ReadFromJsonAsync<SubmitVideoCommand.Response>(Json.Options, Cancellation))!.Id;
+        var id = (await response.Content.ReadFromJsonAsync<SubmitVideoCommand.Response>(Cancellation))!.Id;
         await Traces.WaitForAsync(spans => spans.Any(span => span.OperationName == "ImportStartedHandler"));
         var command = Span("SubmitVideoCommand");
         Assert.Equal(
-            ["owner", "Created", id.Value, "youtube", "BaOAjmj1Sdk"],
+            ["owner", "Created", id, "youtube", "BaOAjmj1Sdk"],
             new[] { "user.name", "outcome", "videomatic.video.id", "videomatic.video.provider", "videomatic.video.provider_id" }
                 .Select(command.GetTagItem));
         var handler = Span("ImportStartedHandler");
         Assert.Equal(
-            [id.Value, "youtube", "BaOAjmj1Sdk"],
+            [id, "youtube", "BaOAjmj1Sdk"],
             new[] { "videomatic.video.id", "videomatic.video.provider", "videomatic.video.provider_id" }
                 .Select(handler.GetTagItem));
     }
@@ -35,7 +35,7 @@ public sealed class SubmissionTraceFixture(PostgresContainer postgres) : OutboxT
     {
         using var client = App.CreateClient(AccessToken);
         var first = await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
-        var id = (await first.Content.ReadFromJsonAsync<SubmitVideoCommand.Response>(Json.Options, Cancellation))!.Id;
+        var id = (await first.Content.ReadFromJsonAsync<SubmitVideoCommand.Response>(Cancellation))!.Id;
         await Traces.WaitForAsync(spans => spans.Any(span => span.OperationName == "SubmitVideoCommand"));
         Traces.Clear();
 
@@ -44,7 +44,7 @@ public sealed class SubmissionTraceFixture(PostgresContainer postgres) : OutboxT
 
         var command = Span("SubmitVideoCommand");
         Assert.Equal("BaOAjmj1Sdk", command.GetTagItem("videomatic.video.provider_id"));
-        Assert.Equal(id.Value, command.GetTagItem("videomatic.video.id"));
+        Assert.Equal(id, command.GetTagItem("videomatic.video.id"));
         Assert.Equal("Conflict", command.GetTagItem("outcome"));
         Assert.Equal((ActivityStatusCode.Error, "Already in the library."), (command.Status, command.StatusDescription));
     }

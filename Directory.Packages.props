@@ -25,6 +25,7 @@
     <PackageVersion Include="Npgsql.OpenTelemetry" Version="11.0.0" />
     <PackageVersion Include="Scalar.AspNetCore" Version="3.5.0" />
     <PackageVersion Include="System.CommandLine" Version="3.0.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
 
   <ItemGroup Label="Telemetry">

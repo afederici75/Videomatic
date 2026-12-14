@@ -45,14 +45,6 @@ internal static class NoteFileName
         return Unique(name, taken);
     }
 
-    /// <summary>The name for an older note, once set aside: its own, marked old.</summary>
-    /// <param name="fileName">The older note's name, which is already safe.</param>
-    /// <param name="taken">The names in use, compared without regard to capitals.</param>
-    public static string ForOld(string fileName, IReadOnlySet<string> taken) =>
-        Unique($"{Path.GetFileNameWithoutExtension(fileName)}{OldMark}", taken);
-
-    private const string OldMark = " (old)";
-
     private static string Unique(string name, IReadOnlySet<string> taken)
     {
         var file = name + Extension;

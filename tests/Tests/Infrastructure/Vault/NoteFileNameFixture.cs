@@ -54,6 +54,20 @@ public sealed class NoteFileNameFixture(PostgresContainer postgres) : ApiTest(po
         Assert.Equal("Mine", await File.ReadAllTextAsync(Vault.At($"{Notes}/tides.md"), Cancellation));
     }
 
+    [Fact]
+    public async Task An_older_note_of_the_same_video_is_left_as_it_was()
+    {
+        const string Older = "---\nvideomatic_id: BaOAjmj1Sdk\n---\nMy own words.\n";
+        Directory.CreateDirectory(Vault.At(Notes));
+        await File.WriteAllTextAsync(Vault.At($"{Notes}/Tides.md"), Older, Cancellation);
+        YouTube.Answers(new VideoDetails("Tides", null, null, null));
+
+        await WriteNoteAsync("BaOAjmj1Sdk");
+
+        Assert.Equal(["Tides 2.md", "Tides.md"], Names());
+        Assert.Equal(Older, await File.ReadAllTextAsync(Vault.At($"{Notes}/Tides.md"), Cancellation));
+    }
+
     protected override void Register(IServiceCollection services) => services.AddSingleton<TimeProvider>(_clock);
 
     private List<string> Names() => Directory.Exists(Vault.At(Notes))

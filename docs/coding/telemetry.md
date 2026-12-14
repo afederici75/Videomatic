@@ -47,7 +47,7 @@ Handlers start none. These do, under `ApplicationTelemetry.Name`:
 The pipeline knows the command's name and who sent it. It cannot know which `Video` a handler loaded, or which `Job` it claimed. Only the handler does, so it tags the current span itself:
 
 ```csharp
-var video = await videos.GetByIdAsync(command.VideoId, cancellationToken);
+var video = await videos.GetByIdAsync(new VideoId(command.VideoId), cancellationToken);
 Activity.Current.TagVideo(video);
 ```
 
