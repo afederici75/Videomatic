@@ -1,6 +1,6 @@
 namespace Videomatic.Domain.Videos.Enumerations;
 
-/// <summary>Which piece of work a Job is. Each kind is a lane of its own, running one Job at a time.</summary>
+/// <summary>Which piece of work a Job is. At most one Job of each kind runs at a time.</summary>
 public enum JobKind
 {
     Details = 0,

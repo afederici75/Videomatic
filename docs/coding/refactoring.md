@@ -8,7 +8,6 @@ The guides are the target. This lists where the code differs from them. Each ite
 
 ## Persistence
 
-- **A slow step is not yet looked after on a restart.** The lane renews the lease and stops the work of a Deleted Video, but a failed attempt does not yet hand its event out again at the Job's next start, a shutdown does not yet hand the attempt back with `JobReleased`, and a handler run again after a crash does not yet find its Job claimed. See [a slow step](domain-event-handlers.md#a-slow-step).
 - **The graphics lane and the download and transcription handlers.** Built with steps 3 and 4.
 
 ## Shared kernel

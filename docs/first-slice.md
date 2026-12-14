@@ -12,7 +12,7 @@ This page says what is true now. Where an older ticket says otherwise, this page
 - Submitting a new Video asks YouTube about it first, which takes a few seconds and is one of two requests for a good video, as the details Job asks again. Nothing is saved, and no Job starts, if the video is live, scheduled or still processing, or if `yt-dlp` fails for any reason (private, removed, age-restricted or blocked videos, no connection, a bot check, a rate limit). The person is told why: for a live video the app says so, and for a failure it shows what `yt-dlp` said. A known Video is refused as a duplicate without asking.
 - A Video exists from the moment its address is submitted. It is Submitted, then Details fetched once they are in its note, then Audio downloaded, then Ready; or its Import stops and it is Failed. A Delete takes it through Deleting, and then removes it.
 - Submitting a new or Failed Video starts its Import from the beginning, and a Deleted one is new again. A known one keeps its record. Submitting one whose Import is under way, or that is Ready, by its ID or in any link style, is refused as a duplicate and changes nothing, unless its note is gone (below). Submitting a Deleting one is always refused.
-- Three Jobs import a Video, in order: details, audio download, transcription. A fourth kind Deletes it. Each kind has its own lane, running one at a time.
+- Three Jobs import a Video, in order: details, audio download, transcription. A fourth kind Deletes it. Slow work runs in [lanes](coding/events-and-lanes.md), one step at a time in each: details and download share the network lane, and transcription has the graphics lane. A Delete never waits behind an Import.
 - A Video gets its three import Jobs when it is submitted, and has at most one Job of each kind. Only the one its state calls for runs.
 - A Job is Waiting, Running, Succeeded, Failed or Stopped. An Import Job has 3 attempts with growing delays, so a short loss of the connection fails nothing. Live, scheduled or still processing videos, and lasting refusals (private, removed, sign-in needed, members only, paid, blocked in this country), fail at once. Anything unrecognised gets the 3 attempts.
 - A crash uses an attempt. A normal shutdown does not: the Job carries on at the next start.
@@ -28,7 +28,7 @@ Why: [domain model](https://github.com/afederici75/Videomatic/issues/9), [what t
 - Asked for by `videomatic delete`, by the Delete or Abort button, or by removing the note. It works while the Import is under way, and while the Video is Ready or Failed.
 - The typed command and the Delete button ask first. Abort acts at once.
 - A Delete that cannot reach the Vault or the media folder is refused and changes nothing.
-- Otherwise the Video is saved as Deleting, which stops its Import Jobs. Its delete Job then stops any work still running, removes the note and the audio, and removes the Video's record. What is already gone counts as removed.
+- Otherwise the Video is saved as Deleting, which stops its Import Jobs. Work still running on it is cancelled, within 20 seconds, and removes what it wrote. The delete Job removes the note and the audio, and then the Video's record. What is already gone counts as removed.
 - A part that fails is run again, with no limit on attempts and also after a restart, until the Delete has finished. Nothing is put back, and the person never has to ask again. Meanwhile the Video shows Deleting and why.
 - The note is removed for good: the app keeps no copy and moves it to no trash. Links to it are left alone.
 - Nothing of a Deleted Video is kept, not even its record. Submitting it again, or a playlist that still holds it, imports it as a new Video.
@@ -56,7 +56,7 @@ Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32
   - when that Video is submitted again, which then imports it from the start;
   - during an Import, before each Job after the details starts and before it writes.
 - `list` and the Import page do not look, so they can show a Video whose note is gone until something does.
-- A Delete started because a note is gone removes no note, so one that turns up again survives, as an ordinary note.
+- A Delete started because a note is gone removes any note it finds, like every Delete.
 
 Why: [the note](https://github.com/afederici75/Videomatic/issues/8) ([prototype](https://github.com/afederici75/Videomatic/tree/prototype/video-note/prototypes/video-note)), [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32).
 
@@ -131,7 +131,7 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 
 ### Projects and packages
 
-- Projects: `SharedKernel`, `SharedKernel.EntityFrameworkCore`, `Domain`, `Application`, `Infrastructure`, `Api`, a command line, tests, and Aspire's `AppHost` and `ServiceDefaults`.
+- Projects: `SharedKernel`, `SharedKernel.EntityFrameworkCore`, `Domain`, `Application`, `Infrastructure`, `Api`, `Worker`, a command line, tests, and Aspire's `AppHost` and `ServiceDefaults`.
 - .NET 11, Aspire 17, PostgreSQL 18, EF Core 11 with `Npgsql.EntityFrameworkCore.PostgreSQL`, `MediatR` 12.5.0, FluentValidation, the `Ardalis.Result` and `Ardalis.Specification` packages, and `YamlDotNet` to read note properties back.
 - Only stable MIT or Apache 2.0 packages. Aspire's PostgreSQL client package is a preview, so health checks and tracing are wired by hand.
 - `Domain` and `Application` use only `SharedKernel`'s names for messages, whose interfaces descend from `MediatR`'s.
@@ -157,7 +157,7 @@ A Video changes only through these. Any other change throws. Events carry the `V
 | `Deleting()` | Submitted, Details fetched, Audio downloaded, Ready, Failed | Deleting | `VideoDeletingEvent` | forgets the reason | stops the Waiting and Running ones, adds the delete Job |
 | `Deleted()` | Deleting, with the delete Job Running | none: it is removed in the same save | `VideoDeletedEvent` | | removed with it |
 
-A Job holds its kind (details, download, transcription or Delete), state, attempts, earliest next start, lease, start time, duration, progress and last error. The kind is its lane, and the app picks the command from it. Only its `Video` changes it, and only these ways:
+A Job holds its kind (details, download, transcription or Delete), state, attempts, earliest next start, lease, start time, duration, progress and last error. The handler of the event that calls for a kind does its work. Only its `Video` changes it, and only these ways:
 
 | `Video` | The Job goes | Event |
 |---|---|---|
@@ -174,55 +174,60 @@ A Job holds its kind (details, download, transcription or Delete), state, attemp
 - A Job's progress is a percentage with a message, and it always has one: 0 and "Waiting" when added or waiting for another attempt, 0 and "Starting" when claimed, 100 and "Done" when it succeeds. A released Job says why it waits. One that gives up or is stopped keeps the percentage it reached.
 - Every event carries the `VideoId` and the `ProviderVideoId`, and Job events the `JobId` too. A Job being added, succeeding or stopping files no event of its own.
 
-Commands from the person: `SubmitVideoCommand`, `DeleteVideoCommand`; those of the check are named in step 6. Sent by the worker: `FetchDetailsCommand`, `DownloadAudioCommand`, `TranscribeVideoCommand`, `FinishDeleteCommand`.
+Commands from the person: `SubmitVideoCommand`, `DeleteVideoCommand`; those of the check are named in step 6. Nothing inside the app sends a command: what it does by itself, event handlers do.
 
 | Event | What happens next |
 |---|---|
-| `VideoTranscribedEvent` | delete the audio |
-| `JobGaveUpEvent` | remove the note and the audio, then mark the Video Failed |
-| every other event | only logged, for now: the `Video` adds and moves its own Jobs |
+| `VideoImportStartedEvent` | fetch the details and create the note (network lane) |
+| `VideoDetailsFetchedEvent` | download the audio (network lane) |
+| `AudioDownloadedEvent` | transcribe, and add the Transcript to the note (graphics lane) |
+| `VideoTranscribedEvent` | delete the audio (quick lane) |
+| `VideoDeletingEvent` | remove the note and the audio, then the record (quick lane) |
+| `JobGaveUpEvent` | remove the note and the audio, then mark the Video Failed (quick lane) |
+| every other event | nothing: the `Video` adds and moves its own Jobs |
 
-The details command creates the note and the transcription command adds the Transcript. The database keeps the Video's ID, Provider's ID, state, reason, note location and Jobs, with who made and changed each row; details and Transcript live only in the note. The address is not kept: it is built from the Provider's ID.
+The database keeps the Video's ID, Provider's ID, state, reason, note location and Jobs, with who made and changed each row; details and Transcript live only in the note. The address is not kept: it is built from the Provider's ID.
 
 ### Queue and events
 
-- Our own outbox and Job table. No queue library or broker.
-- An event handler does no slow work and never sends a command. The worker claims a Job through its Video and sends the command for its kind. A Video and its Jobs are saved in one transaction, which writes only what changed, and always the Video's row.
-- The database refuses to save a Video whose state changed since it was loaded, also when only progress or a lease is being saved. So work that finishes after a Delete is thrown away. A save of Jobs that a new submission has replaced is refused too, as is the second of two Deletes or new submissions made at once. Nothing retries a refused save:
+How an event travels, and every way it can go wrong: [events and lanes](coding/events-and-lanes.md).
+
+- The saved events are the queue, in our own PostgreSQL table. No queue library or broker. A change and its events are saved in one transaction, which writes only what changed, and always the Video's row.
+- Background work runs in the `Worker`, a process apart from the `Api`, so that slow work cannot take the API down. While it is down, the API still records everything.
+- Lanes read the saved events. A lane is woken by PostgreSQL's `NOTIFY` or by the earliest due time, with no fixed interval. The `NOTIFY` is only a wake-up: the table is the record.
+- A slow step is an event handler: it claims a Job through its Video, does the work and saves the result. It sends no command. A step that fails is a failed attempt of its Job, and the same event is handed out again when the next attempt is due.
+- The database refuses to save a Video whose state changed since it was loaded, also when only progress or a lease is being saved. So work that finishes after a Delete is thrown away. A save of Jobs that a new submission has replaced is refused too, as is the second of two Deletes or new submissions made at once:
 
   | Whose save is refused | What happens |
   |---|---|
-  | Worker saving a result, progress or a lease | dropped |
-  | Worker claiming a Job | it looks again shortly |
-  | Event handler | the event is published again |
+  | An event handler | the event is tried again, and the handler checks the state first |
+  | A lane renewing a lease | tried again at the next renewal |
   | `delete` or `add` | "The Video changed meanwhile. Try again." (should be rare, not measured) |
-- Outbox rows are written with the state change and published as soon as it is committed. A check every 5 seconds takes any left waiting and tries failed ones again.
-- A row is deleted 7 days after it was published, by a removal that runs when the app starts and every hour after. One that was given up stays. The hour was picked, not measured.
-- A handler's changes and "published" are saved together, and an event is published at least once. After 3 failed attempts, 5 to 10 seconds from the first, it is given up and stays with its error. The 5 seconds and the 3 attempts were picked, not measured.
-- The worker looks for a Job every second. Details Jobs start at least 5 seconds apart: after one that took longer, the next is looked for at once. The second was picked, not measured. The 5 seconds were picked: downloads 5 to 10 seconds apart were not refused, and nothing shorter was tried.
-- A claim is a lease of about 1 minute, renewed while the work runs. A unique index allows one Running Job per lane.
-- The worker gives up a Job whose lease expired on the last attempt. The delete Job has no last attempt.
-- Keep retrying the save of a finished Job while the database is away.
+- A lane holds an event, and a step its Job, by a lease of 1 minute. A slow lane renews both every 20 seconds, and cancels the step if the Job is no longer Running. A unique index allows one Running Job of each kind.
+- A handler run again after a crash gives up a Job whose lease ran out on the last attempt. The delete Job has no last attempt.
+- Details Jobs start at least 5 seconds apart: after one that took longer, the next starts at once. The 5 seconds were picked: downloads 5 to 10 seconds apart were not refused, and nothing shorter was tried.
+- An event is published at least once. In a quick lane a handler's saves and "published" are kept together; in a slow lane each save is kept at once. A handler that throws is tried again 5 seconds later, and after 3 attempts the event is given up and stays with its error. The 5 seconds and the 3 attempts were picked, not measured.
+- A row is deleted 7 days after it was published, by a removal that runs when the `Worker` starts and every hour after. One that was given up stays. The hour was picked, not measured.
 - The database record exists before anything is made elsewhere, and says Deleting before anything is removed, and is removed only afterwards ([decision](adr/0004-deletes-finish-by-themselves.md)).
 - Repeats are harmless through, in order: state checks, unique keys, and files written under a temporary name then renamed.
-- Background work runs in a scope of its own and, as there is no request to say who it is, acts as `videomatic`. Worker loops catch everything. A Job's last error is cleared on success or when its Video is submitted again.
+- Background work runs in a scope of its own and, as there is no request to say who it is, acts as `videomatic-worker`. Lanes outlast any failure. A Job's last error is cleared on success or when its Video is submitted again.
 - Slow work must honour cancellation.
-- No HTTP retry or timeout for all clients: remove the global resilience line. Long calls get cancellation and no fixed timeout.
+- No HTTP retry or timeout for all clients. Long calls get cancellation and no fixed timeout.
 
-Why: [foundation](https://github.com/afederici75/Videomatic/issues/7), [queue test](https://github.com/afederici75/Videomatic/issues/13) ([prototype](https://github.com/afederici75/Videomatic/tree/prototype/job-queue/prototypes/job-queue)).
+Why: [foundation](https://github.com/afederici75/Videomatic/issues/7), [queue test](https://github.com/afederici75/Videomatic/issues/13) ([prototype](https://github.com/afederici75/Videomatic/tree/prototype/job-queue/prototypes/job-queue)), [services and long-running work](https://github.com/afederici75/Videomatic/issues/66).
 
 ### Telemetry
 
 - A pipeline behavior gives each command a span: its name, who sent it (`user.name`), how it ended, why it was refused, and the exception of a crash. Event handlers get a span each through our own `INotificationPublisher`. Queries add no span of their own. Every trace is kept, so there is no logging behavior: the span holds what start and finish lines would say.
-- Handlers, event handlers and the details worker tag their span with the IDs they know, one line each, through `ApplicationTelemetry`: `videomatic.video.id`, `.video.provider`, `.video.provider_id`, `videomatic.job.id`, `.job.kind`, `.job.attempt`.
+- Handlers and event handlers tag their span with the IDs they know, one line each, through `ApplicationTelemetry`: `videomatic.video.id`, `.video.provider`, `.video.provider_id`, `videomatic.job.id`, `.job.kind`, `.job.attempt`.
 - There are no generic metrics. A step adds the ones it needs, recorded where the number is known, preferably in an event handler.
 - Spans carry names, IDs, outcome and, for Jobs, the attempt; never other message contents. Errors are recorded in full, so Transcript text and the Access token are never put in one. A refusal's reason never repeats what was sent.
 - The shared kernel logs only what goes wrong. A log line about a Video or a Job names it in its message. An event's lines say its number, its attempt and how long that took.
-- One trace per Import, carried on outbox and Job rows. Submitting a Video again starts a new trace.
+- One trace per Import, carried on the saved events. Submitting a Video again starts a new trace.
 - Each attempt to publish an event has a span of its own, under the span the event was saved in, and its handlers' spans fall inside it.
-- Each attempt at a Job has a span of its own, under the span the Job was added in, and the claim, the command and the record of a failure fall inside it. A Job saved without one starts a new trace.
-- Not traced: queue checks, the removal of old events, lease renewals, health checks and database connection opening. Their errors are still logged.
-- Information: what an event handler says happened, and the start and finish of a Job's attempt. Warning: an attempt that will retry, a rejected request, or a Job saved without a trace. Error: a Job or an event gives up, or a crash.
+- An attempt at a Job falls inside the span that publishes its event, so the claim, the work and the record of a failure are in one place.
+- Not traced: reading the queue, the removal of old events, lease renewals, health checks and database connection opening. Their errors are still logged.
+- Information: what an event handler says happened. Warning: an attempt that will retry, or a rejected request. Error: a Job or an event gives up, or a crash.
 - The dashboard shows the trace, traces filtered by Video ID (such as `@videomatic.video.provider_id:BaOAjmj1Sdk`), the standard web request metrics, the metrics the steps add (such as how long Jobs waited), and health checks for the database and the Vault.
 
 Why: [logging and telemetry](https://github.com/afederici75/Videomatic/issues/10).
@@ -238,7 +243,7 @@ Each step is one GitHub issue, built in a fresh session on its own branch, test 
 | 3. Download | audio download | A progress bar, and the audio file on disk | progress, errors; a failed Import leaves no audio; cancelling stops the download tool |
 | 4. Transcript | transcription on the graphics card | The Transcript is in the note and the Video is Ready | the person's text survives; no speech; audio deleted |
 | 5. Obsidian | Import page, vault scripts, progress box | A Video is added and watched in Obsidian | the right files land in the Vault |
-| 6. Delete and check | `delete`, `check` and the automatic check, notes that are gone, Delete and Abort buttons | Delete removes a note and audio; Abort in Obsidian stops an Import; `check` finds a note removed by hand | Delete in each state; an interrupted Delete finishes after a restart; refused with the Vault out of reach; gone and moved notes; a gone note's Delete removes no note; adding a Deleted Video |
+| 6. Delete and check | `delete`, `check` and the automatic check, notes that are gone, Delete and Abort buttons | Delete removes a note and audio; Abort in Obsidian stops an Import; `check` finds a note removed by hand | Delete in each state; an interrupted Delete finishes after a restart; refused with the Vault out of reach; gone and moved notes; adding a Deleted Video |
 | 7. Everyday use | Compose deploy, setup steps in the README | It runs without development tools, on the computer and the tablet | by hand: containers, graphics card, file access, tablet |
 
 Tests use xUnit, a real PostgreSQL in a throwaway container and real files in a temporary folder. YouTube and transcription are faked, time is faked, and the app and command line are real. Obsidian and dashboard traces are checked by eye. There is no build server. Tests against real YouTube (one short video) or the graphics card (one short clip) run only when asked.
