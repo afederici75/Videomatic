@@ -75,10 +75,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ListVideosQueryItem"
-                  }
+                  "$ref": "#/components/schemas/ListVideosQueryResponse"
                 }
               }
             }
@@ -211,6 +208,20 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ListVideosQueryResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListVideosQueryItem"
+            }
           }
         }
       },

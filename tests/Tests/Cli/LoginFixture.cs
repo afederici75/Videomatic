@@ -76,4 +76,16 @@ public sealed class LoginFixture(PostgresContainer postgres) : CommandLineTest(p
         Assert.Equal(Error, login.ExitCode);
         Assert.Contains("is not Videomatic", login.Error);
     }
+
+    [Fact]
+    public async Task Something_else_answering_with_other_json_is_reported()
+    {
+        await using var other = await StandInApp.Start(
+            stand => stand.MapGet("/videos", () => new { }), Cancellation);
+
+        var login = await Videomatic.Run(["login", other.Address.ToString()], AccessToken);
+
+        Assert.Equal(Error, login.ExitCode);
+        Assert.Contains("is not Videomatic", login.Error);
+    }
 }

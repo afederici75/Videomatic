@@ -26,7 +26,7 @@ public static class VideoEndpoints
             async (ISender sender, CancellationToken cancellationToken) =>
                 (await sender.Send(new ListVideosQuery(), cancellationToken)).ToHttpResult())
             .WithName("ListVideos")
-            .Produces<IReadOnlyList<ListVideosQuery.Item>>();
+            .Produces<ListVideosQuery.Response>();
         // GET /videos/{id}
         endpoints.MapGet(
             OneRoute,

@@ -1,8 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
 using Videomatic.Cli;
-using Videomatic.SharedKernel.CQRS;
+using Videomatic.Cli.Generated;
 
 namespace Videomatic.Tests.Cli;
 
@@ -23,11 +22,10 @@ public sealed class BrokenAnswerFixture
                 context.Abort();
             }),
             Cancellation);
-        await using var services = Connect(app);
+        var api = Connect(app);
 
-        var failure = await Assert.ThrowsAsync<CommandFailedException>(() => services
-            .GetRequiredService<ISender>()
-            .Send(new SubmitVideoCommand("https://youtu.be/BaOAjmj1Sdk"), Cancellation));
+        var failure = await Assert.ThrowsAsync<CommandFailedException>(() =>
+            api.SubmitVideo(new SubmitVideoCommand("https://youtu.be/BaOAjmj1Sdk"), Cancellation));
 
         Assert.StartsWith("Cannot reach the app", failure.Message);
     }
@@ -44,11 +42,9 @@ public sealed class BrokenAnswerFixture
                 await Task.Delay(Timeout.InfiniteTimeSpan, context.RequestAborted);
             }),
             Cancellation);
-        await using var services = Connect(app);
+        var api = Connect(app);
 
-        var failure = await Assert.ThrowsAsync<CommandFailedException>(() => services
-            .GetRequiredService<ISender>()
-            .Send(new ListVideosQuery(), Cancellation));
+        var failure = await Assert.ThrowsAsync<CommandFailedException>(() => api.ListVideos(Cancellation));
 
         Assert.StartsWith("Cannot reach the app", failure.Message);
     }
@@ -57,17 +53,14 @@ public sealed class BrokenAnswerFixture
     public async Task An_app_served_under_a_path_is_asked_under_it()
     {
         await using var app = await StandInApp.Start(
-            stand => stand.MapGet("/videomatic/videos", () => Array.Empty<ListVideosQuery.Item>()), Cancellation);
-        await using var services = new ServiceCollection()
-            .AddCli(new SignIn(new Uri(app.Address, "videomatic/"), "token"))
-            .BuildServiceProvider();
+            stand => stand.MapGet("/videomatic/videos", () => new ListVideosQuery.Response([])), Cancellation);
+        var api = AppClient.Connect(new SignIn(new Uri(app.Address, "videomatic/"), "token"));
 
-        var list = await services.GetRequiredService<ISender>().Send(new ListVideosQuery(), Cancellation);
+        var list = await api.ListVideos(Cancellation);
 
-        Assert.Empty(list.Value);
+        Assert.Empty(list.Items);
     }
 
-    private static ServiceProvider Connect(StandInApp app) => new ServiceCollection()
-        .AddCli(new SignIn(app.Address, "token"), patience: TimeSpan.FromSeconds(1))
-        .BuildServiceProvider();
+    private static IVideomaticApi Connect(StandInApp app) =>
+        AppClient.Connect(new SignIn(app.Address, "token"), patience: TimeSpan.FromSeconds(1));
 }

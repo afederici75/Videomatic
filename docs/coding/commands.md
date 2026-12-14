@@ -70,7 +70,13 @@ builder.Services.AddOpenApi(options => options.CreateSchemaReferenceId = type =>
         : OpenApiOptions.CreateDefaultSchemaReferenceId(type));
 ```
 
-The generated client cannot use that name for our type, so each operation is overridden to return `HttpResponseMessage`, and the caller reads the `Response` itself.
+The command line's client is told, operation by operation, which of our types each one returns, in `src/Cli/videomatic.refitter`, so no second copy of a `Response` is generated:
+
+```json
+"responseTypeOverride": {
+  "SubmitVideo": "SubmitVideoCommand.Response"
+}
+```
 
 ## Shape
 
