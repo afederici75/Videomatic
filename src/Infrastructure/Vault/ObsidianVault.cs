@@ -14,7 +14,6 @@ internal sealed class ObsidianVault(IOptions<VaultOptions> options) : IVault
         var vault = _options.Value;
         try
         {
-            await SetAsideOldNotesAsync(vault.NotesPath, providerVideoId, cancellationToken);
             var fileName = NoteFileName.For(details.Title, providerVideoId.Value, NamesIn(vault.NotesPath));
             await WriteAsync(vault.NotesPath, fileName, VideoNote.Write(providerVideoId, details), cancellationToken);
             return vault.LocationOfNote(fileName);
@@ -77,27 +76,7 @@ internal sealed class ObsidianVault(IOptions<VaultOptions> options) : IVault
         }
     }
 
-    // A copy is written before the note is removed, so that a stop in between leaves an extra old note
-    // rather than none.
-    private static async Task SetAsideOldNotesAsync(
-        string folder, ProviderVideoId providerVideoId, CancellationToken cancellationToken)
-    {
-        foreach (var file in Directory.GetFiles(folder, AnyNote))
-        {
-            var note = await ReadIfThereAsync(file, cancellationToken);
-            var setAside = note is null ? null : OldNote.SetAside(note, providerVideoId);
-            if (setAside is null)
-            {
-                continue;
-            }
-
-            var fileName = NoteFileName.ForOld(Path.GetFileName(file), NamesIn(folder));
-            await WriteAsync(folder, fileName, setAside, cancellationToken);
-            File.Delete(file);
-        }
-    }
-
-    // A note can go between the folder being listed and being read, as Obsidian and sync change it.
+    // A note can be gone from where it was last seen, as the person, Obsidian and sync change the Vault.
     private static async Task<string?> ReadIfThereAsync(string file, CancellationToken cancellationToken)
     {
         try
@@ -125,8 +104,6 @@ internal sealed class ObsidianVault(IOptions<VaultOptions> options) : IVault
             RemoveIfLeft(temporary);
         }
     }
-
-    private const string AnyNote = "*" + NoteFileName.Extension;
 
     private static HashSet<string> NamesIn(string folder) => Directory.EnumerateFileSystemEntries(folder)
         .Select(entry => Path.GetFileName(entry))
