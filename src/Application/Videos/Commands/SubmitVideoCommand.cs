@@ -12,10 +12,10 @@ public sealed record SubmitVideoCommand(string Address) : ICommand<Result<Submit
 {
     /// <summary>The Video a submission added, or started over.</summary>
     public sealed record Response(
-        VideoId Id, string Provider, string ProviderVideoId, string Address, string State)
+        int Id, string Provider, string ProviderVideoId, string Address, string State)
     {
         internal static Response From(Video video) => new(
-            video.Id,
+            video.Id.Value,
             video.ProviderVideoId.ProviderName,
             video.ProviderVideoId.Value,
             video.ProviderVideoId.ToAddress(),

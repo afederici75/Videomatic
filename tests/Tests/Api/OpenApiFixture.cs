@@ -25,7 +25,7 @@ public sealed class OpenApiFixture(PostgresContainer postgres) : ApiTest(postgre
     }
 
     [Fact]
-    public async Task A_typed_id_is_described_as_the_number_it_travels_as()
+    public async Task An_id_is_described_as_a_plain_number()
     {
         using var client = App.CreateAnonymousClient();
 
@@ -34,12 +34,7 @@ public sealed class OpenApiFixture(PostgresContainer postgres) : ApiTest(postgre
         using var document = JsonDocument.Parse(description);
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
         var id = schemas.GetProperty("GetVideoQueryResponse").GetProperty("properties").GetProperty("id");
-        // Either the schema itself, or the one that it points to.
-        var described = id.TryGetProperty("$ref", out var reference)
-            ? schemas.GetProperty(reference.GetString()!.Split('/')[^1])
-            : id;
-        Assert.Equal("integer", described.GetProperty("type").GetString());
-        Assert.False(described.TryGetProperty("properties", out _));
+        Assert.Equal("integer", id.GetProperty("type").GetString());
     }
 
     [Fact]

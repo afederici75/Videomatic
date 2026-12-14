@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
@@ -24,18 +25,6 @@ public static class DependencyInjection
                 type.Type.DeclaringType is { } outer && !type.Type.IsGenericType
                     ? outer.Name + type.Type.Name
                     : OpenApiOptions.CreateDefaultSchemaReferenceId(type);
-            // A typed ID travels as the bare number inside it, so that is how it is described.
-            options.AddSchemaTransformer((schema, context, _) =>
-            {
-                if (context.JsonTypeInfo.Type.IsAssignableTo(typeof(IStronglyTypedId<int>)))
-                {
-                    schema.Type = JsonSchemaType.Integer;
-                    schema.Format = "int32";
-                    schema.Properties = null;
-                }
-
-                return Task.CompletedTask;
-            });
             options.AddDocumentTransformer((document, _, _) =>
             {
                 // So that the page asks for the Access token and sends it with every request.
@@ -48,8 +37,9 @@ public static class DependencyInjection
                 return Task.CompletedTask;
             });
         });
+        // A number is only ever a number, so that an ID is described as one and not also as text.
         builder.Services.ConfigureHttpJsonOptions(options =>
-            options.SerializerOptions.Converters.Add(new StronglyTypedIdJsonConverterFactory()));
+            options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
         builder.Services.AddExceptionHandler<RefusalExceptionHandler>();
         // Otherwise a request that cannot be read is turned away without a word.
         builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);

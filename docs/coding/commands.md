@@ -16,10 +16,10 @@ Read one file, and you know the whole feature.
 ```csharp
 public sealed record SubmitVideoCommand(string Address) : ICommand<Result<SubmitVideoCommand.Response>>
 {
-    public sealed record Response(VideoId Id, string Provider, string Address, string State)
+    public sealed record Response(int Id, string Provider, string Address, string State)
     {
         internal static Response From(Video video) => new(
-            video.Id, video.ProviderVideoId.ProviderName, video.ProviderVideoId.ToAddress(), video.State.ToString());
+            video.Id.Value, video.ProviderVideoId.ProviderName, video.ProviderVideoId.ToAddress(), video.State.ToString());
     }
 
     internal sealed class Validator : AbstractValidator<SubmitVideoCommand>
@@ -75,9 +75,9 @@ The generated client cannot use that name for our type, so each operation is ove
 ## Shape
 
 - A `sealed record` named for what to do, in the imperative, ending in `Command`. Its inputs are constructor parameters.
-- Takes [typed IDs](typed-ids.md), never the plain number.
+- Takes IDs as plain numbers, which the handler wraps in [typed IDs](typed-ids.md).
 - Returns `Result` when it has nothing to give back, `Result<Response>` when it has.
-- A nested `public sealed record Response`, only if it returns something. It is never an aggregate, may carry more than the new ID, and keeps typed IDs.
+- A nested `public sealed record Response`, only if it returns something. It is never an aggregate, may carry more than the new ID, and gives IDs as plain numbers.
 - A nested `internal sealed` `Handler`, which implements `ICommandHandler`.
 - A nested `internal sealed` `Validator`, only if there are rules.
 - Lives in `Commands/` under its feature's folder in `Application`.

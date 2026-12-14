@@ -15,13 +15,13 @@ There are two kinds: a query for **one thing**, and a query for **a list**.
 Not in Videomatic yet; asking for one `Video` by its ID would be. A `Video` has no title or description yet, so the example assumes them:
 
 ```csharp
-public sealed record GetVideoQuery(VideoId VideoId) : IQuery<Result<GetVideoQuery.Response>>
+public sealed record GetVideoQuery(int VideoId) : IQuery<Result<GetVideoQuery.Response>>
 {
     public sealed record Response(
-        VideoId Id, string Title, string Description, string State, string Address, string? NoteLocation)
+        int Id, string Title, string Description, string State, string Address, string? NoteLocation)
     {
         internal static Response From(Video video) => new(
-            video.Id, video.Title, video.Description, video.State.ToString(),
+            video.Id.Value, video.Title, video.Description, video.State.ToString(),
             video.ProviderVideoId.ToAddress(), video.NoteLocation?.Value);
     }
 
@@ -30,7 +30,7 @@ public sealed record GetVideoQuery(VideoId VideoId) : IQuery<Result<GetVideoQuer
     {
         public async Task<Result<Response>> Handle(GetVideoQuery query, CancellationToken cancellationToken)
         {
-            var video = await videos.GetByIdAsync(query.VideoId, cancellationToken);
+            var video = await videos.GetByIdAsync(new VideoId(query.VideoId), cancellationToken);
             return video is null ? Result.NotFound(VideoMessages.NotFound) : Result.Success(Response.From(video));
         }
     }
@@ -66,9 +66,9 @@ public sealed record ListVideosQuery(
 {
     public sealed record Response(IReadOnlyList<Item> Items, string? Next);
 
-    public sealed record Item(VideoId Id, string Title, string State)
+    public sealed record Item(int Id, string Title, string State)
     {
-        internal static Item From(Video video) => new(video.Id, video.Title, video.State.ToString());
+        internal static Item From(Video video) => new(video.Id.Value, video.Title, video.State.ToString());
     }
 
     internal sealed class Validator : AbstractValidator<ListVideosQuery>
@@ -139,7 +139,7 @@ The canonical list is enough until the first list that needs more. What would be
 
 - A `sealed record` ending in `Query`, named for what it asks. Its inputs are constructor parameters.
 - Returns `Result<Response>`, never a stream.
-- A nested `public sealed record Response`, as in [commands](commands.md). Never an aggregate. Keeps [typed IDs](typed-ids.md).
+- A nested `public sealed record Response`, as in [commands](commands.md). Never an aggregate. Gives IDs as plain numbers; see [typed IDs](typed-ids.md).
 - For a list, `Response` holds `Items` and `Next`, and a nested `public sealed record Item` is one row.
 - A nested `internal sealed` `Handler`, which implements `IQueryHandler`.
 - A nested `internal sealed` `Validator`, only if there are rules. As in [commands](commands.md#validator), it reads only what the handler does not.

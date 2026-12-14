@@ -55,6 +55,12 @@ A check could not make the type safe in any case: `default(VideoId)` is `0` and 
 
 ## Where it is used
 
-Everywhere in the app: [commands](commands.md), [queries](queries.md), responses and [domain events](domain-events.md). Only [integration events](integration-events.md) carry the plain number, since other systems know nothing of our types.
+Inside the app: aggregates, repositories, handlers and [domain events](domain-events.md).
+
+What crosses the app's edge carries the plain number: a [command](commands.md), a [query](queries.md), their responses and an [integration event](integration-events.md). Callers know nothing of our types. The handler wraps the number as soon as it has it:
+
+```csharp
+var video = await videos.GetByIdAsync(new VideoId(command.VideoId), cancellationToken);
+```
 
 A Provider's ID is not one. `ProviderVideoId` is a [value object](value-objects.md) that says which Video a Provider means, and is never the key.

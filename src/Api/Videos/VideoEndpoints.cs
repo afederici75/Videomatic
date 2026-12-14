@@ -1,4 +1,3 @@
-using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.Application.Videos.Commands;
 using Videomatic.Application.Videos.Queries;
 
@@ -30,7 +29,7 @@ public static class VideoEndpoints
         endpoints.MapGet(
             OneRoute,
             async (int id, ISender sender, CancellationToken cancellationToken) =>
-                (await sender.Send(new GetVideoQuery(new VideoId(id)), cancellationToken)).ToHttpResult())
+                (await sender.Send(new GetVideoQuery(id), cancellationToken)).ToHttpResult())
             .Produces<GetVideoQuery.Response>()
             .ProducesProblem(StatusCodes.Status404NotFound);
         return endpoints;

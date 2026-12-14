@@ -161,7 +161,7 @@ public sealed class VideoNoteFixture(PostgresContainer postgres) : ApiTest(postg
     private async Task<string?> ListedTitleAsync()
     {
         using var client = App.CreateClient(AccessToken);
-        var listed = await client.GetFromJsonAsync<ListVideosQuery.Item[]>("/videos", Json.Options, Cancellation);
+        var listed = await client.GetFromJsonAsync<ListVideosQuery.Item[]>("/videos", Cancellation);
         return Assert.Single(listed!).Title;
     }
 

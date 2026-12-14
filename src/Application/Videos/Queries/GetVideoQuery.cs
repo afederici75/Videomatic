@@ -1,7 +1,7 @@
 namespace Videomatic.Application.Videos.Queries;
 
 /// <summary>One Video, by its ID. An ID no Video has is not found.</summary>
-public sealed record GetVideoQuery(VideoId Id) : IQuery<Result<GetVideoQuery.Response>>
+public sealed record GetVideoQuery(int Id) : IQuery<Result<GetVideoQuery.Response>>
 {
     /// <summary>The Video that was asked for.</summary>
     /// <param name="Id">The Video's ID.</param>
@@ -12,11 +12,11 @@ public sealed record GetVideoQuery(VideoId Id) : IQuery<Result<GetVideoQuery.Res
     /// <param name="State">Where it stands.</param>
     /// <param name="Reason">Why it failed or waits.</param>
     public sealed record Response(
-        VideoId Id, string Provider, string ProviderVideoId, string Address, string? Title, string State,
+        int Id, string Provider, string ProviderVideoId, string Address, string? Title, string State,
         string? Reason)
     {
         internal static Response From(Video video, string? title) => new(
-            video.Id,
+            video.Id.Value,
             video.ProviderVideoId.ProviderName,
             video.ProviderVideoId.Value,
             video.ProviderVideoId.ToAddress(),
@@ -34,7 +34,7 @@ public sealed record GetVideoQuery(VideoId Id) : IQuery<Result<GetVideoQuery.Res
 
         public async Task<Result<Response>> Handle(GetVideoQuery query, CancellationToken cancellationToken)
         {
-            var video = await _videos.GetByIdAsync(query.Id, cancellationToken);
+            var video = await _videos.GetByIdAsync(new VideoId(query.Id), cancellationToken);
             if (video is null)
             {
                 return Result.NotFound(VideoMessages.NotFound);

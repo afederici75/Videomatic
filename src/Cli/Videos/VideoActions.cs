@@ -57,7 +57,7 @@ public sealed class VideoActions(TextWriter output, TextWriter error, SignInStor
     {
         await using var services = await Connect(cancellationToken);
         var result = await services.GetRequiredService<ISender>()
-            .Send(new GetVideoQuery(new VideoId(id)), cancellationToken);
+            .Send(new GetVideoQuery(id), cancellationToken);
         if (!result.IsSuccessful())
         {
             await _error.Say(result.RefusalMessage(), cancellationToken);
@@ -78,7 +78,7 @@ public sealed class VideoActions(TextWriter output, TextWriter error, SignInStor
 
     // A Video's row, and under its state why it failed or waits.
     private async Task WriteVideoAsync(
-        VideoId id, string providerId, string state, string? title, string? reason,
+        int id, string providerId, string state, string? title, string? reason,
         CancellationToken cancellationToken)
     {
         await WriteRowAsync(id.ToString()!, providerId, state, title, cancellationToken);

@@ -4,5 +4,5 @@ internal static class VideoRoutes
 {
     public const string Videos = "videos";
 
-    public static string Named(VideoId id) => $"{Videos}/{id}";
+    public static string Named(int id) => $"{Videos}/{id}";
 }

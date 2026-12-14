@@ -21,7 +21,7 @@ public sealed class DomainEventLaneServiceFixture(PostgresContainer postgres) : 
 
         var response = await client.PostAsJsonAsync("/videos", new { address = Address }, Cancellation);
 
-        var video = await response.Content.ReadFromJsonAsync<SubmitVideoCommand.Response>(Json.Options, Cancellation);
+        var video = await response.Content.ReadFromJsonAsync<SubmitVideoCommand.Response>(Cancellation);
         var events = await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }]);
         Assert.Equal(new SavedEvent("VideoImportStartedEvent", "Succeeded", 0, null, Processed: true), events[0]);
         Assert.Equal([$"The Import of Video {video!.Id} (YouTube BaOAjmj1Sdk) started"], LoggedBy("ImportStartedHandler"));

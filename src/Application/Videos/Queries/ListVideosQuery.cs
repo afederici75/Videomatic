@@ -14,11 +14,11 @@ public sealed record ListVideosQuery : IQuery<Result<IReadOnlyList<ListVideosQue
     /// <param name="State">Where it stands.</param>
     /// <param name="Reason">Why it failed or waits.</param>
     public sealed record Item(
-        VideoId Id, string Provider, string ProviderVideoId, string Address, string? Title, string State,
+        int Id, string Provider, string ProviderVideoId, string Address, string? Title, string State,
         string? Reason)
     {
         internal static Item From(Video video, string? title) => new(
-            video.Id,
+            video.Id.Value,
             video.ProviderVideoId.ProviderName,
             video.ProviderVideoId.Value,
             video.ProviderVideoId.ToAddress(),
