@@ -2,6 +2,8 @@
 
   <!-- Each build writes the API's description where the command line's client is generated from it. -->
   <PropertyGroup>
+    <!-- One for the Api, the Worker and the command line, so that a setting is made once. -->
+    <UserSecretsId>videomatic</UserSecretsId>
     <OpenApiDocumentsDirectory>../Cli/Client</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
   </PropertyGroup>

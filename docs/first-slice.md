@@ -122,9 +122,9 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 ### Install, token and settings
 
 - One person per Install.
-- The Access token is generated at first start into a file in the config folder, and never logged. Deleting the file and restarting replaces it.
+- The Access token is a setting, `Videomatic:Token`, kept in user secrets or the environment and never logged. The app does not start without it. Changing it and restarting replaces it.
 - Whoever holds the token is the one person, named with standard claims. Each row records who made and last changed it, and when.
-- Settings are one `appsettings.json` in that folder, created with defaults on first start. Environment variables override it. How often the automatic check runs is one of them. `YtDlp:Path` names the `yt-dlp` program, which is otherwise looked for on the path.
+- Settings are read as any .NET app reads them: `appsettings.json` next to the program, then user secrets, then environment variables, each overriding the one before. How often the automatic check runs is one of them. `YtDlp:Path` names the `yt-dlp` program, which is otherwise looked for on the path.
 
 ## How it is built
 

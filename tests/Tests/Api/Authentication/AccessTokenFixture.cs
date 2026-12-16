@@ -3,7 +3,7 @@ namespace Videomatic.Tests.Api.Authentication;
 public sealed class AccessTokenFixture(PostgresContainer postgres) : ApiTest(postgres)
 {
     [Fact]
-    public async Task A_request_with_the_token_from_the_config_folder_is_accepted()
+    public async Task A_request_with_the_apps_token_is_accepted()
     {
         using var client = App.CreateClient(AccessToken);
 
@@ -50,37 +50,11 @@ public sealed class AccessTokenFixture(PostgresContainer postgres) : ApiTest(pos
     }
 
     [Fact]
-    public void Only_the_owner_can_read_the_token_file()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Skip("Windows has no Unix file modes.");
-        }
-        else
-        {
-            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(AccessTokenFile));
-        }
-    }
-
-    [Fact]
-    public async Task The_token_stays_the_same_when_the_app_restarts()
-    {
-        var first = AccessToken;
-
-        await RestartAppAsync();
-
-        Assert.Equal(first, AccessToken);
-        using var client = App.CreateClient(first);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/videos", Cancellation)).StatusCode);
-    }
-
-    [Fact]
-    public async Task Deleting_the_token_file_and_restarting_replaces_the_token()
+    public async Task Starting_with_another_token_refuses_the_old_one()
     {
         var old = AccessToken;
-        File.Delete(AccessTokenFile);
 
-        await RestartAppAsync();
+        await RestartAppAsync(newAccessToken: true);
 
         Assert.NotEqual(old, AccessToken);
         using var refused = App.CreateClient(old);

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using Videomatic.Api.Authentication;
 using Videomatic.Api.UserContext;
-using Videomatic.Infrastructure.Configuration;
+using Microsoft.Extensions.Options;
 
 namespace Videomatic.Api;
 
@@ -41,15 +41,14 @@ public static class DependencyInjection
         return builder;
     }
 
-    /// <summary>What only a running web host needs: the config folder, the Access token, and who is asking.</summary>
+    /// <summary>What only a running web host needs: the Access token, and who is asking.</summary>
     public static WebApplicationBuilder AddApi(this WebApplicationBuilder builder)
     {
-        var configFolder = builder.Configuration.AddConfigFolder();
         builder.Services.AddProblemDetails();
         builder.Services.AddExceptionHandler<RefusalExceptionHandler>();
         // Otherwise a request that cannot be read is turned away without a word.
         builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
-        builder.Services.AddAccessTokenAuthentication(configFolder.ReadOrCreateAccessToken());
+        builder.Services.AddAccessTokenAuthentication();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<IUserContext, HttpUserContext>();
         return builder;
@@ -67,9 +66,16 @@ public static class DependencyInjection
     }
 
     /// <summary>Asks for the Access token everywhere, unless an endpoint says otherwise.</summary>
-    private static void AddAccessTokenAuthentication(this IServiceCollection services, AccessToken accessToken)
+    private static void AddAccessTokenAuthentication(this IServiceCollection services)
     {
-        services.AddSingleton(accessToken);
+        services.AddOptions<AccessTokenOptions>()
+            .BindConfiguration(AccessTokenOptions.SectionName)
+            .Validate(
+                options => !string.IsNullOrWhiteSpace(options.Token),
+                $"No Access token is set. Set {AccessTokenOptions.TokenKey} in user secrets, or in the environment "
+                + "variable Videomatic__Token.")
+            .ValidateOnStart();
+        services.AddSingleton(provider => new AccessToken(provider.GetRequiredService<IOptions<AccessTokenOptions>>().Value.Token));
         services.AddAuthentication(AccessTokenAuthenticationHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, AccessTokenAuthenticationHandler>(
                 AccessTokenAuthenticationHandler.SchemeName, configureOptions: null);

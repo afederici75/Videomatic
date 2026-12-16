@@ -1,6 +1,5 @@
 using Videomatic.Application;
 using Videomatic.Infrastructure;
-using Videomatic.Infrastructure.Configuration;
 using Videomatic.ServiceDefaults;
 
 namespace Videomatic.Worker;
@@ -13,12 +12,11 @@ public static class WorkerRegistration
     /// <summary>
     /// What runs in the background, apart from the Api, so that a failure in slow work cannot take it down: the
     /// lanes that publish the saved events to their handlers, and the removal of old ones. It reads the same
-    /// config folder and database as the Api.
+    /// settings and database as the Api.
     /// </summary>
     public static IHostApplicationBuilder AddWorker(this IHostApplicationBuilder builder)
     {
         builder.AddServiceDefaults();
-        ((ConfigurationManager)builder.Configuration).AddConfigFolder();
         builder.Services.AddStaticUserContext(UserName);
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure();
