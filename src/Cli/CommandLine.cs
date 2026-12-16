@@ -53,15 +53,15 @@ public sealed class CommandLine(TextWriter output, TextWriter error, SignInStore
         var videoAddress = new Argument<string>("address") { Description = "The video's YouTube ID or address." };
         var submit = new Command("submit", "Submit a video.") { videoAddress };
         submit.SetAction((parsed, cancellationToken) =>
-            Succeed(actions.Submit(parsed.GetRequiredValue(videoAddress), cancellationToken)));
+            Succeed(actions.SubmitAsync(parsed.GetRequiredValue(videoAddress), cancellationToken)));
 
         var list = new Command("list", "Every video and its state.");
-        list.SetAction((_, cancellationToken) => Succeed(actions.List(cancellationToken)));
+        list.SetAction((_, cancellationToken) => Succeed(actions.ListAsync(cancellationToken)));
 
         var videoId = new Argument<int>("id") { Description = "The video's ID, as the list shows it." };
         var get = new Command("get", "One video and its state.") { videoId };
         get.SetAction((parsed, cancellationToken) =>
-            Succeed(actions.Get(parsed.GetRequiredValue(videoId), cancellationToken)));
+            Succeed(actions.GetAsync(parsed.GetRequiredValue(videoId), cancellationToken)));
 
         var videos = new Command("videos", "The library's videos.") { submit, list, get };
         return new RootCommand("One person's library of videos and their transcripts.") { login, videos };

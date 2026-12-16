@@ -12,29 +12,29 @@ public sealed class VideoActions(TextWriter output, SignInStore signIns)
     private readonly SignInStore _signIns = signIns ?? throw new ArgumentNullException(nameof(signIns));
 
     /// <summary><c>videomatic videos submit</c></summary>
-    public async Task Submit(string address, CancellationToken cancellationToken)
+    public async Task SubmitAsync(string address, CancellationToken cancellationToken)
     {
-        var api = await Connect(cancellationToken);
-        await Write(await api.SubmitVideo(new SubmitVideoCommand(address), cancellationToken));
+        var api = await ConnectAsync(cancellationToken);
+        await WriteAsync(await api.SubmitVideo(new SubmitVideoCommand(address), cancellationToken));
     }
 
     /// <summary><c>videomatic videos list</c></summary>
-    public async Task List(CancellationToken cancellationToken)
+    public async Task ListAsync(CancellationToken cancellationToken)
     {
-        var api = await Connect(cancellationToken);
-        await Write(await api.ListVideos(cancellationToken));
+        var api = await ConnectAsync(cancellationToken);
+        await WriteAsync(await api.ListVideos(cancellationToken));
     }
 
     /// <summary><c>videomatic videos get</c></summary>
-    public async Task Get(int id, CancellationToken cancellationToken)
+    public async Task GetAsync(int id, CancellationToken cancellationToken)
     {
-        var api = await Connect(cancellationToken);
-        await Write(await api.GetVideo(id, cancellationToken));
+        var api = await ConnectAsync(cancellationToken);
+        await WriteAsync(await api.GetVideo(id, cancellationToken));
     }
 
-    private async Task<IVideomaticApi> Connect(CancellationToken cancellationToken) =>
+    private async Task<IVideomaticApi> ConnectAsync(CancellationToken cancellationToken) =>
         AppClient.Connect(await _signIns.Read(cancellationToken));
 
     // What the app answered, as it answered it.
-    private Task Write<T>(T answer) => _output.WriteLineAsync(JsonSerializer.Serialize(answer, Pretty));
+    private Task WriteAsync<T>(T answer) => _output.WriteLineAsync(JsonSerializer.Serialize(answer, Pretty));
 }
