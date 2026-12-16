@@ -1,27 +1,32 @@
+using System.Text.Json;
+
 namespace Videomatic.Tests.Cli.Videos;
 
-public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(postgres)
+public sealed class SubmitFixture(PostgresContainer postgres) : CommandLineTest(postgres)
 {
     [Fact]
-    public async Task A_new_video_is_added_and_listed_as_submitted()
+    public async Task A_new_video_is_submitted_and_listed_as_submitted()
     {
         await SignIn();
 
-        var add = await Videomatic.Run(["videos", "add", "https://youtu.be/BaOAjmj1Sdk"]);
+        var add = await Videomatic.Run(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
 
         Assert.Equal(Success, add.ExitCode);
-        Assert.Equal("Added BaOAjmj1Sdk.", add.Output.Trim());
+        Assert.Equal(1, Answer(add.Output).GetProperty("id").GetInt32());
+        Assert.Equal("BaOAjmj1Sdk", Answer(add.Output).GetProperty("providerVideoId").GetString());
         var list = await Videomatic.Run(["videos", "list"]);
-        Assert.Matches(@"BaOAjmj1Sdk\s+Submitted", list.Output);
+        var item = Answer(list.Output).GetProperty("items")[0];
+        Assert.Equal("BaOAjmj1Sdk", item.GetProperty("providerVideoId").GetString());
+        Assert.Equal("Submitted", item.GetProperty("state").GetString());
     }
 
     [Fact]
     public async Task Adding_a_known_video_says_it_is_already_there()
     {
         await SignIn();
-        await Videomatic.Run(["videos", "add", "https://youtu.be/BaOAjmj1Sdk"]);
+        await Videomatic.Run(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
 
-        var again = await Videomatic.Run(["videos", "add", "https://www.youtube.com/watch?v=BaOAjmj1Sdk"]);
+        var again = await Videomatic.Run(["videos", "submit", "https://www.youtube.com/watch?v=BaOAjmj1Sdk"]);
 
         Assert.Equal(Error, again.ExitCode);
         Assert.Equal("Already in the library.", again.Error.Trim());
@@ -33,11 +38,11 @@ public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(pos
         await SignIn();
         YouTube.RefusesNext("Cannot add a live video.");
 
-        var add = await Videomatic.Run(["videos", "add", "https://youtu.be/BaOAjmj1Sdk"]);
+        var add = await Videomatic.Run(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
 
         Assert.Equal(Error, add.ExitCode);
         Assert.Equal("Cannot add a live video.", add.Error.Trim());
-        Assert.Contains("No videos", (await Videomatic.Run(["videos", "list"])).Output);
+        Assert.Empty(Answer((await Videomatic.Run(["videos", "list"])).Output).GetProperty("items").EnumerateArray());
     }
 
     [Fact]
@@ -46,13 +51,13 @@ public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(pos
         await SignIn();
         YouTube.FailsNext("Unable to download webpage");
 
-        var add = await Videomatic.Run(["videos", "add", "https://youtu.be/BaOAjmj1Sdk"]);
+        var add = await Videomatic.Run(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
 
         Assert.Equal(Error, add.ExitCode);
         Assert.Equal(
             "Could not add this video: Unable to download webpage",
             add.Error.Trim());
-        Assert.Contains("No videos", (await Videomatic.Run(["videos", "list"])).Output);
+        Assert.Empty(Answer((await Videomatic.Run(["videos", "list"])).Output).GetProperty("items").EnumerateArray());
     }
 
     [Fact]
@@ -60,10 +65,10 @@ public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(pos
     {
         await SignIn();
 
-        var add = await Videomatic.Run(["videos", "add", "-aOAjmj1S_k"]);
+        var add = await Videomatic.Run(["videos", "submit", "-aOAjmj1S_k"]);
 
         Assert.Equal(Success, add.ExitCode);
-        Assert.Equal("Added -aOAjmj1S_k.", add.Output.Trim());
+        Assert.Equal("-aOAjmj1S_k", Answer(add.Output).GetProperty("providerVideoId").GetString());
     }
 
     [Fact]
@@ -71,7 +76,7 @@ public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(pos
     {
         await SignIn();
 
-        var add = await Videomatic.Run(["videos", "add", "https://vimeo.com/76979871"]);
+        var add = await Videomatic.Run(["videos", "submit", "https://vimeo.com/76979871"]);
 
         Assert.Equal(Error, add.ExitCode);
         Assert.Contains("Only YouTube addresses and IDs are accepted.", add.Error);
@@ -80,7 +85,7 @@ public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(pos
     [Fact]
     public async Task Adding_before_signing_in_says_how_to_sign_in()
     {
-        var add = await Videomatic.Run(["videos", "add", "https://youtu.be/BaOAjmj1Sdk"]);
+        var add = await Videomatic.Run(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
 
         Assert.Equal(Error, add.ExitCode);
         Assert.Contains("Not signed in. Run: videomatic login <app address>", add.Error);
@@ -100,14 +105,14 @@ public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(pos
             saved.Replace(address.Authority, App.Address.Authority, StringComparison.Ordinal),
             Cancellation);
 
-        var add = await Videomatic.Run(["videos", "add", "https://youtu.be/BaOAjmj1Sdk"]);
+        var add = await Videomatic.Run(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
 
         Assert.Equal(Error, add.ExitCode);
         Assert.Contains("The app refused the saved token. Run: videomatic login <app address>", add.Error);
     }
 
     [Theory]
-    [InlineData("videos", "add")]
+    [InlineData("videos", "submit")]
     [InlineData("frobnicate")]
     [InlineData]
     public async Task A_command_line_that_makes_no_sense_ends_with_the_error_code(params string[] arguments)
@@ -117,4 +122,6 @@ public sealed class AddFixture(PostgresContainer postgres) : CommandLineTest(pos
         Assert.Equal(Error, run.ExitCode);
         Assert.NotEmpty(run.Error);
     }
+
+    private static JsonElement Answer(string output) => JsonDocument.Parse(output).RootElement;
 }

@@ -17,7 +17,7 @@ public sealed class LoginRunner(TextWriter output, SignInStore signIns)
         await AppClient.Connect(signIn, Messages.TokenRefused).ListVideos(cancellationToken);
 
         await _signIns.Save(signIn, cancellationToken);
-        await _output.Say(Messages.SignedIn(address), cancellationToken);
+        await _output.WriteLineAsync(Messages.SignedIn(address));
     }
 
     // The closing slash keeps any path in the address when requests are added to it.

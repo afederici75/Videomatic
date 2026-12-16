@@ -7,11 +7,8 @@ public static class Messages
     public const string SavedTokenRefused = "The app refused the saved token. Run: videomatic login <app address>";
     public const string TokenRefused = "The app refused that token.";
     public const string NotAnAppAddress = "The address must start with http:// or https://";
-    public const string NoVideos = "No videos yet. Add one: videomatic videos add <address>";
 
     public static string SignedIn(Uri address) => $"Signed in to {Shown(address)}.";
-
-    public static string Added(string id) => $"Added {id}.";
 
     public static string CannotReach(Uri address) => $"Cannot reach the app at {Shown(address)}";
 
