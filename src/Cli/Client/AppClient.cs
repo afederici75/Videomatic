@@ -16,9 +16,6 @@ public static class AppClient
 {
     private const string TokenScheme = "Bearer";
 
-    // As long as the HTTP client itself waits by default.
-    private static readonly TimeSpan DefaultPatience = TimeSpan.FromSeconds(100);
-
     // An answer that lacks what its type needs did not come from the app.
     private static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web)
     {
@@ -27,24 +24,23 @@ public static class AppClient
         RespectRequiredConstructorParameters = true,
     };
 
-    /// <param name="settings">Where the app is, and the token it asks for.</param>
-    /// <param name="patience">How long the app may take to answer before it counts as unreachable.</param>
-    public static IVideomaticApi Connect(AppSettings settings, TimeSpan? patience = null)
+    /// <param name="options">Where the app is, and the token it asks for.</param>
+    public static IVideomaticApi Connect(VideomaticOptions options)
     {
-        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(options);
+        options.TryGetAddress(out var address);
         // A header cannot carry such a token, so the app could not accept it either.
-        if (settings.Token.Length == 0 || !Ascii.IsValid(settings.Token) || settings.Token.Any(char.IsControl))
+        if (options.Token.Length == 0 || !Ascii.IsValid(options.Token) || options.Token.Any(char.IsControl))
         {
             throw new CommandFailedException(Messages.TokenRefused);
         }
 
         var http = new HttpClient(new BufferedAnswerHandler())
         {
-            BaseAddress = settings.Address,
-            Timeout = patience ?? DefaultPatience,
+            BaseAddress = address,
         };
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(TokenScheme, settings.Token);
-        return RestService.ForGenerated<IVideomaticApi>(http, Settings(settings.Address));
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(TokenScheme, options.Token);
+        return RestService.ForGenerated<IVideomaticApi>(http, Settings(address));
     }
 
     // Refit asks these what to throw: for an answer that is an error, one it cannot read, and none at all.

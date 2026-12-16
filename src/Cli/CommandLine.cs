@@ -1,16 +1,15 @@
 using System.CommandLine;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using Videomatic.Cli.Videos;
 
 namespace Videomatic.Cli;
 
 /// <summary>What the person can type, and how each command ends.</summary>
-public sealed class CommandLine(TextWriter output, TextWriter error, IConfiguration configuration)
+public sealed class CommandLine(TextWriter output, TextWriter error, IOptions<VideomaticOptions> options)
 {
     private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
     private readonly TextWriter _error = error ?? throw new ArgumentNullException(nameof(error));
-    private readonly IConfiguration _configuration =
-        configuration ?? throw new ArgumentNullException(nameof(configuration));
+    private readonly IOptions<VideomaticOptions> _options = options ?? throw new ArgumentNullException(nameof(options));
 
     public async Task<int> RunAsync(string[] arguments)
     {
@@ -27,6 +26,11 @@ public sealed class CommandLine(TextWriter output, TextWriter error, IConfigurat
             var exitCode = await parsed.InvokeAsync(configuration);
             // The library has said what is wrong, but ends with a code that means something else here.
             return parsed.Errors.Count > 0 ? ExitCode.Error : exitCode;
+        }
+        catch (OptionsValidationException failure)
+        {
+            await _error.WriteLineAsync(failure.Message);
+            return ExitCode.Error;
         }
         catch (CommandFailedException failure)
         {
@@ -46,7 +50,7 @@ public sealed class CommandLine(TextWriter output, TextWriter error, IConfigurat
 
     private RootCommand Build()
     {
-        var actions = new VideoActions(_output, _configuration);
+        var actions = new VideoActions(_output, _options);
         var videoAddress = new Argument<string>("address") { Description = "The video's YouTube ID or address." };
         var submit = new Command("submit", "Submit a video.") { videoAddress };
         submit.SetAction((parsed, cancellationToken) =>

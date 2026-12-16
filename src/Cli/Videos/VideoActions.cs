@@ -1,17 +1,16 @@
 using System.Text.Json;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using Videomatic.Cli.Generated;
 
 namespace Videomatic.Cli.Videos;
 
 /// <summary>What each thing the person types about Videos sends, and what it then says.</summary>
-public sealed class VideoActions(TextWriter output, IConfiguration configuration)
+public sealed class VideoActions(TextWriter output, IOptions<VideomaticOptions> options)
 {
     private static readonly JsonSerializerOptions Pretty = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
-    private readonly IConfiguration _configuration =
-        configuration ?? throw new ArgumentNullException(nameof(configuration));
+    private readonly IOptions<VideomaticOptions> _options = options ?? throw new ArgumentNullException(nameof(options));
 
     /// <summary><c>videomatic videos submit</c></summary>
     public async Task SubmitAsync(string address, CancellationToken cancellationToken)
@@ -34,7 +33,7 @@ public sealed class VideoActions(TextWriter output, IConfiguration configuration
         await WriteAsync(await api.GetVideo(id, cancellationToken));
     }
 
-    private IVideomaticApi Connect() => AppClient.Connect(AppSettings.From(_configuration));
+    private IVideomaticApi Connect() => AppClient.Connect(_options.Value);
 
     // What the app answered, as it answered it.
     private Task WriteAsync<T>(T answer) => _output.WriteLineAsync(JsonSerializer.Serialize(answer, Pretty));
