@@ -47,29 +47,23 @@ public sealed class CommandLine(TextWriter output, TextWriter error, SignInStore
         var appAddress = new Argument<string>("app address") { Description = "Where the app listens." };
         var login = new Command("login", "Sign in, once per machine.") { appAddress };
         login.SetAction((parsed, cancellationToken) =>
-            SucceedAsync(new LoginRunner(_output, _signIns).RunAsync(parsed.GetRequiredValue(appAddress), cancellationToken)));
+            new LoginRunner(_output, _signIns).RunAsync(parsed.GetRequiredValue(appAddress), cancellationToken));
 
         var actions = new VideoActions(_output, _signIns);
         var videoAddress = new Argument<string>("address") { Description = "The video's YouTube ID or address." };
         var submit = new Command("submit", "Submit a video.") { videoAddress };
         submit.SetAction((parsed, cancellationToken) =>
-            SucceedAsync(actions.SubmitAsync(parsed.GetRequiredValue(videoAddress), cancellationToken)));
+            actions.SubmitAsync(parsed.GetRequiredValue(videoAddress), cancellationToken));
 
         var list = new Command("list", "Every video and its state.");
-        list.SetAction((_, cancellationToken) => SucceedAsync(actions.ListAsync(cancellationToken)));
+        list.SetAction((_, cancellationToken) => actions.ListAsync(cancellationToken));
 
         var videoId = new Argument<int>("id") { Description = "The video's ID, as the list shows it." };
         var get = new Command("get", "One video and its state.") { videoId };
         get.SetAction((parsed, cancellationToken) =>
-            SucceedAsync(actions.GetAsync(parsed.GetRequiredValue(videoId), cancellationToken)));
+            actions.GetAsync(parsed.GetRequiredValue(videoId), cancellationToken));
 
         var videos = new Command("videos", "The library's videos.") { submit, list, get };
         return new RootCommand("One person's library of videos and their transcripts.") { login, videos };
-    }
-
-    private static async Task<int> SucceedAsync(Task command)
-    {
-        await command;
-        return ExitCode.Success;
     }
 }
