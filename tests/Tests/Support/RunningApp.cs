@@ -12,13 +12,12 @@ using Videomatic.Application.Videos;
 using Videomatic.Application.Videos.Services;
 using Videomatic.Domain.Videos.Events;
 using Videomatic.Infrastructure;
-using Videomatic.Infrastructure.Configuration;
 using InfrastructureRegistration = Videomatic.Infrastructure.DependencyInjection;
 
 namespace Videomatic.Tests.Support;
 
 /// <summary>
-/// The real app, listening on a real port, with its own config folder, database and Vault. YouTube is
+/// The real app, listening on a real port, with its own Access token, database and Vault. YouTube is
 /// faked unless a path to <c>yt-dlp</c> is given.
 /// </summary>
 public sealed class RunningApp : IAsyncDisposable
@@ -34,7 +33,7 @@ public sealed class RunningApp : IAsyncDisposable
 
     public static RunningApp Start(
         string connectionString,
-        TemporaryFolder configFolder,
+        string accessToken,
         string vaultPath,
         ILoggerProvider logs,
         RecordedTraces traces,
@@ -44,7 +43,7 @@ public sealed class RunningApp : IAsyncDisposable
         string? ytDlpPath = null)
     {
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
-            .UseSetting(ConfigFolder.PathSetting, configFolder.Path)
+            .UseSetting("Videomatic:Token", accessToken)
             .UseSetting($"ConnectionStrings:{InfrastructureRegistration.DatabaseName}", connectionString)
             .UseSetting("Vault:Path", vaultPath)
             .UseSetting("Vault:Folder", vaultFolder)

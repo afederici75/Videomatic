@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.Enumerations;
 using Videomatic.Domain.Videos.ValueObjects;
-using Videomatic.Infrastructure.Configuration;
 using Videomatic.Infrastructure.Persistence;
 using Videomatic.SharedKernel.CQRS;
 
@@ -34,12 +33,9 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
                 cancellation);
         }
 
-        using var config = new TemporaryFolder();
         using var vault = new TestVault();
-        await using var app = RunningApp.Start(connectionString, config, vault.Path, new RecordedLogs(), new RecordedTraces());
-        using var client = app.CreateClient(
-            (await File.ReadAllTextAsync(Path.Combine(config.Path, ConfigFolder.AccessTokenFileName), cancellation))
-                .Trim());
+        await using var app = RunningApp.Start(connectionString, "token", vault.Path, new RecordedLogs(), new RecordedTraces());
+        using var client = app.CreateClient("token");
 
         var video = Assert.Single(
             (await client.GetFromJsonAsync<ListVideosQuery.Response>("/videos", cancellation))!.Items);
@@ -69,9 +65,8 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
                 cancellation);
         }
 
-        using var config = new TemporaryFolder();
         using var vault = new TestVault();
-        await using var app = RunningApp.Start(connectionString, config, vault.Path, new RecordedLogs(), new RecordedTraces());
+        await using var app = RunningApp.Start(connectionString, "token", vault.Path, new RecordedLogs(), new RecordedTraces());
         await using var scope = app.Services.CreateAsyncScope();
         var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
 
@@ -114,12 +109,11 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
                 cancellation);
         }
 
-        using var config = new TemporaryFolder();
         using var vault = new TestVault();
         var logs = new RecordedLogs();
         var traces = new RecordedTraces();
-        await using var app = RunningApp.Start(connectionString, config, vault.Path, logs, traces);
-        await using var worker = await RunningWorker.StartAsync(connectionString, config, vault.Path, logs, traces);
+        await using var app = RunningApp.Start(connectionString, "token", vault.Path, logs, traces);
+        await using var worker = await RunningWorker.StartAsync(connectionString, vault.Path, logs, traces);
 
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         limit.CancelAfter(TimeSpan.FromSeconds(10));

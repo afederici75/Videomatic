@@ -3,7 +3,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>videomatic</AssemblyName>
-    <UserSecretsId>videomatic-cli</UserSecretsId>
+    <UserSecretsId>videomatic</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

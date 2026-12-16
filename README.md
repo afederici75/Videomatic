@@ -13,17 +13,18 @@ details, and lists the video as DetailsFetched. The note's file is still named b
 - Podman, with the user's socket on (`systemctl --user enable --now podman.socket`)
 - `yt-dlp` (2026.11.23 tested) on the path, and Node, which it runs YouTube's scripts with (22 tested)
 
-## Name your Vault
+## Name your Vault and set the token
 
-The app does not start until it knows your Obsidian vault. In `appsettings.json` (see
-[Settings](#settings)), give the full path of the folder that holds `.obsidian`:
+The app does not start until it knows your Obsidian vault and has an Access token. Both are settings, which
+you keep in user secrets, shared by the app, the Worker and the command line (see [Settings](#settings)):
 
-```json
-"Vault": { "Path": "/home/you/Documents/MyVault", "Folder": "Videomatic" }
+```
+dotnet user-secrets set Vault:Path /home/you/Documents/MyVault --id videomatic
+dotnet user-secrets set Videomatic:Token "$(openssl rand -base64 32)" --id videomatic
 ```
 
-`Folder` is the one folder the app writes into. If there is no settings file yet, the first start
-writes it and then stops, saying what is missing.
+`Vault:Path` is the full path of the folder that holds `.obsidian`. `Vault:Folder` (`Videomatic` by default) is
+the one folder the app writes into.
 
 ## Run it
 
@@ -39,7 +40,6 @@ In a second terminal:
 ```
 alias videomatic='dotnet run --project src/Cli --'
 export Videomatic__Address=http://localhost:5080
-export Videomatic__Token=$(cat ~/.config/videomatic/install/access-token)
 videomatic videos submit https://youtu.be/BaOAjmj1Sdk
 videomatic videos list
 videomatic videos get 1
@@ -47,15 +47,19 @@ videomatic videos get 1
 
 ## Settings
 
-The first start writes two files to `~/.config/videomatic/install/`
-(set `VIDEOMATIC_CONFIG` to use another folder):
+The app, the Worker and the command line read their settings the way any .NET app does, each source
+overriding the one before:
 
-- `appsettings.json`: the settings. Environment variables override it. Under `aspire run`, the
-  development tools supply the database connection and the app's address this way. If `yt-dlp` is not
-  on the path, name it: `"YtDlp": { "Path": "/full/path/to/yt-dlp" }`.
-- `access-token`: the Access token. Delete it and restart the app to replace it.
+1. `appsettings.json` next to the program. It holds the defaults and never a secret.
+2. User secrets, in development. `--id videomatic` is shared by all three programs.
+3. Environment variables, with `__` for `:`, such as `Videomatic__Token` or `Vault__Path`. This is how a
+   container is set up.
 
-The command line reads `Videomatic:Address` and `Videomatic:Token` from its configuration: `appsettings.json` next to the program, then user secrets (`dotnet user-secrets set Videomatic:Token ... --project src/Cli`), then environment variables such as `Videomatic__Token`, each overriding the one before. The token is never kept in `appsettings.json`.
+Under `aspire run`, the development tools supply the database connection and the app's address. If `yt-dlp` is
+not on the path, name it: `"YtDlp": { "Path": "/full/path/to/yt-dlp" }`.
+
+`Videomatic:Token` is the Access token. The app compares what it is sent with it, and the command line sends it.
+`Videomatic:Address` is where the command line finds the app.
 
 ## Test it
 

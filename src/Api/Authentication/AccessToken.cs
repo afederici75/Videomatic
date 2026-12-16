@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Videomatic.Infrastructure.Configuration;
+namespace Videomatic.Api.Authentication;
 
 /// <summary>
 /// The one secret that lets the command line or an Obsidian device use this Install.

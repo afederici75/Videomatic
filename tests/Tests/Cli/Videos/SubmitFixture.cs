@@ -95,9 +95,8 @@ public sealed class SubmitFixture(PostgresContainer postgres) : CommandLineTest(
     public async Task A_replaced_token_is_refused_and_the_setting_to_check_is_named()
     {
         PointAtApp();
-        File.Delete(AccessTokenFile);
-        await RestartAppAsync();
-        // The restarted app listens elsewhere.
+        await RestartAppAsync(newAccessToken: true);
+        // The restarted app listens elsewhere, and asks for another token.
         Videomatic.Address = App.Address.ToString();
 
         var submit = await Videomatic.RunAsync(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);

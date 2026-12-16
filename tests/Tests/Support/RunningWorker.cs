@@ -6,7 +6,6 @@ using Microsoft.Extensions.Logging;
 using OpenTelemetry.Trace;
 using Videomatic.Application.Videos.Services;
 using Videomatic.Domain.Videos.Events;
-using Videomatic.Infrastructure.Configuration;
 using Videomatic.SharedKernel.Events;
 using Videomatic.Worker;
 using InfrastructureRegistration = Videomatic.Infrastructure.DependencyInjection;
@@ -14,7 +13,7 @@ using InfrastructureRegistration = Videomatic.Infrastructure.DependencyInjection
 namespace Videomatic.Tests.Support;
 
 /// <summary>
-/// The real Worker, with the config folder, database and Vault of the app it works beside. YouTube is faked
+/// The real Worker, with the database and Vault of the app it works beside. YouTube is faked
 /// unless a path to <c>yt-dlp</c> is given.
 /// </summary>
 public sealed class RunningWorker : IAsyncDisposable
@@ -28,7 +27,6 @@ public sealed class RunningWorker : IAsyncDisposable
 
     public static async Task<RunningWorker> StartAsync(
         string connectionString,
-        TemporaryFolder configFolder,
         string vaultPath,
         ILoggerProvider logs,
         RecordedTraces traces,
@@ -46,7 +44,6 @@ public sealed class RunningWorker : IAsyncDisposable
         });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            [ConfigFolder.PathSetting] = configFolder.Path,
             [$"ConnectionStrings:{InfrastructureRegistration.DatabaseName}"] = connectionString,
             ["Vault:Path"] = vaultPath,
             ["Vault:Folder"] = vaultFolder,

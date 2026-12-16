@@ -1,18 +1,18 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using Videomatic.Application.Videos.Services;
 using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.Enumerations;
 using Videomatic.Domain.Videos.ValueObjects;
-using Videomatic.Infrastructure.Configuration;
 using Videomatic.SharedKernel.CQRS;
 
 namespace Videomatic.Tests.Support;
 
-/// <summary>A test against a running app, with the config folder and Vault it was given.</summary>
+/// <summary>A test against a running app, with the Access token and Vault it was given.</summary>
 public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
 {
     private readonly PostgresContainer _postgres = postgres ?? throw new ArgumentNullException(nameof(postgres));
-    private readonly TemporaryFolder _config = new();
     private string? _connectionString;
     private RunningApp? _app;
     private RunningWorker? _worker;
@@ -24,8 +24,6 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     /// <summary>The Worker, if the test has one.</summary>
     protected RunningWorker Worker => _worker!;
 
-    protected string ConfigPath => _config.Path;
-
     protected TestVault Vault { get; } = new();
 
     protected string ConnectionString => _connectionString!;
@@ -36,9 +34,8 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
 
     protected FakeProvider YouTube { get; } = new();
 
-    protected string AccessTokenFile => Path.Combine(ConfigPath, ConfigFolder.AccessTokenFileName);
-
-    protected string AccessToken => File.ReadAllText(AccessTokenFile).Trim();
+    /// <summary>The Access token the app was started with.</summary>
+    protected string AccessToken { get; private set; } = NewAccessToken();
 
     /// <summary>The program the app asks YouTube with. None, and YouTube is faked.</summary>
     protected virtual string? YtDlpPath => null;
@@ -73,10 +70,16 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
         await StartAsync();
     }
 
-    /// <summary>Stops the app and its Worker and starts them again over the same config folder and database.</summary>
-    protected async Task RestartAppAsync()
+    /// <summary>Stops the app and its Worker and starts them again over the same database.</summary>
+    /// <param name="newAccessToken">Whether the app starts with another Access token.</param>
+    protected async Task RestartAppAsync(bool newAccessToken = false)
     {
         await StopAsync();
+        if (newAccessToken)
+        {
+            AccessToken = NewAccessToken();
+        }
+
         await StartAsync();
     }
 
@@ -143,7 +146,6 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     {
         await StopAsync();
 
-        _config.Dispose();
         Vault.Dispose();
         GC.SuppressFinalize(this);
     }
@@ -168,12 +170,14 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     private async Task StartAsync()
     {
         _app = RunningApp.Start(
-            ConnectionString, _config, Vault.Path, Logs, Traces, Register, youTube: YouTube, ytDlpPath: YtDlpPath);
+            ConnectionString, AccessToken, Vault.Path, Logs, Traces, Register, youTube: YouTube, ytDlpPath: YtDlpPath);
         if (RunsWorker)
         {
             _worker = await RunningWorker.StartAsync(
-                ConnectionString, _config, Vault.Path, Logs, Traces, Register, youTube: YouTube,
+                ConnectionString, Vault.Path, Logs, Traces, Register, youTube: YouTube,
                 ytDlpPath: YtDlpPath, renewalInterval: RenewalInterval, fetchesDetails: FetchesDetails);
         }
     }
+
+    private static string NewAccessToken() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
 }

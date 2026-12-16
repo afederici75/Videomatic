@@ -4,7 +4,6 @@ namespace Videomatic.Tests.Infrastructure.Vault;
 public sealed class VaultSettingsFixture(PostgresContainer postgres) : IDisposable
 {
     private readonly PostgresContainer _postgres = postgres ?? throw new ArgumentNullException(nameof(postgres));
-    private readonly TemporaryFolder _config = new();
     private readonly TestVault _vault = new();
 
     [Fact]
@@ -104,7 +103,6 @@ public sealed class VaultSettingsFixture(PostgresContainer postgres) : IDisposab
 
     public void Dispose()
     {
-        _config.Dispose();
         _vault.Dispose();
     }
 
@@ -113,7 +111,7 @@ public sealed class VaultSettingsFixture(PostgresContainer postgres) : IDisposab
 
     private RunningApp Start(string vaultPath, string vaultFolder = "Videomatic") => RunningApp.Start(
         _postgres.NewDatabaseConnectionString(),
-        _config,
+        "token",
         vaultPath,
         new RecordedLogs(),
         new RecordedTraces(),
