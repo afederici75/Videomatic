@@ -14,7 +14,7 @@ public sealed class PublishedDomainEventRemovalServiceFixture(PostgresContainer 
         await InsertPublishedAsync("Newer", _clock.Now - Week + Minute);
         await InsertGivenUpAsync("GivenUp", _clock.Now - Week - Week);
 
-        await RestartApp();
+        await RestartAppAsync();
 
         await WaitForEventsAsync(saved => saved is [{ Type: "Newer" }, { Type: "GivenUp" }]);
     }
@@ -39,7 +39,7 @@ public sealed class PublishedDomainEventRemovalServiceFixture(PostgresContainer 
             CREATE TRIGGER refuse_removal BEFORE DELETE ON "OutboxMessages" EXECUTE FUNCTION refuse();
             """);
         await InsertPublishedAsync("Older", _clock.Now - Week - Minute);
-        await RestartApp();
+        await RestartAppAsync();
         await Logs.WaitForAsync(entries => entries.Any(IsFailedRemoval));
         await RunSqlAsync("""DROP TRIGGER refuse_removal ON "OutboxMessages" """);
 
@@ -63,7 +63,7 @@ public sealed class PublishedDomainEventRemovalServiceFixture(PostgresContainer 
     private async Task StartAfterRemovingAsync()
     {
         await InsertPublishedAsync("Older", _clock.Now - Week - Minute);
-        await RestartApp();
+        await RestartAppAsync();
         await WaitForEventsAsync(saved => saved is []);
     }
 

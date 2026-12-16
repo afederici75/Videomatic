@@ -8,15 +8,15 @@ public sealed class LoginRunner(TextWriter output, SignInStore signIns)
     private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
     private readonly SignInStore _signIns = signIns ?? throw new ArgumentNullException(nameof(signIns));
 
-    public async Task Run(string appAddress, CancellationToken cancellationToken)
+    public async Task RunAsync(string appAddress, CancellationToken cancellationToken)
     {
         var address = Read(appAddress);
-        var token = await new SecretPrompt(_output).Ask(TokenPrompt, cancellationToken);
+        var token = await new SecretPrompt(_output).AskAsync(TokenPrompt, cancellationToken);
         var signIn = new SignIn(address, token);
         // Reading the list proves that the app answers there and accepts the token.
         await AppClient.Connect(signIn, Messages.TokenRefused).ListVideos(cancellationToken);
 
-        await _signIns.Save(signIn, cancellationToken);
+        await _signIns.SaveAsync(signIn, cancellationToken);
         await _output.WriteLineAsync(Messages.SignedIn(address));
     }
 

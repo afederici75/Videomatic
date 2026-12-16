@@ -7,7 +7,7 @@ public sealed class SecretPrompt(TextWriter output)
 {
     private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
 
-    public async Task<string> Ask(string prompt, CancellationToken cancellationToken)
+    public async Task<string> AskAsync(string prompt, CancellationToken cancellationToken)
     {
         await _output.WriteAsync(prompt.AsMemory(), cancellationToken);
         var typed = Console.IsInputRedirected

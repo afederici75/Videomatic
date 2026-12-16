@@ -135,7 +135,7 @@ public sealed class DomainEventLaneServiceFixture(PostgresContainer postgres) : 
         await WaitForEventsAsync(saved => saved is [{ Status: "Failed" }]);
         await RunSqlAsync("""DROP TRIGGER refuse_published ON "OutboxMessages" """);
 
-        await RestartApp();
+        await RestartAppAsync();
 
         // The delay is part of the row, not of the app that was running.
         await WaitForEventsAsync(saved => saved is [{ Status: "Succeeded" }], within: TimeSpan.FromSeconds(8));

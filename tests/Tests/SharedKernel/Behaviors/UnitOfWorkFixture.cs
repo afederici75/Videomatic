@@ -13,28 +13,28 @@ public sealed class UnitOfWorkFixture(PostgresContainer postgres) : ApiTest(post
     [Fact]
     public async Task What_a_successful_command_saves_is_kept()
     {
-        await Run(() => Result.Success());
+        await RunAsync(() => Result.Success());
 
-        Assert.Equal(1, await Saved());
+        Assert.Equal(1, await SavedAsync());
     }
 
     [Fact]
     public async Task What_a_refused_command_saves_is_undone()
     {
-        await Run(() => Result.Error("refused"));
+        await RunAsync(() => Result.Error("refused"));
 
-        Assert.Equal(0, await Saved());
+        Assert.Equal(0, await SavedAsync());
     }
 
     [Fact]
     public async Task What_a_crashed_command_saves_is_undone()
     {
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Run(() => throw new InvalidOperationException()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => RunAsync(() => throw new InvalidOperationException()));
 
-        Assert.Equal(0, await Saved());
+        Assert.Equal(0, await SavedAsync());
     }
 
-    private async Task Run(Func<Result> end)
+    private async Task RunAsync(Func<Result> end)
     {
         await using var scope = App.Services.CreateAsyncScope();
         var videos = scope.ServiceProvider.GetRequiredService<IRepository<Video>>();
@@ -51,7 +51,7 @@ public sealed class UnitOfWorkFixture(PostgresContainer postgres) : ApiTest(post
             Cancellation);
     }
 
-    private async Task<int> Saved()
+    private async Task<int> SavedAsync()
     {
         await using var scope = App.Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<IReadRepository<Video>>().CountAsync(Cancellation);

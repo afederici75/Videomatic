@@ -26,7 +26,7 @@ public sealed class SettingsFixture(PostgresContainer postgres) : ApiTest(postgr
         const string Edited = """{ "Urls": "http://0.0.0.0:6000" }""";
         await File.WriteAllTextAsync(SettingsFile, Edited, Cancellation);
 
-        await RestartApp();
+        await RestartAppAsync();
 
         Assert.Equal(Edited, await File.ReadAllTextAsync(SettingsFile, Cancellation));
     }

@@ -21,7 +21,7 @@ public sealed class CommandLineProcess : IDisposable
 
     /// <param name="arguments">What follows <c>videomatic</c>.</param>
     /// <param name="input">What the person types when asked.</param>
-    public async Task<CommandLineRun> Run(string[] arguments, string input = "")
+    public async Task<CommandLineRun> RunAsync(string[] arguments, string input = "")
     {
         var start = new ProcessStartInfo("dotnet")
         {

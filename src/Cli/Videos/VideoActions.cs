@@ -33,7 +33,7 @@ public sealed class VideoActions(TextWriter output, SignInStore signIns)
     }
 
     private async Task<IVideomaticApi> ConnectAsync(CancellationToken cancellationToken) =>
-        AppClient.Connect(await _signIns.Read(cancellationToken));
+        AppClient.Connect(await _signIns.ReadAsync(cancellationToken));
 
     // What the app answered, as it answered it.
     private Task WriteAsync<T>(T answer) => _output.WriteLineAsync(JsonSerializer.Serialize(answer, Pretty));

@@ -10,8 +10,8 @@ public sealed class VideoGetFixture(PostgresContainer postgres) : ApiTest(postgr
     public async Task A_video_is_got_by_its_id()
     {
         using var client = App.CreateClient(AccessToken);
-        await Submit(client, "https://youtu.be/BaOAjmj1Sdk");
-        var second = await Submit(client, "https://youtu.be/-aOAjmj1S_k");
+        await SubmitAsync(client, "https://youtu.be/BaOAjmj1Sdk");
+        var second = await SubmitAsync(client, "https://youtu.be/-aOAjmj1S_k");
 
         var found = await client.GetFromJsonAsync<GetVideoQuery.Response>(
             $"/videos/{second.Id}", Cancellation);
@@ -35,9 +35,9 @@ public sealed class VideoGetFixture(PostgresContainer postgres) : ApiTest(postgr
     public async Task A_new_videos_jobs_are_all_waiting()
     {
         using var client = App.CreateClient(AccessToken);
-        var submitted = await Submit(client, "https://youtu.be/BaOAjmj1Sdk");
+        var submitted = await SubmitAsync(client, "https://youtu.be/BaOAjmj1Sdk");
 
-        var jobs = await JobsOf(client, submitted.Id);
+        var jobs = await JobsOfAsync(client, submitted.Id);
 
         Assert.Equal(
             [
@@ -58,7 +58,7 @@ public sealed class VideoGetFixture(PostgresContainer postgres) : ApiTest(postgr
         clock.Advance(TimeSpan.FromSeconds(3));
         await ChangeAsync(id, video => video.DetailsFetched(new NoteLocation("Videos/Tides.md"), clock));
 
-        var jobs = await JobsOf(client, id.Value);
+        var jobs = await JobsOfAsync(client, id.Value);
 
         Assert.Equal(
             new GetVideoQuery.JobItem("Details", "Succeeded", 100, "Done", 1, TimeSpan.FromSeconds(3), null),
@@ -74,7 +74,7 @@ public sealed class VideoGetFixture(PostgresContainer postgres) : ApiTest(postgr
         await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, clock));
         await ChangeAsync(id, video => video.JobAttemptFailed(JobKind.Details, "Unable to download webpage", clock));
 
-        var jobs = await JobsOf(client, id.Value);
+        var jobs = await JobsOfAsync(client, id.Value);
 
         Assert.Equal(
             new GetVideoQuery.JobItem(
@@ -82,10 +82,10 @@ public sealed class VideoGetFixture(PostgresContainer postgres) : ApiTest(postgr
             jobs[0]);
     }
 
-    private async Task<IReadOnlyList<GetVideoQuery.JobItem>> JobsOf(HttpClient client, int id) =>
+    private async Task<IReadOnlyList<GetVideoQuery.JobItem>> JobsOfAsync(HttpClient client, int id) =>
         (await client.GetFromJsonAsync<GetVideoQuery.Response>($"/videos/{id}", Cancellation))!.Jobs;
 
-    private async Task<SubmitVideoCommand.Response> Submit(HttpClient client, string address)
+    private async Task<SubmitVideoCommand.Response> SubmitAsync(HttpClient client, string address)
     {
         var response = await client.PostAsJsonAsync("/videos", new { address }, Cancellation);
         response.EnsureSuccessStatusCode();

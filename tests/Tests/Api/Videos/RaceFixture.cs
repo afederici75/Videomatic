@@ -26,7 +26,7 @@ public sealed class RaceFixture(PostgresContainer postgres) : ApiTest(postgres)
 
         // Not yet committed, so the app cannot see it, and its own save has to wait for this one.
         var submit = client.PostAsJsonAsync("/videos", new { address = "https://youtu.be/BaOAjmj1Sdk" }, Cancellation);
-        await WaitForSomeoneToBeBlocked(database);
+        await WaitForSomeoneToBeBlockedAsync(database);
         await transaction.CommitAsync(Cancellation);
         var response = await submit;
 
@@ -34,7 +34,7 @@ public sealed class RaceFixture(PostgresContainer postgres) : ApiTest(postgres)
         Assert.DoesNotContain(Logs.Entries, entry => entry.Level >= LogLevel.Error);
     }
 
-    private static async Task WaitForSomeoneToBeBlocked(NpgsqlDataSource database)
+    private static async Task WaitForSomeoneToBeBlockedAsync(NpgsqlDataSource database)
     {
         await using var blocked = database.CreateCommand(
             "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'");
