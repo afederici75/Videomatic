@@ -19,7 +19,6 @@
   <ItemGroup>
     <PackageReference Include="Refit" />
     <PackageReference Include="Refitter.SourceGenerator" PrivateAssets="all" />
-    <PackageReference Include="Spectre.Console" />
     <PackageReference Include="System.CommandLine" />
   </ItemGroup>
 

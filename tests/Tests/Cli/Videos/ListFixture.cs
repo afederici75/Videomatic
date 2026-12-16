@@ -7,28 +7,28 @@ namespace Videomatic.Tests.Cli.Videos;
 public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(postgres)
 {
     [Fact]
-    public async Task An_empty_library_says_how_to_add_a_video()
+    public async Task An_empty_library_lists_only_the_headings()
     {
         await SignIn();
 
         var list = await Videomatic.Run(["videos", "list"]);
 
         Assert.Equal(Success, list.ExitCode);
-        Assert.Equal("No videos yet. Add one: videomatic videos add <address>", list.Output.Trim());
+        Assert.Equal(["ID  Provider ID  Title  State"], Lines(list.Output));
     }
 
     [Fact]
     public async Task Every_video_is_listed_with_its_state_oldest_first()
     {
         await SignIn();
-        await AddSubmittedAsync("BaOAjmj1Sdk");
-        await AddSubmittedAsync("-aOAjmj1S_k");
+        await Videomatic.Run(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
+        await Videomatic.Run(["videos", "submit", "https://youtu.be/-aOAjmj1S_k"]);
 
         var list = await Videomatic.Run(["videos", "list"]);
 
         Assert.Equal(Success, list.ExitCode);
         Assert.Equal(
-            ["ID    Provider ID  State            Title", "1     BaOAjmj1Sdk  Submitted", "2     -aOAjmj1S_k  Submitted"],
+            ["ID  Provider ID  Title  State", "1   BaOAjmj1Sdk         Submitted", "2   -aOAjmj1S_k         Submitted"],
             Lines(list.Output));
     }
 
@@ -44,8 +44,8 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
 
         string[] expected =
         [
-            "ID    Provider ID  State            Title",
-            "1     BaOAjmj1Sdk  DetailsFetched   How Tides Really Work",
+            "ID  Provider ID  Title                  State",
+            "1   BaOAjmj1Sdk  How Tides Really Work  DetailsFetched",
         ];
         Assert.Equal(expected, Lines(list.Output));
         Assert.Equal(expected, Lines(got.Output));
@@ -60,7 +60,7 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
 
         var list = await Videomatic.Run(["videos", "list"]);
 
-        Assert.Equal("1     BaOAjmj1Sdk  DetailsFetched", Lines(list.Output)[1]);
+        Assert.Equal("1   BaOAjmj1Sdk         DetailsFetched", Lines(list.Output)[1]);
     }
 
     [Fact]
@@ -86,28 +86,26 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
 
         Assert.Equal(
             [
-                "ID    Provider ID  State            Title",
-                "1     BaOAjmj1Sdk  Failed",
-                "                   Private video.",
-                "2     -aOAjmj1S_k  Submitted",
-                "                   Unable to download webpage",
+                "ID  Provider ID  Title  State",
+                "1   BaOAjmj1Sdk         Failed (Private video.)",
+                "2   -aOAjmj1S_k         Submitted (Unable to download webpage)",
             ],
             Lines(list.Output));
-        Assert.Equal("                   Unable to download webpage", Lines(got.Output)[2]);
+        Assert.Equal("2   -aOAjmj1S_k         Submitted (Unable to download webpage)", Lines(got.Output)[1]);
     }
 
     [Fact]
     public async Task One_video_is_got_by_its_id()
     {
         await SignIn();
-        await AddSubmittedAsync("BaOAjmj1Sdk");
-        await AddSubmittedAsync("-aOAjmj1S_k");
+        await Videomatic.Run(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
+        await Videomatic.Run(["videos", "submit", "https://youtu.be/-aOAjmj1S_k"]);
 
         var got = await Videomatic.Run(["videos", "get", "2"]);
 
         Assert.Equal(Success, got.ExitCode);
         Assert.Equal(
-            ["ID    Provider ID  State            Title", "2     -aOAjmj1S_k  Submitted"],
+            ["ID  Provider ID  Title  State", "2   -aOAjmj1S_k         Submitted"],
             Lines(got.Output));
     }
 
@@ -121,9 +119,6 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
         Assert.NotEqual(Success, got.ExitCode);
         Assert.Equal("There is no such Video.", got.Error.Trim());
     }
-
-    private Task AddSubmittedAsync(string youTubeId) =>
-        AddAsync(Video.Create(ProviderVideoId.Parse(youTubeId), TimeProvider.System));
 
     private static string[] Lines(string output) =>
         [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd())];

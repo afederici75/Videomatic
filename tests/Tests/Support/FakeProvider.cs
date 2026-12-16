@@ -25,10 +25,6 @@ public sealed class FakeProvider : IVideoProvider
     /// <summary>What every video is from now on.</summary>
     public void Answers(VideoDetails details) => _otherwise = _ => details;
 
-    /// <summary>The next question is answered as usual, so that what is queued after it waits for the one after.</summary>
-    public void KnowsNext() =>
-        _next.Enqueue(_ => Task.FromResult<Result<VideoDetails>>(Details("How Tides Really Work")));
-
     /// <summary>The next question is refused for good, as for a private video.</summary>
     public void RefusesNext(string reason) =>
         _next.Enqueue(_ => Task.FromResult<Result<VideoDetails>>(Result.Invalid(new ValidationError(reason))));

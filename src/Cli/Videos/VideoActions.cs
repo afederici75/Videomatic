@@ -1,3 +1,4 @@
+using System.Globalization;
 using Videomatic.Cli.Generated;
 
 namespace Videomatic.Cli.Videos;
@@ -5,26 +6,15 @@ namespace Videomatic.Cli.Videos;
 /// <summary>What each thing the person types about Videos sends, and what it then says.</summary>
 public sealed class VideoActions(TextWriter output, SignInStore signIns)
 {
-    private const string IdHeading = "ID";
-    private const string ProviderIdHeading = "Provider ID";
-    private const string StateHeading = "State";
-    private const string TitleHeading = "Title";
-    private const int IdWidth = 6;
-    private const int ProviderIdWidth = 13;
-    private const int StateWidth = 17;
-
-    private static readonly TimeSpan AskEvery = TimeSpan.FromSeconds(1);
-
     private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
     private readonly SignInStore _signIns = signIns ?? throw new ArgumentNullException(nameof(signIns));
 
-    /// <summary><c>videomatic videos add</c></summary>
-    public async Task<int> Add(string address, CancellationToken cancellationToken)
+    /// <summary><c>videomatic videos submit</c></summary>
+    public async Task Submit(string address, CancellationToken cancellationToken)
     {
         var api = await Connect(cancellationToken);
-        var added = await api.SubmitVideo(new SubmitVideoCommand(address), cancellationToken);
-        var watcher = new ImportWatcher(api, AskEvery);
-        return await ProgressScreen.Run(_output, show => watcher.Watch(added, show, cancellationToken));
+        var video = await api.SubmitVideo(new SubmitVideoCommand(address), cancellationToken);
+        await _output.Say(Messages.Submitted(video.Id, video.ProviderVideoId), cancellationToken);
     }
 
     /// <summary><c>videomatic videos list</c></summary>
@@ -32,17 +22,9 @@ public sealed class VideoActions(TextWriter output, SignInStore signIns)
     {
         var api = await Connect(cancellationToken);
         var list = await api.ListVideos(cancellationToken);
-        if (list.Items.Count == 0)
-        {
-            await _output.Say(Messages.NoVideos, cancellationToken);
-            return;
-        }
-
-        await WriteHeadingsAsync(cancellationToken);
-        foreach (var video in list.Items)
-        {
-            await WriteVideoAsync(video.Id, video.ProviderVideoId, video.State, video.Title, video.Reason, cancellationToken);
-        }
+        await WriteTableAsync(
+            [.. list.Items.Select(video => (video.Id, video.ProviderVideoId, video.State, video.Title, video.Reason))],
+            cancellationToken);
     }
 
     /// <summary><c>videomatic videos get</c></summary>
@@ -50,30 +32,34 @@ public sealed class VideoActions(TextWriter output, SignInStore signIns)
     {
         var api = await Connect(cancellationToken);
         var video = await api.GetVideo(id, cancellationToken);
-        await WriteHeadingsAsync(cancellationToken);
-        await WriteVideoAsync(video.Id, video.ProviderVideoId, video.State, video.Title, video.Reason, cancellationToken);
+        await WriteTableAsync([(video.Id, video.ProviderVideoId, video.State, video.Title, video.Reason)], cancellationToken);
     }
 
     private async Task<IVideomaticApi> Connect(CancellationToken cancellationToken) =>
         AppClient.Connect(await _signIns.Read(cancellationToken));
 
-    private Task WriteHeadingsAsync(CancellationToken cancellationToken) =>
-        WriteRowAsync(IdHeading, ProviderIdHeading, StateHeading, TitleHeading, cancellationToken);
-
-    // A Video's row, and under its state why it failed or waits.
-    private async Task WriteVideoAsync(
-        int id, string providerId, string state, string? title, string? reason,
+    // One row for each Video, its columns as wide as their longest value. A Video that failed or waits for
+    // another attempt says why after its state.
+    private async Task WriteTableAsync(
+        (int Id, string ProviderId, string State, string? Title, string? Reason)[] videos,
         CancellationToken cancellationToken)
     {
-        await WriteRowAsync(id.ToString()!, providerId, state, title, cancellationToken);
-        if (reason is not null)
+        string[][] rows =
+        [
+            ["ID", "Provider ID", "Title", "State"],
+            .. videos.Select(video => new[]
+            {
+                video.Id.ToString(CultureInfo.InvariantCulture),
+                video.ProviderId,
+                video.Title ?? string.Empty,
+                video.Reason is null ? video.State : $"{video.State} ({video.Reason})",
+            }),
+        ];
+        var widths = Enumerable.Range(0, 3).Select(column => rows.Max(row => row[column].Length) + 2).ToArray();
+        foreach (var row in rows)
         {
-            await WriteRowAsync(string.Empty, string.Empty, reason, null, cancellationToken);
+            var line = $"{row[0].PadRight(widths[0])}{row[1].PadRight(widths[1])}{row[2].PadRight(widths[2])}{row[3]}";
+            await _output.Say(line.TrimEnd(), cancellationToken);
         }
     }
-
-    private Task WriteRowAsync(
-        string id, string providerId, string state, string? title, CancellationToken cancellationToken) =>
-        _output.Say(
-            $"{id,-IdWidth}{providerId,-ProviderIdWidth}{state,-StateWidth}{title}".TrimEnd(), cancellationToken);
 }
