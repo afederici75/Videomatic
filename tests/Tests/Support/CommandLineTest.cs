@@ -8,9 +8,9 @@ public abstract class CommandLineTest(PostgresContainer postgres) : ApiTest(post
 
     protected CommandLineProcess Videomatic { get; } = new();
 
-    protected async Task SignIn()
+    protected async Task SignInAsync()
     {
-        var run = await Videomatic.Run(["login", App.Address.ToString()], AccessToken);
+        var run = await Videomatic.RunAsync(["login", App.Address.ToString()], AccessToken);
         Assert.Equal(Success, run.ExitCode);
     }
 

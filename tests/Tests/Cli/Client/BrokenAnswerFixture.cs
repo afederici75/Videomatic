@@ -14,7 +14,7 @@ public sealed class BrokenAnswerFixture
     [Fact]
     public async Task A_submission_whose_answer_is_cut_short_is_reported_as_unreachable()
     {
-        await using var app = await StandInApp.Start(
+        await using var app = await StandInApp.StartAsync(
             stand => stand.MapPost("/videos", async (HttpContext context) =>
             {
                 context.Response.ContentType = "application/json";
@@ -35,7 +35,7 @@ public sealed class BrokenAnswerFixture
     [Fact]
     public async Task A_list_that_stops_arriving_is_given_up_on()
     {
-        await using var app = await StandInApp.Start(
+        await using var app = await StandInApp.StartAsync(
             stand => stand.MapGet("/videos", async (HttpContext context) =>
             {
                 context.Response.ContentType = "application/json";
@@ -54,7 +54,7 @@ public sealed class BrokenAnswerFixture
     [Fact]
     public async Task An_app_served_under_a_path_is_asked_under_it()
     {
-        await using var app = await StandInApp.Start(
+        await using var app = await StandInApp.StartAsync(
             stand => stand.MapGet("/videomatic/videos", () => new ListVideosQuery.Response([])), Cancellation);
         var api = AppClient.Connect(new SignIn(new Uri(app.Address, "videomatic/"), "token"));
 

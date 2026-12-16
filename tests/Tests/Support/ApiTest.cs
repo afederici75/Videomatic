@@ -74,7 +74,7 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     }
 
     /// <summary>Stops the app and its Worker and starts them again over the same config folder and database.</summary>
-    protected async Task RestartApp()
+    protected async Task RestartAppAsync()
     {
         await StopAsync();
         await StartAsync();

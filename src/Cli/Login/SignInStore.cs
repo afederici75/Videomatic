@@ -18,7 +18,7 @@ public sealed class SignInStore(string path)
         FileName));
 
     /// <summary>The remembered sign-in, or a failure telling the person how to make one.</summary>
-    public async Task<SignIn> Read(CancellationToken cancellationToken)
+    public async Task<SignIn> ReadAsync(CancellationToken cancellationToken)
     {
         if (!File.Exists(_path))
         {
@@ -40,7 +40,7 @@ public sealed class SignInStore(string path)
         }
     }
 
-    public async Task Save(SignIn signIn, CancellationToken cancellationToken)
+    public async Task SaveAsync(SignIn signIn, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         var temporary = _path + TemporarySuffix;

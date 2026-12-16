@@ -67,7 +67,7 @@ public sealed class AccessTokenFixture(PostgresContainer postgres) : ApiTest(pos
     {
         var first = AccessToken;
 
-        await RestartApp();
+        await RestartAppAsync();
 
         Assert.Equal(first, AccessToken);
         using var client = App.CreateClient(first);
@@ -80,7 +80,7 @@ public sealed class AccessTokenFixture(PostgresContainer postgres) : ApiTest(pos
         var old = AccessToken;
         File.Delete(AccessTokenFile);
 
-        await RestartApp();
+        await RestartAppAsync();
 
         Assert.NotEqual(old, AccessToken);
         using var refused = App.CreateClient(old);

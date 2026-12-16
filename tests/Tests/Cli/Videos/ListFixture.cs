@@ -11,9 +11,9 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
     [Fact]
     public async Task An_empty_library_lists_no_videos()
     {
-        await SignIn();
+        await SignInAsync();
 
-        var list = await Videomatic.Run(["videos", "list"]);
+        var list = await Videomatic.RunAsync(["videos", "list"]);
 
         Assert.Equal(Success, list.ExitCode);
         Assert.Empty(Items(list.Output));
@@ -22,11 +22,11 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
     [Fact]
     public async Task Every_video_is_listed_with_its_state_oldest_first()
     {
-        await SignIn();
-        await Videomatic.Run(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
-        await Videomatic.Run(["videos", "submit", "https://youtu.be/-aOAjmj1S_k"]);
+        await SignInAsync();
+        await Videomatic.RunAsync(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
+        await Videomatic.RunAsync(["videos", "submit", "https://youtu.be/-aOAjmj1S_k"]);
 
-        var list = await Videomatic.Run(["videos", "list"]);
+        var list = await Videomatic.RunAsync(["videos", "list"]);
 
         Assert.Equal(Success, list.ExitCode);
         Assert.Equal(["1 BaOAjmj1Sdk Submitted", "2 -aOAjmj1S_k Submitted"], Items(list.Output).Select(Shown));
@@ -36,11 +36,11 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
     public async Task A_video_whose_note_is_written_is_shown_by_its_title()
     {
         YouTube.Answers(FakeProvider.Details("How Tides Really Work"));
-        await SignIn();
+        await SignInAsync();
         await AddWithNoteAsync("BaOAjmj1Sdk");
 
-        var list = await Videomatic.Run(["videos", "list"]);
-        var got = await Videomatic.Run(["videos", "get", "1"]);
+        var list = await Videomatic.RunAsync(["videos", "list"]);
+        var got = await Videomatic.RunAsync(["videos", "get", "1"]);
 
         Assert.Equal("1 BaOAjmj1Sdk DetailsFetched How Tides Really Work", Shown(Items(list.Output).Single()));
         Assert.Equal("1 BaOAjmj1Sdk DetailsFetched How Tides Really Work", Shown(Answer(got.Output)));
@@ -49,11 +49,11 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
     [Fact]
     public async Task A_moved_note_shows_no_title()
     {
-        await SignIn();
+        await SignInAsync();
         var note = await AddWithNoteAsync("BaOAjmj1Sdk");
         File.Move(Vault.At(note.Value), Vault.At("Moved.md"));
 
-        var list = await Videomatic.Run(["videos", "list"]);
+        var list = await Videomatic.RunAsync(["videos", "list"]);
 
         Assert.Equal("1 BaOAjmj1Sdk DetailsFetched", Shown(Items(list.Output).Single()));
     }
@@ -61,7 +61,7 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
     [Fact]
     public async Task A_video_that_failed_or_waits_for_another_attempt_says_why()
     {
-        await SignIn();
+        await SignInAsync();
         var failed = await AddAsync(Video.Create(ProviderVideoId.Parse("BaOAjmj1Sdk"), TimeProvider.System));
         await ChangeAsync(failed, video =>
         {
@@ -76,8 +76,8 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
             video.JobAttemptFailed(JobKind.Details, "Unable to download webpage", TimeProvider.System);
         });
 
-        var list = await Videomatic.Run(["videos", "list"]);
-        var got = await Videomatic.Run(["videos", "get", "2"]);
+        var list = await Videomatic.RunAsync(["videos", "list"]);
+        var got = await Videomatic.RunAsync(["videos", "get", "2"]);
 
         Assert.Equal(
             ["1 BaOAjmj1Sdk Failed Private video.", "2 -aOAjmj1S_k Submitted Unable to download webpage"],
@@ -88,11 +88,11 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
     [Fact]
     public async Task One_video_is_got_by_its_id()
     {
-        await SignIn();
-        await Videomatic.Run(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
-        await Videomatic.Run(["videos", "submit", "https://youtu.be/-aOAjmj1S_k"]);
+        await SignInAsync();
+        await Videomatic.RunAsync(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
+        await Videomatic.RunAsync(["videos", "submit", "https://youtu.be/-aOAjmj1S_k"]);
 
-        var got = await Videomatic.Run(["videos", "get", "2"]);
+        var got = await Videomatic.RunAsync(["videos", "get", "2"]);
 
         Assert.Equal(Success, got.ExitCode);
         Assert.Equal("2 -aOAjmj1S_k Submitted", Shown(Answer(got.Output)));
@@ -101,9 +101,9 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
     [Fact]
     public async Task A_video_the_library_does_not_have_is_said_to_be_missing()
     {
-        await SignIn();
+        await SignInAsync();
 
-        var got = await Videomatic.Run(["videos", "get", "12345"]);
+        var got = await Videomatic.RunAsync(["videos", "get", "12345"]);
 
         Assert.NotEqual(Success, got.ExitCode);
         Assert.Equal("There is no such Video.", got.Error.Trim());

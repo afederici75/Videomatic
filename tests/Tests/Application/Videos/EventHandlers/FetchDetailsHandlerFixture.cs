@@ -144,7 +144,7 @@ public sealed class FetchDetailsHandlerFixture(PostgresContainer postgres) : Out
         var id = await AddAsync(NewVideo());
         await UntilAsync(id, found => DetailsJob(found).State == JobState.Running);
 
-        await RestartApp();
+        await RestartAppAsync();
 
         var video = await UntilAsync(id, found => found.State == VideoState.DetailsFetched);
         Assert.Equal(1, DetailsJob(video).Attempts);
