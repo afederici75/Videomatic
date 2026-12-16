@@ -20,6 +20,7 @@ public static class WorkerRegistration
         builder.Services.AddStaticUserContext(UserName);
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure();
+        builder.Services.ValidateAudioFolder();
         builder.Services.AddEventLane(Lanes.Network);
         builder.Services.AddEventLane(Lanes.Quick);
         builder.Services.AddPublishedEventRemoval();

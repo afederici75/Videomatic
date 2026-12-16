@@ -7,6 +7,7 @@ using Npgsql;
 using Videomatic.Application;
 using Videomatic.Infrastructure.Persistence;
 using Videomatic.Infrastructure.Persistence.Interceptors;
+using Videomatic.Infrastructure.Media;
 using Videomatic.Infrastructure.Vault;
 using Videomatic.Infrastructure.YouTube;
 
@@ -58,6 +59,18 @@ public static class DependencyInjection
         return services;
     }
 
+    /// <summary>
+    /// What only the Worker needs: that the folder for audio exists when it starts, so that one that is not
+    /// mounted is not taken for one to fill.
+    /// </summary>
+    public static IServiceCollection ValidateAudioFolder(this IServiceCollection services)
+    {
+        services.AddSingleton<IValidator<MediaOptions>, MediaOptionsValidator>();
+        services.AddSingleton<IValidateOptions<MediaOptions>, ValidateMediaOptions>();
+        services.AddOptions<MediaOptions>().ValidateOnStart();
+        return services;
+    }
+
     // Registered first, so that an app without a usable Vault stops before it does anything.
     private static void AddVault(this IServiceCollection services)
     {
@@ -72,5 +85,7 @@ public static class DependencyInjection
     {
         services.AddOptions<YtDlpOptions>().BindConfiguration(YtDlpOptions.SectionName);
         services.AddSingleton<IVideoProvider, YtDlpDetailsFetcher>();
+        services.AddOptions<MediaOptions>().BindConfiguration(MediaOptions.SectionName);
+        services.AddSingleton<IAudioDownloader, YtDlpAudioDownloader>();
     }
 }

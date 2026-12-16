@@ -5,7 +5,7 @@ namespace Videomatic.Worker;
 /// </summary>
 internal static class Lanes
 {
-    /// <summary>What goes to YouTube: the details, and later the download. One at a time, so that it is asked gently.</summary>
+    /// <summary>What goes to YouTube: the details, and the audio download. One at a time, so that it is asked gently.</summary>
     public static EventLane Network { get; } = EventLane.Slow(
         nameof(Network), typeof(VideoImportStartedEvent), typeof(VideoDetailsFetchedEvent));
 
