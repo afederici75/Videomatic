@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Http;
 using Videomatic.Cli;
 using Videomatic.Cli.Client;
 using Videomatic.Cli.Generated;
-using Videomatic.Cli.Login;
 
 namespace Videomatic.Tests.Cli.Client;
 
@@ -56,7 +55,7 @@ public sealed class BrokenAnswerFixture
     {
         await using var app = await StandInApp.StartAsync(
             stand => stand.MapGet("/videomatic/videos", () => new ListVideosQuery.Response([])), Cancellation);
-        var api = AppClient.Connect(new SignIn(new Uri(app.Address, "videomatic/"), "token"));
+        var api = AppClient.Connect(new AppSettings(new Uri(app.Address, "videomatic/"), "token"));
 
         var list = await api.ListVideos(Cancellation);
 
@@ -64,5 +63,5 @@ public sealed class BrokenAnswerFixture
     }
 
     private static IVideomaticApi Connect(StandInApp app) =>
-        AppClient.Connect(new SignIn(app.Address, "token"), patience: TimeSpan.FromSeconds(1));
+        AppClient.Connect(new AppSettings(app.Address, "token"), patience: TimeSpan.FromSeconds(1));
 }

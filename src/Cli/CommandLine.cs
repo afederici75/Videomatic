@@ -1,14 +1,16 @@
 using System.CommandLine;
+using Microsoft.Extensions.Configuration;
 using Videomatic.Cli.Videos;
 
 namespace Videomatic.Cli;
 
 /// <summary>What the person can type, and how each command ends.</summary>
-public sealed class CommandLine(TextWriter output, TextWriter error, SignInStore signIns)
+public sealed class CommandLine(TextWriter output, TextWriter error, IConfiguration configuration)
 {
     private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
     private readonly TextWriter _error = error ?? throw new ArgumentNullException(nameof(error));
-    private readonly SignInStore _signIns = signIns ?? throw new ArgumentNullException(nameof(signIns));
+    private readonly IConfiguration _configuration =
+        configuration ?? throw new ArgumentNullException(nameof(configuration));
 
     public async Task<int> RunAsync(string[] arguments)
     {
@@ -44,12 +46,7 @@ public sealed class CommandLine(TextWriter output, TextWriter error, SignInStore
 
     private RootCommand Build()
     {
-        var appAddress = new Argument<string>("app address") { Description = "Where the app listens." };
-        var login = new Command("login", "Sign in, once per machine.") { appAddress };
-        login.SetAction((parsed, cancellationToken) =>
-            new LoginRunner(_output, _signIns).RunAsync(parsed.GetRequiredValue(appAddress), cancellationToken));
-
-        var actions = new VideoActions(_output, _signIns);
+        var actions = new VideoActions(_output, _configuration);
         var videoAddress = new Argument<string>("address") { Description = "The video's YouTube ID or address." };
         var submit = new Command("submit", "Submit a video.") { videoAddress };
         submit.SetAction((parsed, cancellationToken) =>
@@ -64,6 +61,6 @@ public sealed class CommandLine(TextWriter output, TextWriter error, SignInStore
             actions.GetAsync(parsed.GetRequiredValue(videoId), cancellationToken));
 
         var videos = new Command("videos", "The library's videos.") { submit, list, get };
-        return new RootCommand("One person's library of videos and their transcripts.") { login, videos };
+        return new RootCommand("One person's library of videos and their transcripts.") { videos };
     }
 }

@@ -3,12 +3,10 @@ namespace Videomatic.Cli;
 /// <summary>What the command line tells the person.</summary>
 public static class Messages
 {
-    public const string NotSignedIn = "Not signed in. Run: videomatic login <app address>";
-    public const string SavedTokenRefused = "The app refused the saved token. Run: videomatic login <app address>";
-    public const string TokenRefused = "The app refused that token.";
-    public const string NotAnAppAddress = "The address must start with http:// or https://";
-
-    public static string SignedIn(Uri address) => $"Signed in to {Shown(address)}.";
+    public const string NotSet =
+        "Set Videomatic:Address and Videomatic:Token, in appsettings.json, in user secrets or in the environment.";
+    public const string TokenRefused = "The app refused the token. Check Videomatic:Token.";
+    public const string NotAnAppAddress = "Videomatic:Address must start with http:// or https://";
 
     public static string CannotReach(Uri address) => $"Cannot reach the app at {Shown(address)}";
 

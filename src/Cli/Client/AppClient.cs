@@ -27,35 +27,33 @@ public static class AppClient
         RespectRequiredConstructorParameters = true,
     };
 
-    /// <param name="signIn">Where the app is, and the token it asks for.</param>
-    /// <param name="refusedMessage">What to say if the app refuses the token.</param>
+    /// <param name="settings">Where the app is, and the token it asks for.</param>
     /// <param name="patience">How long the app may take to answer before it counts as unreachable.</param>
-    public static IVideomaticApi Connect(
-        SignIn signIn, string refusedMessage = Messages.SavedTokenRefused, TimeSpan? patience = null)
+    public static IVideomaticApi Connect(AppSettings settings, TimeSpan? patience = null)
     {
-        ArgumentNullException.ThrowIfNull(signIn);
+        ArgumentNullException.ThrowIfNull(settings);
         // A header cannot carry such a token, so the app could not accept it either.
-        if (signIn.Token.Length == 0 || !Ascii.IsValid(signIn.Token) || signIn.Token.Any(char.IsControl))
+        if (settings.Token.Length == 0 || !Ascii.IsValid(settings.Token) || settings.Token.Any(char.IsControl))
         {
-            throw new CommandFailedException(refusedMessage);
+            throw new CommandFailedException(Messages.TokenRefused);
         }
 
         var http = new HttpClient(new BufferedAnswerHandler())
         {
-            BaseAddress = signIn.Address,
+            BaseAddress = settings.Address,
             Timeout = patience ?? DefaultPatience,
         };
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(TokenScheme, signIn.Token);
-        return RestService.ForGenerated<IVideomaticApi>(http, Settings(signIn.Address, refusedMessage));
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(TokenScheme, settings.Token);
+        return RestService.ForGenerated<IVideomaticApi>(http, Settings(settings.Address));
     }
 
     // Refit asks these what to throw: for an answer that is an error, one it cannot read, and none at all.
-    private static RefitSettings Settings(Uri address, string refusedMessage) => new()
+    private static RefitSettings Settings(Uri address) => new()
     {
         ContentSerializer = new SystemTextJsonContentSerializer(Json),
         ExceptionFactory = async response => response.IsSuccessStatusCode
             ? null
-            : new CommandFailedException(await ExplainAsync(response, address, refusedMessage)),
+            : new CommandFailedException(await ExplainAsync(response, address)),
         DeserializationExceptionFactory = (_, _) =>
             ValueTask.FromResult<Exception?>(new CommandFailedException(Messages.NotTheApp(address))),
         TransportExceptionFactory = (_, exception, cancellationToken) => cancellationToken.IsCancellationRequested
@@ -63,12 +61,12 @@ public static class AppClient
             : new CommandFailedException(Messages.CannotReach(address)),
     };
 
-    private static async Task<string> ExplainAsync(HttpResponseMessage response, Uri address, string refusedMessage)
+    private static async Task<string> ExplainAsync(HttpResponseMessage response, Uri address)
     {
         var unexpected = Messages.UnexpectedAnswer(address, (int)response.StatusCode);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
-            return refusedMessage;
+            return Messages.TokenRefused;
         }
 
         // Only a refusal of what was sent comes with a reason for the person.
