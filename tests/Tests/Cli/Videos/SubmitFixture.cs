@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Videomatic.Tests.Cli.Videos;
 
 public sealed class SubmitFixture(PostgresContainer postgres) : CommandLineTest(postgres)
@@ -10,9 +12,12 @@ public sealed class SubmitFixture(PostgresContainer postgres) : CommandLineTest(
         var add = await Videomatic.Run(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
 
         Assert.Equal(Success, add.ExitCode);
-        Assert.Equal("Submitted video 1 (BaOAjmj1Sdk).", add.Output.Trim());
+        Assert.Equal(1, Answer(add.Output).GetProperty("id").GetInt32());
+        Assert.Equal("BaOAjmj1Sdk", Answer(add.Output).GetProperty("providerVideoId").GetString());
         var list = await Videomatic.Run(["videos", "list"]);
-        Assert.Matches(@"BaOAjmj1Sdk\s+Submitted", list.Output);
+        var item = Answer(list.Output).GetProperty("items")[0];
+        Assert.Equal("BaOAjmj1Sdk", item.GetProperty("providerVideoId").GetString());
+        Assert.Equal("Submitted", item.GetProperty("state").GetString());
     }
 
     [Fact]
@@ -37,7 +42,7 @@ public sealed class SubmitFixture(PostgresContainer postgres) : CommandLineTest(
 
         Assert.Equal(Error, add.ExitCode);
         Assert.Equal("Cannot add a live video.", add.Error.Trim());
-        Assert.Single(Lines((await Videomatic.Run(["videos", "list"])).Output));
+        Assert.Empty(Answer((await Videomatic.Run(["videos", "list"])).Output).GetProperty("items").EnumerateArray());
     }
 
     [Fact]
@@ -52,7 +57,7 @@ public sealed class SubmitFixture(PostgresContainer postgres) : CommandLineTest(
         Assert.Equal(
             "Could not add this video: Unable to download webpage",
             add.Error.Trim());
-        Assert.Single(Lines((await Videomatic.Run(["videos", "list"])).Output));
+        Assert.Empty(Answer((await Videomatic.Run(["videos", "list"])).Output).GetProperty("items").EnumerateArray());
     }
 
     [Fact]
@@ -63,7 +68,7 @@ public sealed class SubmitFixture(PostgresContainer postgres) : CommandLineTest(
         var add = await Videomatic.Run(["videos", "submit", "-aOAjmj1S_k"]);
 
         Assert.Equal(Success, add.ExitCode);
-        Assert.Equal("Submitted video 1 (-aOAjmj1S_k).", add.Output.Trim());
+        Assert.Equal("-aOAjmj1S_k", Answer(add.Output).GetProperty("providerVideoId").GetString());
     }
 
     [Fact]
@@ -118,6 +123,5 @@ public sealed class SubmitFixture(PostgresContainer postgres) : CommandLineTest(
         Assert.NotEmpty(run.Error);
     }
 
-    private static string[] Lines(string output) =>
-        [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd())];
+    private static JsonElement Answer(string output) => JsonDocument.Parse(output).RootElement;
 }

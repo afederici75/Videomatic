@@ -2,19 +2,21 @@ using Videomatic.Domain.Videos;
 using Videomatic.Domain.Videos.Enumerations;
 using Videomatic.Domain.Videos.ValueObjects;
 
+using System.Text.Json;
+
 namespace Videomatic.Tests.Cli.Videos;
 
 public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(postgres)
 {
     [Fact]
-    public async Task An_empty_library_lists_only_the_headings()
+    public async Task An_empty_library_lists_no_videos()
     {
         await SignIn();
 
         var list = await Videomatic.Run(["videos", "list"]);
 
         Assert.Equal(Success, list.ExitCode);
-        Assert.Equal(["ID  Provider ID  Title  State"], Lines(list.Output));
+        Assert.Empty(Items(list.Output));
     }
 
     [Fact]
@@ -27,9 +29,7 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
         var list = await Videomatic.Run(["videos", "list"]);
 
         Assert.Equal(Success, list.ExitCode);
-        Assert.Equal(
-            ["ID  Provider ID  Title  State", "1   BaOAjmj1Sdk         Submitted", "2   -aOAjmj1S_k         Submitted"],
-            Lines(list.Output));
+        Assert.Equal(["1 BaOAjmj1Sdk Submitted", "2 -aOAjmj1S_k Submitted"], Items(list.Output).Select(Shown));
     }
 
     [Fact]
@@ -42,13 +42,8 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
         var list = await Videomatic.Run(["videos", "list"]);
         var got = await Videomatic.Run(["videos", "get", "1"]);
 
-        string[] expected =
-        [
-            "ID  Provider ID  Title                  State",
-            "1   BaOAjmj1Sdk  How Tides Really Work  DetailsFetched",
-        ];
-        Assert.Equal(expected, Lines(list.Output));
-        Assert.Equal(expected, Lines(got.Output));
+        Assert.Equal("1 BaOAjmj1Sdk DetailsFetched How Tides Really Work", Shown(Items(list.Output).Single()));
+        Assert.Equal("1 BaOAjmj1Sdk DetailsFetched How Tides Really Work", Shown(Answer(got.Output)));
     }
 
     [Fact]
@@ -60,7 +55,7 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
 
         var list = await Videomatic.Run(["videos", "list"]);
 
-        Assert.Equal("1   BaOAjmj1Sdk         DetailsFetched", Lines(list.Output)[1]);
+        Assert.Equal("1 BaOAjmj1Sdk DetailsFetched", Shown(Items(list.Output).Single()));
     }
 
     [Fact]
@@ -85,13 +80,9 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
         var got = await Videomatic.Run(["videos", "get", "2"]);
 
         Assert.Equal(
-            [
-                "ID  Provider ID  Title  State",
-                "1   BaOAjmj1Sdk         Failed (Private video.)",
-                "2   -aOAjmj1S_k         Submitted (Unable to download webpage)",
-            ],
-            Lines(list.Output));
-        Assert.Equal("2   -aOAjmj1S_k         Submitted (Unable to download webpage)", Lines(got.Output)[1]);
+            ["1 BaOAjmj1Sdk Failed Private video.", "2 -aOAjmj1S_k Submitted Unable to download webpage"],
+            Items(list.Output).Select(item => $"{Shown(item)} {Reason(item)}"));
+        Assert.Equal("Unable to download webpage", Reason(Answer(got.Output)));
     }
 
     [Fact]
@@ -104,9 +95,7 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
         var got = await Videomatic.Run(["videos", "get", "2"]);
 
         Assert.Equal(Success, got.ExitCode);
-        Assert.Equal(
-            ["ID  Provider ID  Title  State", "2   -aOAjmj1S_k         Submitted"],
-            Lines(got.Output));
+        Assert.Equal("2 -aOAjmj1S_k Submitted", Shown(Answer(got.Output)));
     }
 
     [Fact]
@@ -120,6 +109,15 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
         Assert.Equal("There is no such Video.", got.Error.Trim());
     }
 
-    private static string[] Lines(string output) =>
-        [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd())];
+    private static JsonElement Answer(string output) => JsonDocument.Parse(output).RootElement;
+
+    private static List<JsonElement> Items(string output) => [.. Answer(output).GetProperty("items").EnumerateArray()];
+
+    // A Video's ID, Provider ID, state and title, as one line.
+    private static string Shown(JsonElement video) => string.Join(
+        ' ',
+        new[] { video.GetProperty("id").ToString(), video.GetProperty("providerVideoId").GetString(), video.GetProperty("state").GetString(), video.GetProperty("title").GetString() }
+            .Where(part => !string.IsNullOrEmpty(part)));
+
+    private static string? Reason(JsonElement video) => video.GetProperty("reason").GetString();
 }

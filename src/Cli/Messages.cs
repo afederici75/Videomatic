@@ -10,8 +10,6 @@ public static class Messages
 
     public static string SignedIn(Uri address) => $"Signed in to {Shown(address)}.";
 
-    public static string Submitted(int id, string providerVideoId) => $"Submitted video {id} ({providerVideoId}).";
-
     public static string CannotReach(Uri address) => $"Cannot reach the app at {Shown(address)}";
 
     public static string NotTheApp(Uri address) => $"What answers at {Shown(address)} is not Videomatic.";
