@@ -3,8 +3,8 @@ using System.Reflection;
 
 namespace Videomatic.Tests.Support;
 
-/// <summary>The real <c>videomatic</c> program, run as a person would, with a home for its files of its own.</summary>
-public sealed class CommandLineProcess : IDisposable
+/// <summary>The real <c>videomatic</c> program, run as a person would, with the settings it is given.</summary>
+public sealed class CommandLineProcess
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
@@ -15,17 +15,17 @@ public sealed class CommandLineProcess : IDisposable
         .Single(attribute => attribute.Key == PathKey)
         .Value!;
 
-    private readonly TemporaryFolder _config = new();
+    /// <summary>Where the app is, as the <c>Videomatic__Address</c> setting; none when not set.</summary>
+    public string? Address { get; set; }
 
-    public string SignInFile => Path.Combine(_config.Path, "videomatic", "cli.json");
+    /// <summary>The Access token, as the <c>Videomatic__Token</c> setting; none when not set.</summary>
+    public string? Token { get; set; }
 
     /// <param name="arguments">What follows <c>videomatic</c>.</param>
-    /// <param name="input">What the person types when asked.</param>
-    public async Task<CommandLineRun> RunAsync(string[] arguments, string input = "")
+    public async Task<CommandLineRun> RunAsync(string[] arguments)
     {
         var start = new ProcessStartInfo("dotnet")
         {
-            RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
@@ -35,7 +35,9 @@ public sealed class CommandLineProcess : IDisposable
             start.ArgumentList.Add(argument);
         }
 
-        start.Environment["XDG_CONFIG_HOME"] = _config.Path;
+        // Whatever this computer sets must not reach the program.
+        Set(start, "Videomatic__Address", Address);
+        Set(start, "Videomatic__Token", Token);
 
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         limit.CancelAfter(Limit);
@@ -44,8 +46,6 @@ public sealed class CommandLineProcess : IDisposable
         {
             var output = process.StandardOutput.ReadToEndAsync(limit.Token);
             var error = process.StandardError.ReadToEndAsync(limit.Token);
-            await process.StandardInput.WriteLineAsync(input.AsMemory(), limit.Token);
-            process.StandardInput.Close();
             await process.WaitForExitAsync(limit.Token);
             return new CommandLineRun(process.ExitCode, await output, await error);
         }
@@ -58,5 +58,15 @@ public sealed class CommandLineProcess : IDisposable
         }
     }
 
-    public void Dispose() => _config.Dispose();
+    private static void Set(ProcessStartInfo start, string name, string? value)
+    {
+        if (value is null)
+        {
+            start.Environment.Remove(name);
+        }
+        else
+        {
+            start.Environment[name] = value;
+        }
+    }
 }

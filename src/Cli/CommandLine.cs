@@ -1,14 +1,15 @@
 using System.CommandLine;
+using Microsoft.Extensions.Options;
 using Videomatic.Cli.Videos;
 
 namespace Videomatic.Cli;
 
 /// <summary>What the person can type, and how each command ends.</summary>
-public sealed class CommandLine(TextWriter output, TextWriter error, SignInStore signIns)
+public sealed class CommandLine(TextWriter output, TextWriter error, IOptions<VideomaticOptions> options)
 {
     private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
     private readonly TextWriter _error = error ?? throw new ArgumentNullException(nameof(error));
-    private readonly SignInStore _signIns = signIns ?? throw new ArgumentNullException(nameof(signIns));
+    private readonly IOptions<VideomaticOptions> _options = options ?? throw new ArgumentNullException(nameof(options));
 
     public async Task<int> RunAsync(string[] arguments)
     {
@@ -25,6 +26,11 @@ public sealed class CommandLine(TextWriter output, TextWriter error, SignInStore
             var exitCode = await parsed.InvokeAsync(configuration);
             // The library has said what is wrong, but ends with a code that means something else here.
             return parsed.Errors.Count > 0 ? ExitCode.Error : exitCode;
+        }
+        catch (OptionsValidationException failure)
+        {
+            await _error.WriteLineAsync(failure.Message);
+            return ExitCode.Error;
         }
         catch (CommandFailedException failure)
         {
@@ -44,12 +50,7 @@ public sealed class CommandLine(TextWriter output, TextWriter error, SignInStore
 
     private RootCommand Build()
     {
-        var appAddress = new Argument<string>("app address") { Description = "Where the app listens." };
-        var login = new Command("login", "Sign in, once per machine.") { appAddress };
-        login.SetAction((parsed, cancellationToken) =>
-            new LoginRunner(_output, _signIns).RunAsync(parsed.GetRequiredValue(appAddress), cancellationToken));
-
-        var actions = new VideoActions(_output, _signIns);
+        var actions = new VideoActions(_output, _options);
         var videoAddress = new Argument<string>("address") { Description = "The video's YouTube ID or address." };
         var submit = new Command("submit", "Submit a video.") { videoAddress };
         submit.SetAction((parsed, cancellationToken) =>
@@ -64,6 +65,6 @@ public sealed class CommandLine(TextWriter output, TextWriter error, SignInStore
             actions.GetAsync(parsed.GetRequiredValue(videoId), cancellationToken));
 
         var videos = new Command("videos", "The library's videos.") { submit, list, get };
-        return new RootCommand("One person's library of videos and their transcripts.") { login, videos };
+        return new RootCommand("One person's library of videos and their transcripts.") { videos };
     }
 }

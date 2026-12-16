@@ -7,7 +7,7 @@ public sealed class SubmitFixture(PostgresContainer postgres) : CommandLineTest(
     [Fact]
     public async Task A_new_video_is_submitted_and_listed_as_submitted()
     {
-        await SignInAsync();
+        PointAtApp();
 
         var add = await Videomatic.RunAsync(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
 
@@ -23,7 +23,7 @@ public sealed class SubmitFixture(PostgresContainer postgres) : CommandLineTest(
     [Fact]
     public async Task Adding_a_known_video_says_it_is_already_there()
     {
-        await SignInAsync();
+        PointAtApp();
         await Videomatic.RunAsync(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
 
         var again = await Videomatic.RunAsync(["videos", "submit", "https://www.youtube.com/watch?v=BaOAjmj1Sdk"]);
@@ -35,7 +35,7 @@ public sealed class SubmitFixture(PostgresContainer postgres) : CommandLineTest(
     [Fact]
     public async Task A_video_that_is_live_is_not_added_and_says_why()
     {
-        await SignInAsync();
+        PointAtApp();
         YouTube.RefusesNext("Cannot add a live video.");
 
         var add = await Videomatic.RunAsync(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
@@ -48,7 +48,7 @@ public sealed class SubmitFixture(PostgresContainer postgres) : CommandLineTest(
     [Fact]
     public async Task A_video_is_not_added_when_youtube_gives_no_details_and_the_person_is_told_why()
     {
-        await SignInAsync();
+        PointAtApp();
         YouTube.FailsNext("Unable to download webpage");
 
         var add = await Videomatic.RunAsync(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
@@ -63,7 +63,7 @@ public sealed class SubmitFixture(PostgresContainer postgres) : CommandLineTest(
     [Fact]
     public async Task A_video_can_be_added_by_its_youtube_id()
     {
-        await SignInAsync();
+        PointAtApp();
 
         var add = await Videomatic.RunAsync(["videos", "submit", "-aOAjmj1S_k"]);
 
@@ -74,7 +74,7 @@ public sealed class SubmitFixture(PostgresContainer postgres) : CommandLineTest(
     [Fact]
     public async Task An_address_the_app_refuses_is_explained()
     {
-        await SignInAsync();
+        PointAtApp();
 
         var add = await Videomatic.RunAsync(["videos", "submit", "https://vimeo.com/76979871"]);
 
@@ -83,32 +83,27 @@ public sealed class SubmitFixture(PostgresContainer postgres) : CommandLineTest(
     }
 
     [Fact]
-    public async Task Adding_before_signing_in_says_how_to_sign_in()
+    public async Task Submitting_before_the_settings_are_set_says_what_to_set()
     {
-        var add = await Videomatic.RunAsync(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
+        var submit = await Videomatic.RunAsync(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
 
-        Assert.Equal(Error, add.ExitCode);
-        Assert.Contains("Not signed in. Run: videomatic login <app address>", add.Error);
+        Assert.Equal(Error, submit.ExitCode);
+        Assert.Contains("Set Videomatic:Address and Videomatic:Token", submit.Error);
     }
 
     [Fact]
-    public async Task A_replaced_token_asks_the_person_to_sign_in_again()
+    public async Task A_replaced_token_is_refused_and_the_setting_to_check_is_named()
     {
-        await SignInAsync();
+        PointAtApp();
         File.Delete(AccessTokenFile);
-        var address = App.Address;
         await RestartAppAsync();
-        // The restarted app listens elsewhere, so point the saved sign-in at it.
-        var saved = await File.ReadAllTextAsync(Videomatic.SignInFile, Cancellation);
-        await File.WriteAllTextAsync(
-            Videomatic.SignInFile,
-            saved.Replace(address.Authority, App.Address.Authority, StringComparison.Ordinal),
-            Cancellation);
+        // The restarted app listens elsewhere.
+        Videomatic.Address = App.Address.ToString();
 
-        var add = await Videomatic.RunAsync(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
+        var submit = await Videomatic.RunAsync(["videos", "submit", "https://youtu.be/BaOAjmj1Sdk"]);
 
-        Assert.Equal(Error, add.ExitCode);
-        Assert.Contains("The app refused the saved token. Run: videomatic login <app address>", add.Error);
+        Assert.Equal(Error, submit.ExitCode);
+        Assert.Contains("The app refused the token. Check Videomatic:Token.", submit.Error);
     }
 
     [Theory]

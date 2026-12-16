@@ -38,8 +38,8 @@ In a second terminal:
 
 ```
 alias videomatic='dotnet run --project src/Cli --'
-cat ~/.config/videomatic/install/access-token
-videomatic login http://localhost:5080
+export Videomatic__Address=http://localhost:5080
+export Videomatic__Token=$(cat ~/.config/videomatic/install/access-token)
 videomatic videos submit https://youtu.be/BaOAjmj1Sdk
 videomatic videos list
 videomatic videos get 1
@@ -55,7 +55,7 @@ The first start writes two files to `~/.config/videomatic/install/`
   on the path, name it: `"YtDlp": { "Path": "/full/path/to/yt-dlp" }`.
 - `access-token`: the Access token. Delete it and restart the app to replace it.
 
-The command line remembers its sign-in in `~/.config/videomatic/cli.json`.
+The command line reads `Videomatic:Address` and `Videomatic:Token` from its configuration: `appsettings.json` next to the program, then user secrets (`dotnet user-secrets set Videomatic:Token ... --project src/Cli`), then environment variables such as `Videomatic__Token`, each overriding the one before. The token is never kept in `appsettings.json`.
 
 ## Test it
 

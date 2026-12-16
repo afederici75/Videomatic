@@ -8,15 +8,10 @@ public abstract class CommandLineTest(PostgresContainer postgres) : ApiTest(post
 
     protected CommandLineProcess Videomatic { get; } = new();
 
-    protected async Task SignInAsync()
+    /// <summary>Sets the command line's settings to this test's app and its Access token.</summary>
+    protected void PointAtApp()
     {
-        var run = await Videomatic.RunAsync(["login", App.Address.ToString()], AccessToken);
-        Assert.Equal(Success, run.ExitCode);
-    }
-
-    public override async ValueTask DisposeAsync()
-    {
-        Videomatic.Dispose();
-        await base.DisposeAsync();
+        Videomatic.Address = App.Address.ToString();
+        Videomatic.Token = AccessToken;
     }
 }

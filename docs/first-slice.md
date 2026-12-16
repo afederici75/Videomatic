@@ -73,7 +73,6 @@ Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32
 
 | Command | What it does |
 |---|---|
-| `videomatic login <app address>` | asks for the Access token without showing it, once per machine |
 | `videomatic videos submit <video>` | submits a new or Failed Video for import and says its ID; refused for one whose Import is under way, or that is Ready or Deleting, and for one YouTube gives no details for, with the reason |
 | `videomatic videos list` | every Video, with its state and title, and why it failed, waits or is still Deleting |
 | `videomatic delete <video>` | asks first, then Deletes; `--yes` skips the question |
@@ -239,7 +238,7 @@ Each step is one GitHub issue, built in a fresh session on its own branch, test 
 
 | Step | Adds | Demo | Tests cover |
 |---|---|---|---|
-| 1. Connect | Access token, `login`, `add`, `list`, database, dashboard | A Video is added and listed as Submitted; the dashboard shows the trace | token accepted or refused; add, repeat add, non-YouTube address; list |
+| 1. Connect | Access token, `submit`, `list`, database, dashboard | A Video is added and listed as Submitted; the dashboard shows the trace | token accepted or refused; submit, repeat submit, non-YouTube address; list |
 | 2. Note | background Jobs, video details, the note, progress in `add`, Failed and adding again, waiting for the Vault | A note appears; a Failed Video shows why and can be added again; a Job survives a restart; with the Vault out of reach, `list` says why a Video waits | attempts, failing, adding again, restart recovery, Vault out of reach; note contents; titles that cannot form code blocks |
 | 3. Download | audio download | A progress bar, and the audio file on disk | progress, errors; a failed Import leaves no audio; cancelling stops the download tool |
 | 4. Transcript | transcription on the graphics card | The Transcript is in the note and the Video is Ready | the person's text survives; no speech; audio deleted |
