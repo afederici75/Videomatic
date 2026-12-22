@@ -80,10 +80,9 @@ Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32
 
 - A Job that is only waiting for its turn gives no reason in `list`.
 - `<video>` is the YouTube ID or any address of the video. An ID can start with `-` and must not be read as an option. The app's own ID is never shown.
-- Progress view: the title (the YouTube ID until known), then Details, Download and Transcribe. A finished line shows its time; the running one a bar and percentage (Details has no bar), and the attempt after the first. A waiting Job says why. A failed one shows the error. If the Video is Deleted while being watched, `add` says so.
-- Ctrl+C only closes the command line, like a closed terminal or a lost connection: the Import carries on, and the server is never stopped by it. `add` says so, and from step 6 shows the `delete` command.
+- `submit`, `list` and `get` print what the app answered, as JSON. `get` includes the Video's Jobs with state, percent, attempts, duration and error, so how far a download has got is there to read. A live view with bars is not part of this version: only the download and the transcription have a percent worth drawing.
 - `delete` says the Video is Deleted, or, if the Delete cannot finish at once, that it is Deleting and why.
-- If the app cannot be reached, it says so and keeps trying.
+- If the app cannot be reached, it says so.
 - Exit codes: 0 success (for `add`, Ready), 1 Import failed, 2 anything else.
 - The command line is an API client: it calls the app with the same commands and responses the app declares. It does not parse YouTube addresses and sends no telemetry.
 
@@ -93,9 +92,9 @@ Plain HTTP on the local network. Every endpoint needs the Access token.
 
 | Endpoint | Used by |
 |---|---|
-| `POST /videos` | `add`, Import page |
+| `POST /videos` | `submit`, Import page |
 | `GET /videos` | `list`, Import page |
-| `GET /videos/{id}` | `videos get`, `delete`, progress box and progress in `add` |
+| `GET /videos/{id}` | `videos get`, `delete`, progress box |
 | `DELETE /videos/{id}` | `delete`, Delete and Abort buttons; does nothing if Deleting or already gone |
 
 - A refused request answers with problem details and the reason: 400 for what names no video, 409 for adding one whose Import is under way, or that is Ready or Deleting. Adding a video YouTube gives no details for is a 400 with the reason.
@@ -124,7 +123,7 @@ Why: [vault setup](https://github.com/afederici75/Videomatic/issues/15), [vault 
 - One person per Install.
 - The Access token is a setting, `Videomatic:Token`, kept in user secrets or the environment and never logged. The app does not start without it. Changing it and restarting replaces it.
 - Whoever holds the token is the one person, named with standard claims. Each row records who made and last changed it, and when.
-- Settings are read as any .NET app reads them: `appsettings.json` next to the program, then user secrets, then environment variables, each overriding the one before. How often the automatic check runs is one of them. `YtDlp:Path` names the `yt-dlp` program, which is otherwise looked for on the path.
+- Settings are read as any .NET app reads them: `appsettings.json` next to the program, then user secrets, then environment variables, each overriding the one before. How often the automatic check runs is one of them. `YtDlp:Path` names the `yt-dlp` program, which is otherwise looked for on the path. `Media:AudioPath` is the folder audio is downloaded into, a mounted one such as `/audio`; the Worker does not start if it does not exist.
 
 ## How it is built
 

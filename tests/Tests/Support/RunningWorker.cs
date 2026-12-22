@@ -14,7 +14,7 @@ namespace Videomatic.Tests.Support;
 
 /// <summary>
 /// The real Worker, with the database and Vault of the app it works beside. YouTube is faked
-/// unless a path to <c>yt-dlp</c> is given.
+/// unless a path to <c>yt-dlp</c> is given. The audio goes to the folder it is given.
 /// </summary>
 public sealed class RunningWorker : IAsyncDisposable
 {
@@ -28,6 +28,7 @@ public sealed class RunningWorker : IAsyncDisposable
     public static async Task<RunningWorker> StartAsync(
         string connectionString,
         string vaultPath,
+        string audioPath,
         ILoggerProvider logs,
         RecordedTraces traces,
         Action<IServiceCollection>? alsoRegister = null,
@@ -35,7 +36,9 @@ public sealed class RunningWorker : IAsyncDisposable
         FakeProvider? youTube = null,
         string? ytDlpPath = null,
         TimeSpan? renewalInterval = null,
-        bool fetchesDetails = false)
+        bool fetchesDetails = false,
+        FakeAudioDownloader? audio = null,
+        bool downloadsAudio = false)
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
         {
@@ -47,6 +50,7 @@ public sealed class RunningWorker : IAsyncDisposable
             [$"ConnectionStrings:{InfrastructureRegistration.DatabaseName}"] = connectionString,
             ["Vault:Path"] = vaultPath,
             ["Vault:Folder"] = vaultFolder,
+            ["Media:AudioPath"] = audioPath,
             ["YtDlp:Path"] = ytDlpPath,
             // As the development tools set it, so tests see the traces they would.
             ["OTEL_TRACES_SAMPLER"] = "always_on",
@@ -73,6 +77,20 @@ public sealed class RunningWorker : IAsyncDisposable
             }
         }
 
+        if (ytDlpPath is null)
+        {
+            builder.Services.Replace(ServiceDescriptor.Singleton<IAudioDownloader>(audio ?? new FakeAudioDownloader(audioPath)));
+        }
+
+        if (!downloadsAudio)
+        {
+            foreach (var download in builder.Services
+                .Where(descriptor => descriptor.ImplementationType?.Name == DownloadHandlerName).ToList())
+            {
+                builder.Services.Remove(download);
+            }
+        }
+
         // So that the event of a new Video has a handler to watch.
         builder.Services.AddTransient<MediatR.INotificationHandler<VideoImportStartedEvent>, ImportStartedHandler>();
         alsoRegister?.Invoke(builder.Services);
@@ -82,6 +100,7 @@ public sealed class RunningWorker : IAsyncDisposable
     }
 
     private const string DetailsHandlerName = "FetchDetailsHandler";
+    private const string DownloadHandlerName = "DownloadAudioHandler";
 
     public async ValueTask DisposeAsync()
     {

@@ -16,6 +16,7 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     private string? _connectionString;
     private RunningApp? _app;
     private RunningWorker? _worker;
+    private FakeAudioDownloader? _audioFiles;
 
     protected static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
@@ -33,6 +34,12 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     protected RecordedTraces Traces { get; } = new();
 
     protected FakeProvider YouTube { get; } = new();
+
+    /// <summary>The folder the Worker puts audio in.</summary>
+    protected TemporaryFolder Audio { get; } = new();
+
+    /// <summary>Stands in for YouTube's audio.</summary>
+    protected FakeAudioDownloader AudioFiles => _audioFiles ??= new FakeAudioDownloader(Audio.Path);
 
     /// <summary>The Access token the app was started with.</summary>
     protected string AccessToken { get; private set; } = NewAccessToken();
@@ -95,6 +102,12 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     /// </summary>
     protected virtual bool FetchesDetails => false;
 
+    /// <summary>
+    /// Whether the Worker downloads the audio of a Video whose details are fetched. Most tests leave it, so that
+    /// a Video stays as it was set up.
+    /// </summary>
+    protected virtual bool DownloadsAudio => false;
+
     /// <summary>How often the Worker renews the lease of a slow handler's work.</summary>
     protected virtual TimeSpan? RenewalInterval => null;
 
@@ -147,6 +160,7 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
         await StopAsync();
 
         Vault.Dispose();
+        Audio.Dispose();
         GC.SuppressFinalize(this);
     }
 
@@ -174,8 +188,9 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
         if (RunsWorker)
         {
             _worker = await RunningWorker.StartAsync(
-                ConnectionString, Vault.Path, Logs, Traces, Register, youTube: YouTube,
-                ytDlpPath: YtDlpPath, renewalInterval: RenewalInterval, fetchesDetails: FetchesDetails);
+                ConnectionString, Vault.Path, Audio.Path, Logs, Traces, Register, youTube: YouTube,
+                ytDlpPath: YtDlpPath, renewalInterval: RenewalInterval, fetchesDetails: FetchesDetails,
+                audio: AudioFiles, downloadsAudio: DownloadsAudio);
         }
     }
 

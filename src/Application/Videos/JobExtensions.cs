@@ -9,4 +9,7 @@ internal static class JobExtensions
 
     /// <summary>The Video's details Job, or null if it has none.</summary>
     public static Job? DetailsJob(this Video video) => video.Jobs.OfKind(JobKind.Details);
+
+    /// <summary>The Video's download Job, or null if it has none.</summary>
+    public static Job? DownloadJob(this Video video) => video.Jobs.OfKind(JobKind.Download);
 }

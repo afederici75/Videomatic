@@ -21,10 +21,12 @@ you keep in user secrets, shared by the app, the Worker and the command line (se
 ```
 dotnet user-secrets set Vault:Path /home/you/Documents/MyVault --id videomatic
 dotnet user-secrets set Videomatic:Token "$(openssl rand -base64 32)" --id videomatic
+dotnet user-secrets set Media:AudioPath /home/you/audio --id videomatic
 ```
 
 `Vault:Path` is the full path of the folder that holds `.obsidian`. `Vault:Folder` (`Videomatic` by default) is
-the one folder the app writes into.
+the one folder the app writes into. `Media:AudioPath` is a folder that exists, where audio is downloaded until
+it is transcribed; in a container, a mounted `/audio`.
 
 ## Run it
 
