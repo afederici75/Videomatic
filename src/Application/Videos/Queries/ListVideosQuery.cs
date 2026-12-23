@@ -14,37 +14,33 @@ public sealed record ListVideosQuery : IQuery<Result<ListVideosQuery.Response>>
     /// <param name="Provider">The site it comes from.</param>
     /// <param name="ProviderVideoId">The Provider's ID for it.</param>
     /// <param name="Address">Where it can be watched.</param>
-    /// <param name="Title">What its note says; null while it has no readable note.</param>
+    /// <param name="Title">The title fetched for it; null until its details are fetched.</param>
     /// <param name="State">Where it stands.</param>
     /// <param name="Reason">Why it failed or waits.</param>
     public sealed record Item(
         int Id, string Provider, string ProviderVideoId, string Address, string? Title, string State,
         string? Reason)
     {
-        internal static Item From(Video video, string? title) => new(
+        internal static Item From(Video video) => new(
             video.Id.Value,
             video.ProviderVideoId.ProviderName,
             video.ProviderVideoId.Value,
             video.ProviderVideoId.ToAddress(),
-            title,
+            video.Details?.Title,
             video.State.ToString(),
             video.FailureOrWaitingReason());
     }
 
-    internal sealed class Handler(IReadRepository<Video> videos, IVault vault)
+    internal sealed class Handler(IReadRepository<Video> videos)
         : IQueryHandler<ListVideosQuery, Result<Response>>
     {
         private readonly IReadRepository<Video> _videos = videos ?? throw new ArgumentNullException(nameof(videos));
-
-        private readonly IVault _vault = vault ?? throw new ArgumentNullException(nameof(vault));
 
         public async Task<Result<Response>> Handle(
             ListVideosQuery query, CancellationToken cancellationToken)
         {
             var found = await _videos.ListAsync(new VideosListSpecification(), cancellationToken);
-            var titles = await _vault.ReadTitlesAsync(found, cancellationToken);
-            return Result.Success(new Response(
-                [.. found.Select(video => Item.From(video, titles.GetValueOrDefault(video.Id)))]));
+            return Result.Success(new Response([.. found.Select(Item.From)]));
         }
     }
 }

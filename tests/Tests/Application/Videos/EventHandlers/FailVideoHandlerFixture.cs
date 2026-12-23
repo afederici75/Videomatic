@@ -130,7 +130,7 @@ public sealed class FailVideoHandlerFixture(PostgresContainer postgres) : Outbox
         await ChangeAsync(id, video =>
         {
             video.JobClaimed(JobKind.Details, _clock);
-            video.DetailsFetched(new NoteLocation(Note), _clock);
+            video.DetailsFetched(FakeProvider.Details("Tides"), new NoteLocation(Note), _clock);
         });
         return id;
     }

@@ -56,7 +56,7 @@ public sealed class VideoGetFixture(PostgresContainer postgres) : ApiTest(postgr
         var id = await AddAsync(Video.Create(ProviderVideoId.Parse("BaOAjmj1Sdk"), clock));
         await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, clock));
         clock.Advance(TimeSpan.FromSeconds(3));
-        await ChangeAsync(id, video => video.DetailsFetched(new NoteLocation("Videos/Tides.md"), clock));
+        await ChangeAsync(id, video => video.DetailsFetched(FakeProvider.Details("Tides"), new NoteLocation("Videos/Tides.md"), clock));
 
         var jobs = await JobsOfAsync(client, id.Value);
 

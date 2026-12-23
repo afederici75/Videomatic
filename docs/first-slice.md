@@ -40,7 +40,7 @@ Why: [aborting and deleting](https://github.com/afederici75/Videomatic/issues/32
 - Created when the details are known, named after the title, all in one folder. Titles are made safe and unique as file names: characters some file system refuses or Obsidian links use (`\ / : * ? " < > | # ^ [ ]`) become spaces, leading and trailing dots and spaces go, the name is cut to 150 bytes between characters, a name Windows reserves gets the Provider's ID in front, and an empty one is the Provider's ID. A name already there, in any capitals, gets ` 2`, ` 3` and so on.
 - Properties, written once: the Provider's ID, title, address, channel, upload date, duration and the `youtube` tag. No state or progress.
 - Body, with no title heading, as Obsidian shows the file name above the note: a button that reads Abort while the Import is under way and Delete once Ready, progress box (while the Import is under way), My notes, Transcript with timestamp links. The button is added in step 6.
-- The app reads back the ID, title, channel, upload date and duration. A Video with no readable title is shown by its YouTube ID. `list` reads the title only from where the note was last seen, so a moved note shows none.
+- The details are written to the note once and kept on the Video as fetched ([why](adr/0005-details-live-on-the-video.md)). The app never copies them back from the note, so a title the person edits there changes nothing else. `list` and `get` show the Video's title, so a moved note or an unreachable Vault makes no difference. A Video with no title saved, such as one Imported before the details were kept, is shown by its YouTube ID.
 - The app writes once more, with the Transcript: it removes the progress box, or adds the Transcript at the end if its placeholder is gone. It never replaces a Transcript or changes what the person wrote.
 - Text from outside (titles, Transcripts) must not be able to form code blocks.
 - The note is found by the Provider's ID, looking first where the database says it is, so renaming it in the notes folder is fine.
@@ -148,11 +148,11 @@ A Video changes only through these. Any other change throws. Events carry the `V
 | `Video` | Allowed from | State afterwards | Event | Keeps or forgets | Jobs |
 |---|---|---|---|---|---|
 | `Create(providerVideoId)` | new | Submitted | `VideoImportStartedEvent` | keeps the Provider's ID | adds the three import Jobs |
-| `ImportRestarted()` | any state but Deleting | Submitted | `VideoImportStartedEvent` | forgets the note location and reason | replaces them with three new ones |
-| `DetailsFetched(noteLocation)` | Submitted, with the details Job Running | Details fetched | `VideoDetailsFetchedEvent` | keeps the note location | details succeeds |
+| `ImportRestarted()` | any state but Deleting | Submitted | `VideoImportStartedEvent` | forgets the note location and reason; keeps the details until fetched again | replaces them with three new ones |
+| `DetailsFetched(details, noteLocation)` | Submitted, with the details Job Running | Details fetched | `VideoDetailsFetchedEvent` | keeps the details and the note location | details succeeds |
 | `AudioDownloaded()` | Details fetched, with the download Job Running | Audio downloaded | `AudioDownloadedEvent` | | download succeeds |
 | `Transcribed()` | Audio downloaded, with the transcription Job Running | Ready | `VideoTranscribedEvent` | | transcription succeeds |
-| `Failed()` | Submitted, Details fetched, Audio downloaded, with a Failed Job | Failed | `VideoFailedEvent` | keeps that Job's error as the reason, forgets the note location | stops the Waiting ones |
+| `Failed()` | Submitted, Details fetched, Audio downloaded, with a Failed Job | Failed | `VideoFailedEvent` | keeps that Job's error as the reason and the details, forgets the note location | stops the Waiting ones |
 | `Deleting()` | Submitted, Details fetched, Audio downloaded, Ready, Failed | Deleting | `VideoDeletingEvent` | forgets the reason | stops the Waiting and Running ones, adds the delete Job |
 | `Deleted()` | Deleting, with the delete Job Running | none: it is removed in the same save | `VideoDeletedEvent` | | removed with it |
 
@@ -185,7 +185,7 @@ Commands from the person: `SubmitVideoCommand`, `DeleteVideoCommand`; those of t
 | `JobGaveUpEvent` | remove the note and the audio, then mark the Video Failed (quick lane) |
 | every other event | nothing: the `Video` adds and moves its own Jobs |
 
-The database keeps the Video's ID, Provider's ID, state, reason, note location and Jobs, with who made and changed each row; details and Transcript live only in the note. The address is not kept: it is built from the Provider's ID.
+The database keeps the Video's ID, Provider's ID, state, reason, title, channel, upload date and duration once fetched, note location and Jobs, with who made and changed each row; the Transcript lives only in the note. The address is not kept: it is built from the Provider's ID.
 
 ### Queue and events
 

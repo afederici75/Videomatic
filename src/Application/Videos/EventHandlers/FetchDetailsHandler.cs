@@ -52,7 +52,7 @@ internal sealed partial class FetchDetailsHandler(
             return;
         }
 
-        await SaveDetailsFetchedAsync(video, note.Value, cancellationToken);
+        await SaveDetailsFetchedAsync(video, details.Value, note.Value, cancellationToken);
     }
 
     // Claims the details Job and saves it, before any work starts, so that a Delete can find it running and stop
@@ -89,12 +89,13 @@ internal sealed partial class FetchDetailsHandler(
     }
 
     // The note is not wanted if the Video cannot keep it: it was Deleted meanwhile, or this was stopped.
-    private async Task SaveDetailsFetchedAsync(Video video, NoteLocation note, CancellationToken cancellationToken)
+    private async Task SaveDetailsFetchedAsync(
+        Video video, VideoDetails details, NoteLocation note, CancellationToken cancellationToken)
     {
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            video.DetailsFetched(note, _timeProvider);
+            video.DetailsFetched(details, note, _timeProvider);
             await _videos.UpdateAsync(video, cancellationToken);
         }
         catch

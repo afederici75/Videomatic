@@ -116,8 +116,8 @@ Videomatic keeps its facts in **two places**, and they share no transaction:
 
 | Home | The record of |
 |---|---|
-| The database | The states of the aggregates, their `Job`s, and the saved events |
-| The Vault | The Video notes and what the person wrote in them, the `Hook`s, and whether a note still exists |
+| The database | The states of the aggregates, the details of each `Video` as fetched, their `Job`s, and the saved events |
+| The Vault | The Video notes, the Transcripts and what the person wrote in them, the `Hook`s, and whether a note still exists |
 
 Each fact has **one home**, and the other store follows it. Never ask for a transaction across both: it would be slow and brittle, and nothing here needs it. [Deleting a `Video`](aggregates.md#removing-an-aggregate) is the example: the database says Deleting before anything is removed, and Deleted only afterwards.
 

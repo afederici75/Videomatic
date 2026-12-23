@@ -15,6 +15,9 @@ public sealed class VideoFixture
     private static readonly ProviderVideoId Id = new(Provider.YouTube, "BaOAjmj1Sdk");
     private static readonly NoteLocation Note = new("Videomatic/Videos/Tides.md");
 
+    private static readonly VideoDetails Details = new(
+        "How Tides Really Work", "Kitchen Table Science", new DateOnly(2026, 10, 14), TimeSpan.FromSeconds(724));
+
     private readonly StoppedClock _clock = new();
 
     [Fact]
@@ -25,6 +28,7 @@ public sealed class VideoFixture
         Assert.Equal(VideoState.Submitted, video.State);
         Assert.Equal(Id, video.ProviderVideoId);
         Assert.Null(video.NoteLocation);
+        Assert.Null(video.Details);
         Assert.Null(video.FailureReason);
     }
 
@@ -43,15 +47,15 @@ public sealed class VideoFixture
     }
 
     [Fact]
-    public void Fetched_details_remember_where_the_note_is()
+    public void Fetched_details_are_kept_with_where_the_note_is()
     {
         var video = AssertAllowed(
             Working(VideoState.Submitted),
-            video => video.DetailsFetched(Note, _clock),
+            video => video.DetailsFetched(Details, Note, _clock),
             VideoState.DetailsFetched,
             new VideoDetailsFetchedEvent(default, Id));
 
-        Assert.Equal(Note, video.NoteLocation);
+        Assert.Equal((Details, Note), (video.Details, video.NoteLocation));
     }
 
     [Theory]
@@ -61,11 +65,15 @@ public sealed class VideoFixture
     [InlineData(VideoState.Failed)]
     [InlineData(VideoState.Deleting)]
     public void Details_are_fetched_only_for_a_submitted_video(VideoState from) =>
-        AssertRefused(In(from), video => video.DetailsFetched(Note, _clock));
+        AssertRefused(In(from), video => video.DetailsFetched(Details, Note, _clock));
 
     [Fact]
     public void Fetched_details_need_the_notes_location() =>
-        AssertRefused(Working(VideoState.Submitted), video => video.DetailsFetched(null!, _clock));
+        AssertRefused(Working(VideoState.Submitted), video => video.DetailsFetched(Details, null!, _clock));
+
+    [Fact]
+    public void Fetched_details_need_the_details() =>
+        AssertRefused(Working(VideoState.Submitted), video => video.DetailsFetched(null!, Note, _clock));
 
     [Theory]
     [InlineData(null)]
@@ -257,6 +265,26 @@ public sealed class VideoFixture
     }
 
     [Fact]
+    public void Submitting_a_video_again_keeps_its_details_until_they_are_fetched_again()
+    {
+        var video = In(VideoState.Ready);
+
+        video.ImportRestarted(_clock);
+
+        Assert.Equal(Details, video.Details);
+    }
+
+    [Fact]
+    public void A_failed_video_keeps_the_details_it_had()
+    {
+        var video = GivenUp(VideoState.DetailsFetched);
+
+        video.Failed();
+
+        Assert.Equal(Details, video.Details);
+    }
+
+    [Fact]
     public void A_deleting_video_cannot_be_submitted_again() =>
         AssertRefused(In(VideoState.Deleting), video => video.ImportRestarted(_clock));
 
@@ -389,7 +417,7 @@ public sealed class VideoFixture
 
         video.ImportRestarted(_clock);
 
-        AssertRefused(video, video => video.DetailsFetched(Note, _clock));
+        AssertRefused(video, video => video.DetailsFetched(Details, Note, _clock));
     }
 
     [Fact]
@@ -454,7 +482,7 @@ public sealed class VideoFixture
     {
         Action<Video> change = video.State switch
         {
-            VideoState.Submitted => video => video.DetailsFetched(Note, _clock),
+            VideoState.Submitted => video => video.DetailsFetched(Details, Note, _clock),
             VideoState.DetailsFetched => video => video.AudioDownloaded(_clock),
             VideoState.AudioDownloaded => video => video.Transcribed(_clock),
             _ => throw new ArgumentOutOfRangeException(nameof(video)),

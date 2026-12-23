@@ -20,6 +20,13 @@ internal sealed class VideoConfiguration : IEntityTypeConfiguration<Video>
         builder.Property(video => video.State).HasConversion<string>().HasMaxLength(EnumNameLength)
             .IsConcurrencyToken();
         builder.ComplexProperty(video => video.NoteLocation, location => location.Property(x => x.Value));
+        builder.ComplexProperty(video => video.Details, details =>
+        {
+            details.Property(x => x.Title);
+            details.Property(x => x.Channel);
+            details.Property(x => x.Uploaded);
+            details.Property(x => x.Duration);
+        });
         builder.Property(video => video.FailureReason);
         // A Job goes with its Video: loaded with it, and removed once the Video drops it.
         builder.HasMany(video => video.Jobs).WithOne().HasForeignKey(JobConfiguration.VideoIdProperty).IsRequired();
