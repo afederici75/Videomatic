@@ -47,15 +47,31 @@ public sealed class ListFixture(PostgresContainer postgres) : CommandLineTest(po
     }
 
     [Fact]
-    public async Task A_moved_note_shows_no_title()
+    public async Task A_moved_note_makes_no_difference_to_the_title()
     {
+        YouTube.Answers(FakeProvider.Details("How Tides Really Work"));
         PointAtApp();
         var note = await AddWithNoteAsync("BaOAjmj1Sdk");
         File.Move(Vault.At(note.Value), Vault.At("Moved.md"));
 
         var list = await Videomatic.RunAsync(["videos", "list"]);
 
-        Assert.Equal("1 BaOAjmj1Sdk DetailsFetched", Shown(Items(list.Output).Single()));
+        Assert.Equal("1 BaOAjmj1Sdk DetailsFetched How Tides Really Work", Shown(Items(list.Output).Single()));
+    }
+
+    [Fact]
+    public async Task A_vault_out_of_reach_makes_no_difference_to_the_title()
+    {
+        YouTube.Answers(FakeProvider.Details("How Tides Really Work"));
+        PointAtApp();
+        await AddWithNoteAsync("BaOAjmj1Sdk");
+        using var unreachable = Vault.LimitRights(string.Empty, UnixFileMode.None);
+
+        var list = await Videomatic.RunAsync(["videos", "list"]);
+        var got = await Videomatic.RunAsync(["videos", "get", "1"]);
+
+        Assert.Equal("1 BaOAjmj1Sdk DetailsFetched How Tides Really Work", Shown(Items(list.Output).Single()));
+        Assert.Equal("1 BaOAjmj1Sdk DetailsFetched How Tides Really Work", Shown(Answer(got.Output)));
     }
 
     [Fact]

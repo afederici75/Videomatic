@@ -1,6 +1,6 @@
-namespace Videomatic.Application.Videos.Services;
+namespace Videomatic.Domain.Videos.ValueObjects;
 
-/// <summary>What the Provider says about a video, which is kept only in its Video note.</summary>
+/// <summary>What the Provider says about a video: the Details a Video keeps, as they were fetched.</summary>
 public sealed record VideoDetails
 {
     public VideoDetails(string title, string? channel, DateOnly? uploaded, TimeSpan? duration)

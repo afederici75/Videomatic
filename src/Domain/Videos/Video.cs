@@ -13,6 +13,9 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
     /// <summary>Where the Video note is, once the Video has one to lose. A Deleting Video keeps it, to remove the note.</summary>
     public NoteLocation? NoteLocation { get; private set; }
 
+    /// <summary>What the Provider said about the video when the details were fetched; null until then.</summary>
+    public VideoDetails? Details { get; private set; }
+
     /// <summary>Why the Import failed.</summary>
     public string? FailureReason { get; private set; }
 
@@ -52,21 +55,27 @@ public sealed class Video : Entity<VideoId>, IAggregateRoot
         RegisterDomainEvent(new VideoImportStartedEvent(Id, ProviderVideoId));
     }
 
-    /// <summary>The details are in the Video note.</summary>
-    /// <exception cref="DomainException">The location is missing, or the details Job is not Running.</exception>
-    public void DetailsFetched(NoteLocation noteLocation, TimeProvider timeProvider)
+    /// <summary>The details are saved and are in the Video note.</summary>
+    /// <exception cref="DomainException">The details or the location is missing, or the details Job is not Running.</exception>
+    public void DetailsFetched(VideoDetails details, NoteLocation noteLocation, TimeProvider timeProvider)
     {
+        if (details is null)
+        {
+            throw new DomainException("DetailsFetched requires the details, and none were given.");
+        }
+
         if (noteLocation is null)
         {
             throw new DomainException("DetailsFetched requires the location of the Video note, and none was given.");
         }
 
         var now = timeProvider.GetUtcNow();
-        var details = GetJob(JobKind.Details);
-        details.MustBeRunning();
+        var detailsJob = GetJob(JobKind.Details);
+        detailsJob.MustBeRunning();
         ChangeState(VideoState.DetailsFetched);
+        Details = details;
         NoteLocation = noteLocation;
-        details.Succeeded(now);
+        detailsJob.Succeeded(now);
         GetJob(JobKind.Download).ScheduleNext(now);
         RegisterDomainEvent(new VideoDetailsFetchedEvent(Id, ProviderVideoId));
     }

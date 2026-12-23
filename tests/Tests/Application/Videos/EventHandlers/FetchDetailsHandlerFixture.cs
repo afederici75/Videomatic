@@ -29,6 +29,29 @@ public sealed class FetchDetailsHandlerFixture(PostgresContainer postgres) : Out
     }
 
     [Fact]
+    public async Task The_details_are_saved_on_the_video_as_the_provider_gave_them()
+    {
+        var details = new VideoDetails("How Tides Really Work", "Kitchen Table Science", new DateOnly(2026, 10, 14), TimeSpan.FromSeconds(724));
+        YouTube.Answers(details);
+        var id = await AddAsync(NewVideo());
+
+        var video = await UntilAsync(id, found => found.State == VideoState.DetailsFetched);
+
+        Assert.Equal(details, video.Details);
+    }
+
+    [Fact]
+    public async Task A_failed_attempt_saves_no_details()
+    {
+        YouTube.FailsNext("No connection.");
+        var id = await AddAsync(NewVideo());
+
+        var video = await UntilAsync(id, found => DetailsJob(found).Attempts == 1);
+
+        Assert.Null(video.Details);
+    }
+
+    [Fact]
     public async Task A_failed_attempt_is_recorded_on_the_job_and_leaves_the_note_unwritten()
     {
         YouTube.FailsNext("No connection.");

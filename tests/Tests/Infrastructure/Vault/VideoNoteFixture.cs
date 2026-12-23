@@ -3,6 +3,7 @@ using Videomatic.Application.Videos;
 using Videomatic.Application.Videos.Queries;
 using Videomatic.Application.Videos.Services;
 using Videomatic.Domain.Videos;
+using Videomatic.Domain.Videos.ValueObjects;
 using Videomatic.SharedKernel.CQRS;
 
 namespace Videomatic.Tests.Infrastructure.Vault;
@@ -88,18 +89,30 @@ public sealed class VideoNoteFixture(PostgresContainer postgres) : ApiTest(postg
     {
         await File.WriteAllTextAsync(await AddedNoteAsync(), $"---\n{properties}\n---\n", Cancellation);
 
-        Assert.Equal("How Tides Really Work", await ListedTitleAsync());
+        var read = Assert.Single(await ReadNotesAsync());
+
+        Assert.Equal(("BaOAjmj1Sdk", "How Tides Really Work"), (read.ProviderVideoId, read.Details.Title));
     }
 
     [Theory]
     [InlineData("Just text, with no properties.")]
-    [InlineData("---\nvideomatic_id: -aOAjmj1S_k\ntitle: Another video's\n---\n")]
     [InlineData("---\nvideomatic_id: BaOAjmj1Sdk\ntitle: [unfinished\n---\n")]
-    public async Task A_note_that_is_not_readably_this_videos_gives_no_title(string note)
+    public async Task A_note_that_cannot_be_read_is_left_out(string note)
     {
         await File.WriteAllTextAsync(await AddedNoteAsync(), note, Cancellation);
 
-        Assert.Null(await ListedTitleAsync());
+        Assert.Empty(await ReadNotesAsync());
+    }
+
+    [Fact]
+    public async Task A_note_says_which_video_it_is_of()
+    {
+        await File.WriteAllTextAsync(
+            await AddedNoteAsync(), "---\nvideomatic_id: -aOAjmj1S_k\ntitle: Another video's\n---\n", Cancellation);
+
+        var read = Assert.Single(await ReadNotesAsync());
+
+        Assert.Equal("-aOAjmj1S_k", read.ProviderVideoId);
     }
 
     [Fact]
@@ -146,24 +159,20 @@ public sealed class VideoNoteFixture(PostgresContainer postgres) : ApiTest(postg
         Assert.Equal(new VideoDetails("Tides", null, null, null), details);
     }
 
-    // In the order the Videos were added.
-    private async Task<IReadOnlyList<VideoDetails>> ReadDetailsAsync()
+    private async Task<IReadOnlyList<VideoDetails>> ReadDetailsAsync() =>
+        [.. (await ReadNotesAsync()).Select(note => note.Details)];
+
+    // In the order the Videos were added; a note that cannot be read is left out.
+    private async Task<IReadOnlyList<NoteContents>> ReadNotesAsync()
     {
         await using var scope = App.Services.CreateAsyncScope();
         var videos = await scope.ServiceProvider.GetRequiredService<IReadRepository<Video>>().ListAsync(Cancellation);
         var locations = videos.OrderBy(video => video.Id.Value).Select(video => video.NoteLocation!).ToList();
         var notes = await App.Services.GetRequiredService<IVault>().ReadNotesAsync(locations, Cancellation);
-        return [.. locations.Where(notes.ContainsKey).Select(location => notes[location].Details)];
+        return [.. locations.Where(notes.ContainsKey).Select(location => notes[location])];
     }
 
     private async Task<string> AddedNoteAsync() => Vault.At((await AddWithNoteAsync("BaOAjmj1Sdk")).Value);
-
-    private async Task<string?> ListedTitleAsync()
-    {
-        using var client = App.CreateClient(AccessToken);
-        var listed = (await client.GetFromJsonAsync<ListVideosQuery.Response>("/videos", Cancellation))!.Items;
-        return Assert.Single(listed!).Title;
-    }
 
     private async Task<string> WrittenNoteAsync()
     {

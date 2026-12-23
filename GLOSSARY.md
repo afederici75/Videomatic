@@ -32,8 +32,11 @@ _Avoid_: Task, step
 The state of a Video whose Import has not yet fetched its details.
 _Avoid_: Importing, processing, pending
 
+**Details**:
+What the Provider says about a Video: its title, channel, upload date and duration. The Video keeps them as they were fetched, and writes them into its Video note.
+
 **Details fetched**:
-The state of a Video whose details are in its Video note and whose audio is not yet downloaded.
+The state of a Video whose details are saved and in its Video note, and whose audio is not yet downloaded.
 
 **Audio downloaded**:
 The state of a Video whose audio is downloaded and not yet transcribed.
@@ -61,7 +64,7 @@ Looking for Video notes that are gone from the Vault, and Deleting those Videos.
 _Avoid_: Sync, resync, scan
 
 **Video note**:
-The page in the Vault for one Video, where the person reads its Transcript and writes their own text. It holds the only lasting copy of the Video's details and Transcript.
+The page in the Vault for one Video, where the person reads its Transcript and writes their own text. It holds the only lasting copy of the Transcript and of what the person wrote; its details are also kept by the Video.
 
 **Transcript**:
 The text of what is said in a Video, which the person may highlight.

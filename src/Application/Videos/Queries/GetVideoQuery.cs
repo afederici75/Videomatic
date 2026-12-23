@@ -8,7 +8,7 @@ public sealed record GetVideoQuery(int Id) : IQuery<Result<GetVideoQuery.Respons
     /// <param name="Provider">The site it comes from.</param>
     /// <param name="ProviderVideoId">The Provider's ID for it.</param>
     /// <param name="Address">Where it can be watched.</param>
-    /// <param name="Title">What its note says; null while it has no readable note.</param>
+    /// <param name="Title">The title fetched for it; null until its details are fetched.</param>
     /// <param name="State">Where it stands.</param>
     /// <param name="Reason">Why it failed or waits.</param>
     /// <param name="Jobs">The work on it, in the order it is done.</param>
@@ -16,12 +16,12 @@ public sealed record GetVideoQuery(int Id) : IQuery<Result<GetVideoQuery.Respons
         int Id, string Provider, string ProviderVideoId, string Address, string? Title, string State,
         string? Reason, IReadOnlyList<JobItem> Jobs)
     {
-        internal static Response From(Video video, string? title) => new(
+        internal static Response From(Video video) => new(
             video.Id.Value,
             video.ProviderVideoId.ProviderName,
             video.ProviderVideoId.Value,
             video.ProviderVideoId.ToAddress(),
-            title,
+            video.Details?.Title,
             video.State.ToString(),
             video.FailureOrWaitingReason(),
             [.. video.Jobs.OrderBy(job => job.Kind).Select(JobItem.From)]);
@@ -48,12 +48,10 @@ public sealed record GetVideoQuery(int Id) : IQuery<Result<GetVideoQuery.Respons
             job.LastError);
     }
 
-    internal sealed class Handler(IReadRepository<Video> videos, IVault vault)
+    internal sealed class Handler(IReadRepository<Video> videos)
         : IQueryHandler<GetVideoQuery, Result<Response>>
     {
         private readonly IReadRepository<Video> _videos = videos ?? throw new ArgumentNullException(nameof(videos));
-
-        private readonly IVault _vault = vault ?? throw new ArgumentNullException(nameof(vault));
 
         public async Task<Result<Response>> Handle(GetVideoQuery query, CancellationToken cancellationToken)
         {
@@ -63,8 +61,7 @@ public sealed record GetVideoQuery(int Id) : IQuery<Result<GetVideoQuery.Respons
                 return Result.NotFound(VideoMessages.NotFound);
             }
 
-            var titles = await _vault.ReadTitlesAsync([video], cancellationToken);
-            return Result.Success(Response.From(video, titles.GetValueOrDefault(video.Id)));
+            return Result.Success(Response.From(video));
         }
     }
 }

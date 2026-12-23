@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Videomatic.Application.Videos;
 using Videomatic.Application.Videos.Services;
+using Videomatic.Domain.Videos.ValueObjects;
 
 namespace Videomatic.Tests.Infrastructure.Vault;
 

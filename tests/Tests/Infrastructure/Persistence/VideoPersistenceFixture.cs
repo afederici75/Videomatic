@@ -23,6 +23,9 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     private static readonly ProviderVideoId OtherProviderId = new(Provider.YouTube, "dQw4w9WgXcQ");
     private static readonly NoteLocation Note = new("Videomatic/Videos/Tides.md");
 
+    private static readonly VideoDetails Details = new(
+        "How Tides Really Work", "Kitchen Table Science", new DateOnly(2026, 10, 14), TimeSpan.FromSeconds(724));
+
     private readonly StoppedClock _clock = new();
 
     [Fact]
@@ -53,6 +56,50 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
 
         Assert.Equal(VideoState.Submitted, video.State);
         Assert.Null(video.NoteLocation);
+        Assert.Null(video.Details);
+    }
+
+    [Fact]
+    public async Task The_details_are_read_back()
+    {
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
+
+        await ChangeAsync(id, FetchDetails);
+
+        Assert.Equal(Details, (await ReadAsync(id)).Details);
+    }
+
+    [Fact]
+    public async Task Details_with_only_a_title_are_read_back()
+    {
+        var onlyTitle = new VideoDetails("Tides", null, null, null);
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
+
+        await ChangeAsync(id, video =>
+        {
+            video.JobClaimed(JobKind.Details, _clock);
+            video.DetailsFetched(onlyTitle, Note, _clock);
+        });
+
+        Assert.Equal(onlyTitle, (await ReadAsync(id)).Details);
+    }
+
+    [Fact]
+    public async Task A_failed_video_and_one_submitted_again_keep_their_details()
+    {
+        var id = await AddAsync(Video.Create(ProviderId, _clock));
+        await ChangeAsync(id, FetchDetails);
+        await ChangeAsync(id, video =>
+        {
+            video.JobClaimed(JobKind.Download, _clock);
+            video.JobGaveUp(JobKind.Download, Error, _clock);
+            video.Failed();
+        });
+        Assert.Equal(Details, (await ReadAsync(id)).Details);
+
+        await ChangeAsync(id, video => video.ImportRestarted(_clock));
+
+        Assert.Equal(Details, (await ReadAsync(id)).Details);
     }
 
     [Fact]
@@ -269,7 +316,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         var id = await AddAsync(Video.Create(ProviderId, _clock));
         await ChangeAsync(id, video => video.JobClaimed(JobKind.Details, _clock));
         await using var delete = await LoadAsync(id);
-        await ChangeAsync(id, video => video.DetailsFetched(Note, _clock));
+        await ChangeAsync(id, video => video.DetailsFetched(Details, Note, _clock));
 
         delete.Video.Deleting(_clock);
 
@@ -291,7 +338,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         await using var worker = await LoadAsync(id);
         await ChangeAsync(id, video => DeleteOrSubmit(video, delete));
 
-        worker.Video.DetailsFetched(Note, _clock);
+        worker.Video.DetailsFetched(Details, Note, _clock);
 
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(worker.SaveAsync);
         var video = await ReadAsync(id);
@@ -375,7 +422,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         _clock.Advance(TimeSpan.FromSeconds(10));
         await ChangeAsync(id, video => ReportOrRenew(video, renewal));
 
-        worker.Video.DetailsFetched(Note, _clock);
+        worker.Video.DetailsFetched(Details, Note, _clock);
         await worker.SaveAsync();
 
         Assert.Equal(VideoState.DetailsFetched, (await ReadAsync(id)).State);
@@ -429,7 +476,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
         _clock.Advance(TimeSpan.FromSeconds(10));
         ReportOrRenew(worker.Video, renewal: true);
         await worker.SaveAsync();
-        worker.Video.DetailsFetched(Note, _clock);
+        worker.Video.DetailsFetched(Details, Note, _clock);
         await worker.SaveAsync();
 
         Assert.Equal(VideoState.DetailsFetched, (await ReadAsync(id)).State);
@@ -516,7 +563,7 @@ public sealed class VideoPersistenceFixture(PostgresContainer postgres) : ApiTes
     private void FetchDetails(Video video)
     {
         video.JobClaimed(JobKind.Details, _clock);
-        video.DetailsFetched(Note, _clock);
+        video.DetailsFetched(Details, Note, _clock);
     }
 
     private async Task<IReadOnlyList<JobId>> SavedJobIdsAsync(VideoId id) =>

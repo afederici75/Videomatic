@@ -52,8 +52,13 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     {
         var providerVideoId = ProviderVideoId.Parse(address);
         var details = await YouTube.FetchDetailsAsync(providerVideoId, Cancellation);
+        return await WriteNoteAsync(providerVideoId, details.Value);
+    }
+
+    private async Task<NoteLocation> WriteNoteAsync(ProviderVideoId providerVideoId, VideoDetails details)
+    {
         var note = await App.Services.GetRequiredService<IVault>()
-            .CreateNoteAsync(providerVideoId, details.Value, Cancellation);
+            .CreateNoteAsync(providerVideoId, details, Cancellation);
         Assert.True(note.IsSuccess, string.Join(' ', note.Errors));
         return note.Value;
     }
@@ -61,12 +66,14 @@ public abstract class ApiTest(PostgresContainer postgres) : IAsyncLifetime
     /// <summary>A Video whose details are in its note, as the details Job leaves it.</summary>
     protected async Task<NoteLocation> AddWithNoteAsync(string youTubeId)
     {
-        var id = await AddAsync(Video.Create(ProviderVideoId.Parse(youTubeId), TimeProvider.System));
-        var note = await WriteNoteAsync(youTubeId);
+        var providerVideoId = ProviderVideoId.Parse(youTubeId);
+        var id = await AddAsync(Video.Create(providerVideoId, TimeProvider.System));
+        var details = (await YouTube.FetchDetailsAsync(providerVideoId, Cancellation)).Value;
+        var note = await WriteNoteAsync(providerVideoId, details);
         await ChangeAsync(id, video =>
         {
             video.JobClaimed(JobKind.Details, TimeProvider.System);
-            video.DetailsFetched(note, TimeProvider.System);
+            video.DetailsFetched(details, note, TimeProvider.System);
         });
         return note;
     }

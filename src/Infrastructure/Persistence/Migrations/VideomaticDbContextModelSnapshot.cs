@@ -17,7 +17,7 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212003436_AddOutboxQueue";
+    public override string LastMigrationId => "20261222214117_AddVideoDetails";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -133,6 +133,22 @@ partial class VideomaticDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime?>("UpdatedOn")
                     .HasColumnType("timestamp with time zone");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Details", "Videomatic.Domain.Videos.Video.Details#VideoDetails", b1 =>
+                    {
+                        b1.Property<string>("Channel")
+                            .HasColumnType("text");
+
+                        b1.Property<TimeSpan?>("Duration")
+                            .HasColumnType("interval");
+
+                        b1.Property<string>("Title")
+                            .IsRequired()
+                            .HasColumnType("text");
+
+                        b1.Property<DateOnly?>("Uploaded")
+                            .HasColumnType("date");
+                    });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "NoteLocation", "Videomatic.Domain.Videos.Video.NoteLocation#NoteLocation", b1 =>
                     {

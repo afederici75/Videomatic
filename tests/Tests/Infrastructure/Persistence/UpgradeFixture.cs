@@ -46,6 +46,34 @@ public sealed class UpgradeFixture(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task A_video_saved_before_details_were_kept_is_listed_with_no_title()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        var connectionString = _postgres.NewDatabaseConnectionString();
+        var options = new DbContextOptionsBuilder<VideomaticDbContext>().UseNpgsql(connectionString).Options;
+        await using (var database = new VideomaticDbContext(options))
+        {
+            await database.GetService<IMigrator>().MigrateAsync("20261212003436_AddOutboxQueue", cancellation);
+            await database.Database.ExecuteSqlRawAsync(
+                """
+                INSERT INTO "Videos"
+                    ("State", "ProviderVideoId_Provider", "ProviderVideoId_Value", "NoteLocation_Value", "CreatedBy", "CreatedOn")
+                VALUES ('DetailsFetched', 'YouTube', 'BaOAjmj1Sdk', 'Videomatic/Videos/Tides.md', 'owner', now())
+                """,
+                cancellation);
+        }
+
+        using var vault = new TestVault();
+        await using var app = RunningApp.Start(connectionString, "token", vault.Path, new RecordedLogs(), new RecordedTraces());
+        using var client = app.CreateClient("token");
+
+        var video = Assert.Single(
+            (await client.GetFromJsonAsync<ListVideosQuery.Response>("/videos", cancellation))!.Items);
+
+        Assert.Equal(("BaOAjmj1Sdk", "DetailsFetched", null), (video.ProviderVideoId, video.State, video.Title));
+    }
+
+    [Fact]
     public async Task A_video_added_by_an_earlier_build_gets_its_three_import_jobs()
     {
         var cancellation = TestContext.Current.CancellationToken;

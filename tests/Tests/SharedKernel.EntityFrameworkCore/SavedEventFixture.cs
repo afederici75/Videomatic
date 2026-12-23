@@ -30,7 +30,7 @@ public sealed class SavedEventFixture(PostgresContainer postgres) : ApiTest(post
         await ChangeAsync(id, video =>
         {
             video.JobClaimed(JobKind.Details, _clock);
-            video.DetailsFetched(new NoteLocation("Videomatic/Videos/Tides.md"), _clock);
+            video.DetailsFetched(FakeProvider.Details("Tides"), new NoteLocation("Videomatic/Videos/Tides.md"), _clock);
             video.Deleting(_clock);
         });
 
